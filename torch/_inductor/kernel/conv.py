@@ -30,7 +30,7 @@ from ..utils import (
 )
 from ..virtualized import V
 from .mm_common import filtered_configs
-from torch._utils_internal import USE_MACA
+from torch._utils_internal import USE_HPCC
 import os
 
 
@@ -63,11 +63,11 @@ kernel_configs = (
         {"config": (64, 64, 32, 2, 4), "cond": True},
         {"config": (64, 256, 32, 2, 8), "cond": True},
         {"config": (256, 64, 32, 2, 8), "cond": True},
-    ] if not USE_MACA 
+    ] if not USE_HPCC 
     else (
         [
-            # TODO(MACA):
-            # maca triton conv config(temporary solution with an extension, not guaranteed for performance)
+            # TODO(HPCC):
+            # hpcc triton conv config(temporary solution with an extension, not guaranteed for performance)
             # "BLOCK_M", "BLOCK_N", "BLOCK_K", "num_stages", "num_warps"
             {"config": (256, 64, 16, 1, 8), "cond": True},
         ] if os.getenv("TORCH_INDUCTOR_ENABLE_TRITON_CONV", False)

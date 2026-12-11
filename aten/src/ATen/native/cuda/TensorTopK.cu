@@ -53,7 +53,7 @@ __global__ void gatherTopK(at::cuda::detail::TensorInfo<const T, IndexType> inpu
                            T* kthValues) {
   // Indices are limited to integer fp precision, so counts can fit in
   // int32, regardless of IndexType
-#if defined(USE_ROCM) || defined(USE_MACA)
+#if defined(USE_ROCM) || defined(USE_HPCC)
   __shared__ int smem[64];
 #else
   __shared__ int smem[32]; // one per each warp, up to warp limit
@@ -612,12 +612,12 @@ int get_items_per_thread(uint64_t num_slices, uint64_t slice_size) {
   constexpr int REGS_PER_BLOCK = REGS_PER_THREAD * BLOCK_THREADS;
   cudaDeviceProp* prop = at::cuda::getCurrentDeviceProperties();
   int mpc = prop->multiProcessorCount;
-#if defined(USE_ROCM) || defined(USE_MACA)
+#if defined(USE_ROCM) || defined(USE_HPCC)
   int regs_per_mp = prop->regsPerBlock;
   int max_blocks_per_mp = 32;
 #else
   int regs_per_mp = prop->regsPerMultiprocessor;
-#if defined(USE_ROCM) || defined(USE_MACA)
+#if defined(USE_ROCM) || defined(USE_HPCC)
   int max_blocks_per_mp = prop->maxBlocksPerMultiProcessor;
 #else
   int max_blocks_per_mp = 32;

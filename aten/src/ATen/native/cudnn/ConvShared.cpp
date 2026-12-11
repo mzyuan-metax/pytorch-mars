@@ -815,7 +815,7 @@ Tensor cudnn_convolution_add_relu(
 }
 
 
-#if defined(USE_MACA)
+#if defined(USE_HPCC)
 Tensor cudnn_convolution_bias_fused(
     const Tensor& input_t, const Tensor& weight_t, const Tensor& bias_t,
     IntArrayRef padding, IntArrayRef stride, IntArrayRef dilation,
@@ -856,7 +856,7 @@ Tensor cudnn_convolution_bias_fused(
 }
 #else
   static_assert(0);
-#endif  //USE_MACA
+#endif  //USE_HPCC
 
 
 REGISTER_CUDA_DISPATCH(

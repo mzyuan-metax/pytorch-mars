@@ -14,8 +14,8 @@
 #include <ATen/cuda/detail/IndexUtils.cuh>
 #include <ATen/native/cuda/Loops.cuh>
 #include <ATen/native/cuda/block_reduce.cuh>
-#ifdef USE_MACA
-#include <ATen/native/cuda/maca_kernels/group_norm_kernel_opt.cuh>
+#ifdef USE_HPCC
+#include <ATen/native/cuda/hpcc_kernels/group_norm_kernel_opt.cuh>
 #else
 static_assert(0);
 #endif
@@ -451,7 +451,7 @@ __global__ void GammaBetaBackwardCUDAKernel2(
   // Do warp reduce for the 1st 16 cols in the tile.
   T_ACC sum1 = g_shared[threadIdx.x][threadIdx.y];
   T_ACC sum2 = b_shared[threadIdx.x][threadIdx.y];
-#ifdef USE_MACA
+#ifdef USE_HPCC
   // blockDim.x < C10_WARP_SIZE
   sum1 = cuda_utils::WarpXReduceSum<T_ACC>(sum1);
   sum2 = cuda_utils::WarpXReduceSum<T_ACC>(sum2);
@@ -476,7 +476,7 @@ __global__ void GammaBetaBackwardCUDAKernel2(
   sum1 = g_shared[threadIdx.x][threadIdx.y + blockDim.y];
   sum2 = b_shared[threadIdx.x][threadIdx.y + blockDim.y];
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
   // blockDim.x < C10_WARP_SIZE
   sum1 = cuda_utils::WarpXReduceSum<T_ACC>(sum1);
   sum2 = cuda_utils::WarpXReduceSum<T_ACC>(sum2);
@@ -587,8 +587,8 @@ void GroupNormKernelImplInternal(
   TORCH_CHECK(X.numel() == N * C * HxW);
   TORCH_CHECK(!gamma.defined() || gamma.numel() == C);
   TORCH_CHECK(!beta.defined() || beta.numel() == C);
-#ifdef USE_MACA
-  if (maca_unlikely(at::maca::get_maca_print_group_norm_shape())) {
+#ifdef USE_HPCC
+  if (hpcc_unlikely(at::hpcc::get_hpcc_print_group_norm_shape())) {
     print_group_norm_info<T>(N, C, HxW, group, "forward");
   }
 #endif
@@ -607,7 +607,7 @@ void GroupNormKernelImplInternal(
       D * HxW < cuda_utils::kCUDABlockReduceNumThreads
       ? at::cuda::warp_size()
       : cuda_utils::kCUDABlockReduceNumThreads;
-#ifdef USE_MACA
+#ifdef USE_HPCC
   if (is_launch_group_norm_forward_opt_kernel<T>(X)) {
     const T* gamma_data = gamma.defined() ? gamma.data_ptr<T>() : nullptr;
     const T* beta_data = beta.defined() ? beta.data_ptr<T>() : nullptr;
@@ -620,7 +620,7 @@ void GroupNormKernelImplInternal(
     RowwiseMomentsCUDAKernel<T><<<N * G, rowwise_num_threads, 0, cuda_stream>>>(
         D * HxW, eps, X_data, mean_data, rstd_data);
     AT_CUDA_CHECK(cudaGetLastError());
-#ifdef USE_MACA
+#ifdef USE_HPCC
   }
 #endif
 
@@ -855,8 +855,8 @@ void GroupNormBackwardKernelImplInternal(
   TORCH_CHECK(rstd.numel() == N * G);
   TORCH_CHECK(!gamma.defined() || gamma.numel() == C);
   cudaStream_t cuda_stream = at::cuda::getCurrentCUDAStream();
-#ifdef USE_MACA
-  if (maca_unlikely(at::maca::get_maca_print_group_norm_shape())) {
+#ifdef USE_HPCC
+  if (hpcc_unlikely(at::hpcc::get_hpcc_print_group_norm_shape())) {
     print_group_norm_info<T>(N, C, HxW, group, "backward");
   }
 #endif
@@ -890,7 +890,7 @@ void GroupNormBackwardKernelImplInternal(
     return;
   }
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
   if (is_launch_group_norm_backward_opt_kernel<T>(X, dX, D, HxW, sizeof(T))) {
     launch_backward_fused_kernel<T>(
         dY, X, mean, rstd, gamma, N, C, HxW, G, dX, ds, db);
@@ -918,7 +918,7 @@ void GroupNormBackwardKernelImplInternal(
                         .add_owned_input(rstd.view({N, G, 1}))
                         .add_owned_input(gamma.view({1, G, D}))
                         .build();
-        gpu_kernel_maca_arity2(iter, [] GPU_LAMBDA(T rstd, T gamma) -> T_ACC {
+        gpu_kernel_hpcc_arity2(iter, [] GPU_LAMBDA(T rstd, T gamma) -> T_ACC {
           return static_cast<T_ACC>(rstd) * static_cast<T_ACC>(gamma);
         });
       }
@@ -951,7 +951,7 @@ void GroupNormBackwardKernelImplInternal(
                         .add_owned_input(c2.view({N * G, 1, 1}))
                         .add_owned_input(c3.view({N * G, 1, 1}))
                         .build();
-        gpu_kernel_maca_arity5(
+        gpu_kernel_hpcc_arity5(
             iter, [] GPU_LAMBDA(T dy, T x, T_ACC c1, T_ACC c2, T_ACC c3) -> T {
               return c1 * static_cast<T_ACC>(dy) + c2 * static_cast<T_ACC>(x) +
                   c3;
@@ -974,7 +974,7 @@ void GroupNormBackwardKernelImplInternal(
             });
       }
     }
-#ifdef USE_MACA
+#ifdef USE_HPCC
   }
 #endif
 

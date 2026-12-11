@@ -29,7 +29,7 @@ inline bool is_block_start(int index, int BLOCK_SIZE) {
 // convert 16x int4 to int8, handle 64 bits at a time
 // used in avx2 and avx512
 inline __m128i conver_int4_to_int8(const uint8_t* data) {
-#if defined(USE_MACA) && defined(__GNUC__) && __GNUC__ < 9
+#if defined(USE_HPCC) && defined(__GNUC__) && __GNUC__ < 9
   __m128i tmp = _mm_loadl_epi64((const __m128i*)data);
 #else
   __m128i tmp = _mm_loadu_si64((const __m128i*)data);

@@ -9,11 +9,11 @@
 #ifdef HAS_CUPTI
 #include <cuda_runtime_api.h>
 #if defined(USE_CUPTI_RANGE_PROFILER) && defined(CUDART_VERSION) && CUDART_VERSION > 10000
-#ifndef USE_MACA
+#ifndef USE_HPCC
 #include <nvperf_cuda_host.h>
 #include <nvperf_host.h>
 #include <nvperf_target.h>
-#endif // USE_MACA
+#endif // USE_HPCC
 #endif // cuda version > 10.00 and < 11.04
 #endif // HAS_CUPTI
 

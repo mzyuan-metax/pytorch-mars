@@ -30,7 +30,7 @@ from torch._dynamo.utils import preserve_rng_state
 from torch._inductor.runtime.hints import AutotuneHint, DeviceProperties
 from torch._prims_common import is_integer_dtype
 from torch.utils._triton import has_triton_package
-from torch._utils_internal import USE_MACA
+from torch._utils_internal import USE_HPCC
 from ...utils._sympy.symbol import free_symbol_is_type, symbol_is_type, SymT
 from ...utils._sympy.value_ranges import ValueRanges
 
@@ -1265,8 +1265,8 @@ class TritonKernel(SIMDKernel):
         lower: bool,
         upper: bool,
     ):
-        # USE_MACA: comment assert as maca triton not support currently
-        if USE_MACA:
+        # USE_HPCC: comment assert as hpcc triton not support currently
+        if USE_HPCC:
             return 
 
         if not (lower or upper):

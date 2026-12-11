@@ -176,7 +176,7 @@ class TestFFT(TestCase):
         torch.chalf : tol(1e-2, 1e-2),
     })
     # @dtypes(torch.half, torch.float, torch.double, torch.complex32, torch.complex64, torch.complex128)
-    #(TODO MACA) torch.half and torch.complex32 are not supported by fft library
+    #(TODO HPCC) torch.half and torch.complex32 are not supported by fft library
     @dtypes(torch.float, torch.double, torch.complex64, torch.complex128)
     def test_fft_round_trip(self, device, dtype):
         skip_helper_for_fft(device, dtype)
@@ -267,7 +267,7 @@ class TestFFT(TestCase):
 
     @skipCPUIfNoFFT
     @onlyNativeDeviceTypes
-    #(TODO MACA) torch.half and torch.complex32 are not supported by fft library
+    #(TODO HPCC) torch.half and torch.complex32 are not supported by fft library
     # @dtypes(torch.int8, torch.half, torch.float, torch.double,
     #         torch.complex32, torch.complex64, torch.complex128)
     @dtypes(torch.int8, torch.float, torch.double,
@@ -395,7 +395,7 @@ class TestFFT(TestCase):
     })
     # @dtypes(torch.half, torch.float, torch.double,
     #         torch.complex32, torch.complex64, torch.complex128)
-    #(TODO MACA) torch.half and torch.complex32 are not supported by fft library
+    #(TODO HPCC) torch.half and torch.complex32 are not supported by fft library
     @dtypes(torch.float, torch.double,
             torch.complex64, torch.complex128)
     def test_fftn_round_trip(self, device, dtype):

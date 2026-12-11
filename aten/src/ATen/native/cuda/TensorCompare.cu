@@ -13,7 +13,7 @@ namespace {
 
 void where_kernel_impl(TensorIterator &iter) {
   AT_DISPATCH_ALL_TYPES_AND_COMPLEX_AND4(kComplexHalf, kHalf, kBFloat16, kBool, iter.dtype(), "where_cuda", [&] {
-      gpu_kernel_maca_arity3(
+      gpu_kernel_hpcc_arity3(
         iter,
         [=] GPU_LAMBDA (bool cond_val, scalar_t self_val, scalar_t other_val) -> scalar_t {
           return cond_val ? self_val : other_val;
@@ -62,7 +62,7 @@ void inline launch_clamp_scalar(TensorIteratorBase& iter, Scalar lim0, Scalar li
     auto lim0_val = lim0.to<opmath_t>();
     auto lim1_val = lim1.to<opmath_t>();
 
-    gpu_kernel_maca_arity1(iter, [=]GPU_LAMBDA(scalar_t v) -> scalar_t {
+    gpu_kernel_hpcc_arity1(iter, [=]GPU_LAMBDA(scalar_t v) -> scalar_t {
       // Propagate nan, which doesn't propagate automatically for ROCm
       if (_isnan(static_cast<opmath_t>(v))) {
         return v;

@@ -27,9 +27,9 @@
 #include <c10/cuda/CUDAMathCompat.h>
 #include <c10/util/env.h>
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
   #include <ATen/ops/zeros.h>
-  #include "maca_kernels/layer_norm_kernel_opt.cuh"
+  #include "hpcc_kernels/layer_norm_kernel_opt.cuh"
 #endif
 
 namespace at::native {
@@ -37,7 +37,7 @@ namespace at::native {
 namespace {
 
 constexpr int kCUDANumThreads = 256;
-#ifdef USE_MACA
+#ifdef USE_HPCC
   constexpr unsigned int kWarpSize = 32;
   constexpr int vec_size = 8;
 #else
@@ -134,7 +134,7 @@ WelfordDataLN cuWelfordOnlineSum(
 {
   U delta = val - curr_sum.mean;
   U new_count = curr_sum.count + 1.f;
-  #ifdef USE_MACA
+  #ifdef USE_HPCC
     U new_mean = curr_sum.mean + delta * __builtin_mxc_rcpf(new_count);
   #else
     U new_mean = curr_sum.mean + delta * (1.f/new_count); //proper division is slow, this is less accurate but noticeably faster
@@ -152,7 +152,7 @@ WelfordDataLN cuWelfordCombine(
   U count = dataA.count + dataB.count;
   U mean, sigma2;
   if (count > decltype(dataB.count){0}) {
-    #ifdef USE_MACA
+    #ifdef USE_HPCC
       auto coef =  __builtin_mxc_rcpf(count);
     #else
       auto coef = 1.f/count; //NB we don't use --use_fast_math, but this is emulation, 1./count goes to intrinsic, `* coef` is multiplication, instead of slow fp division
@@ -582,7 +582,7 @@ __global__ void GammaBetaBackwardCUDAKernel_32x32(
 
   if (j < N) {
     constexpr int unroll_factor = 8;
-    #ifdef USE_MACA
+    #ifdef USE_HPCC
       int laneId = threadIdx.x & 0x1f;
     #else
       int laneId = threadIdx.x & (C10_WARP_SIZE - 1);
@@ -647,7 +647,7 @@ __global__ void GammaBetaBackwardCUDAKernel_32x32(
     // Load transposed so that a warp holds an entire column
     T_ACC reg_dg = s_dg[threadIdx.x * padded_bx + threadIdx.y];
     T_ACC reg_db = s_db[threadIdx.x * padded_bx + threadIdx.y];
-    #ifdef USE_MACA
+    #ifdef USE_HPCC
       for (int delta = 16; delta >= 1; delta /= 2) {
         reg_dg += WARP_SHFL_XOR(reg_dg, delta, kWarpSize);
         reg_db += WARP_SHFL_XOR(reg_db, delta, kWarpSize);
@@ -771,9 +771,9 @@ void launch_vectorized_layer_norm_kernel(
     auto stream = at::cuda::getCurrentCUDAStream().stream();
     const int warp_size = at::cuda::warp_size();
 
-    #ifdef USE_MACA
-    bool disable_vectorized_layernorm_opt = at::maca::get_maca_disable_vectorized_layernorm_opt() || M == 0 || N == 0;
-    if (maca_unlikely(disable_vectorized_layernorm_opt)) {
+    #ifdef USE_HPCC
+    bool disable_vectorized_layernorm_opt = at::hpcc::get_hpcc_disable_vectorized_layernorm_opt() || M == 0 || N == 0;
+    if (hpcc_unlikely(disable_vectorized_layernorm_opt)) {
     #endif
       const dim3 threads(warp_size, num_threads() / warp_size, 1);
       const dim3 blocks(M);
@@ -783,7 +783,7 @@ void launch_vectorized_layer_norm_kernel(
       gamma_data, beta_data, mean_data, rstd_data, Y_data);
       C10_CUDA_KERNEL_LAUNCH_CHECK();
 
-    #ifdef USE_MACA
+    #ifdef USE_HPCC
     } else {
       bool is_float = std::is_same<T, float>::value;
       bool is_half = std::is_same<T, at::Half>::value || std::is_same<T, at::BFloat16>::value;
@@ -801,22 +801,22 @@ void launch_vectorized_layer_norm_kernel(
       bool cond4 = is_half && (N <= vec_h * max_num_threads);   //pass1
 
       if (cond0) {
-        const int vec_maca = 2;
-        const dim3 thread1(N / vec_maca, 1);
+        const int vec_hpcc = 2;
+        const dim3 thread1(N / vec_hpcc, 1);
         const int pow2_x = layernorm::min_pow2(thread1.x);
-        layernorm::vectorized_layer_norm_kernel_opt_wave1<vec_maca><<<blocks, thread1, 0, stream>>>(N, pow2_x, eps, X_data,
+        layernorm::vectorized_layer_norm_kernel_opt_wave1<vec_hpcc><<<blocks, thread1, 0, stream>>>(N, pow2_x, eps, X_data,
         gamma_data, beta_data, mean_data, rstd_data, Y_data);
       } else if (cond1) {
-        const int vec_maca = 4;
-        const dim3 thread1(N / vec_maca, 1);
+        const int vec_hpcc = 4;
+        const dim3 thread1(N / vec_hpcc, 1);
         const int pow2_x = layernorm::min_pow2(thread1.x);
-        layernorm::vectorized_layer_norm_kernel_opt_wave1<vec_maca><<<blocks, thread1, 0, stream>>>(N, pow2_x, eps, X_data,
+        layernorm::vectorized_layer_norm_kernel_opt_wave1<vec_hpcc><<<blocks, thread1, 0, stream>>>(N, pow2_x, eps, X_data,
         gamma_data, beta_data, mean_data, rstd_data, Y_data);
       } else if (cond2) {
-        const int vec_maca = 8;
-        const dim3 thread1(N / vec_maca, 1);
+        const int vec_hpcc = 8;
+        const dim3 thread1(N / vec_hpcc, 1);
         const int pow2_x = layernorm::min_pow2(thread1.x);
-        layernorm::vectorized_layer_norm_kernel_opt_wave1<vec_maca><<<blocks, thread1, 0, stream>>>(N, pow2_x, eps, X_data,
+        layernorm::vectorized_layer_norm_kernel_opt_wave1<vec_hpcc><<<blocks, thread1, 0, stream>>>(N, pow2_x, eps, X_data,
         gamma_data, beta_data, mean_data, rstd_data, Y_data);
       } else if (cond3) {
         int thread_dim0 = warp_size;
@@ -835,15 +835,15 @@ void launch_vectorized_layer_norm_kernel(
         layernorm::vectorized_layer_norm_kernel_opt_pass1<vec_h><<<blocks, thread1, nshared, stream>>>(N, pow2_y, eps, X_data,
         gamma_data, beta_data, mean_data, rstd_data, Y_data);
       } else {
-        const int vec_maca = 8;
-        int thread_dim0 = N / vec_maca < warp_size ? N / vec_maca : warp_size;
-        int thread_dim1 = N <= warp_size * vec_maca ? 1 : ((N / vec_maca) + warp_size - 1) / warp_size;
+        const int vec_hpcc = 8;
+        int thread_dim0 = N / vec_hpcc < warp_size ? N / vec_hpcc : warp_size;
+        int thread_dim1 = N <= warp_size * vec_hpcc ? 1 : ((N / vec_hpcc) + warp_size - 1) / warp_size;
         thread_dim1 = std::min(thread_dim1, int(max_num_threads / thread_dim0));
         const dim3 threads(thread_dim0, thread_dim1, 1);
         const dim3 blocks(M);
         const int pow2 = max_num_threads / warp_size;
         int nshared = threads.y > 1 ? 3 * pow2 : 0;
-        layernorm::vectorized_layer_norm_kernel_opt<vec_maca><<<blocks, threads, nshared, stream>>>(N, pow2, eps, X_data,
+        layernorm::vectorized_layer_norm_kernel_opt<vec_hpcc><<<blocks, threads, nshared, stream>>>(N, pow2, eps, X_data,
         gamma_data, beta_data, mean_data, rstd_data, Y_data);
       }
     }
@@ -1285,7 +1285,7 @@ void LayerNormBackwardKernelImplInternal(
     }
 #else
 
-  #ifdef USE_MACA
+  #ifdef USE_HPCC
   const int vec_f = 4;
   bool is_float = std::is_same<T, float>::value;
   bool is_half = std::is_same<T, at::Half>::value || std::is_same<T, at::BFloat16>::value;
@@ -1296,8 +1296,8 @@ void LayerNormBackwardKernelImplInternal(
                   && (reinterpret_cast<uint64_t>(dX_data) % 4 == 0)
                   && ((gamma_data == nullptr) || 
                       (gamma_data != nullptr) && (reinterpret_cast<uint64_t>(gamma_data) % 4 == 0));
-  bool disable_opt_layernorm_grad_input = at::maca::get_maca_disable_opt_layernorm_grad_input() || M == 0 || N == 0;
-  if (maca_likely(!disable_opt_layernorm_grad_input) && can_vec) {
+  bool disable_opt_layernorm_grad_input = at::hpcc::get_hpcc_disable_opt_layernorm_grad_input() || M == 0 || N == 0;
+  if (hpcc_likely(!disable_opt_layernorm_grad_input) && can_vec) {
 
     const int max_num_threads = 512;
     int threads;
@@ -1382,7 +1382,7 @@ void LayerNormBackwardKernelImplInternal(
       C10_CUDA_KERNEL_LAUNCH_CHECK();
     }
 
-  #ifdef USE_MACA
+  #ifdef USE_HPCC
   }
   #endif
 
@@ -1447,8 +1447,8 @@ void LayerNormBackwardKernelImplInternal(
 #else
       if ((M % kWarpSize == 0) && (N % kWarpSize == 0)) {
 
-        #ifdef USE_MACA
-        bool is_opt = (!at::maca::get_maca_disable_opt_layernorm_gammabeta()) &&
+        #ifdef USE_HPCC
+        bool is_opt = (!at::hpcc::get_hpcc_disable_opt_layernorm_gammabeta()) &&
                       M >= 2048 && N >= 64 ;
 
         if (is_opt) {
@@ -1523,7 +1523,7 @@ void LayerNormBackwardKernelImplInternal(
                     dbeta_data);
               C10_CUDA_KERNEL_LAUNCH_CHECK();
 
-        #ifdef USE_MACA
+        #ifdef USE_HPCC
         }
         #endif
 

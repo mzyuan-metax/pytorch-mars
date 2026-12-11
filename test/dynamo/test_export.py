@@ -3502,18 +3502,18 @@ G['bulbous_bouffant'], accessed at:
         )
 
     def test_invalid_input_global_multiple_access(self) -> None:
-        global macademia
-        macademia = torch.randn(3)
+        global hpccdemia
+        hpccdemia = torch.randn(3)
 
         def g(y):
-            global macademia
-            y = macademia + y
+            global hpccdemia
+            y = hpccdemia + y
             return y
 
         def f(y):
-            global macademia
+            global hpccdemia
             y = g(y)
-            return macademia + y
+            return hpccdemia + y
 
         # NB: This doesn't actually work (it only reports the first usage),
         # but I'm leaving the test here in case we fix it later
@@ -3521,11 +3521,11 @@ G['bulbous_bouffant'], accessed at:
             UserError,
             lambda: torch._dynamo.export(f)(torch.randn(3)),
             """\
-G['macademia'], accessed at:
+G['hpccdemia'], accessed at:
   File "test_export.py", line N, in f
     y = g(y)
   File "test_export.py", line N, in g
-    y = macademia + y
+    y = hpccdemia + y
 """,
         )
 

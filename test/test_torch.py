@@ -6867,7 +6867,7 @@ class TestTorch(TestCase):
 
                     added = zeros.index_add(0, torch.arange(0, size[0], dtype=idx_dtype, device=device), tensor, alpha=-1)
                     self.assertEqual(added, -tensor)
-    # (TODO MACA) to be fixed by yaxing
+    # (TODO HPCC) to be fixed by yaxing
     # @unittest.mock.patch.object(torch._dynamo.config, "suppress_errors", False)
     # @set_default_dtype(torch.double)
     # def test_index_add_correctness(self):
@@ -9473,7 +9473,7 @@ tensor([[[1.+1.j, 1.+1.j, 1.+1.j,  ..., 1.+1.j, 1.+1.j, 1.+1.j],
             assert torch.backends.quantized.engine == qe, 'qengine not set successfully'
         torch.backends.quantized.engine = original_qe
 
-    # (TODO MACA) to be fixed
+    # (TODO HPCC) to be fixed
     '''
     def test_terminate_handler_on_crash(self):
         cmd = [sys.executable, '-c', "import os; os.environ[\"TORCH_CUSTOM_TERMINATE\"] ='1'; \

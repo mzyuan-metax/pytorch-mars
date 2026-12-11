@@ -29,7 +29,7 @@ __inline__ __device__ T WarpReduceSum(T val) {
   return val;
 }
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
 template <typename T>
 __inline__ __device__ T WarpXReduceSum(T val) {
   for (int offset = (blockDim.x >> 1); offset > 0; offset >>= 1) {
@@ -71,7 +71,7 @@ struct Block2D {
 };
 
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
 template <typename T>
 __inline__ __device__ T BlockXReduceSum(T val, T* shared) {
   const int tid = threadIdx.x;
@@ -157,7 +157,7 @@ __inline__ __device__ T WarpReduce(T val, const ReduceOp& op) {
   return val;
 }
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
 template <typename T, class ReduceOp>
 __inline__ __device__ T WarpXReduce(T val, const ReduceOp& op) {
   for (int offset = (blockDim.x >> 1); offset > 0; offset >>= 1) {
@@ -186,7 +186,7 @@ BlockReduce(T val, const ReduceOp& op, const T& identity_element, T* shared) {
   return val;
 }
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
 template <typename T, class ReduceOp>
 __inline__ __device__ T
 BlockXReduce(T val, const ReduceOp& op, const T& identity_element, T* shared) {

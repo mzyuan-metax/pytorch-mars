@@ -13,7 +13,7 @@ from torch._inductor.virtualized import V
 from .. import config as inductor_config
 from ..runtime.runtime_utils import next_power_of_2
 from ..utils import ceildiv as cdiv
-from torch._utils_internal import USE_MACA
+from torch._utils_internal import USE_HPCC
 import os
 
 
@@ -216,10 +216,10 @@ if torch.version.hip:
         for config in mixed_mm_platform_configs
     )
 
-# TODO(MACA):
-if USE_MACA:
+# TODO(HPCC):
+if USE_HPCC:
     # "BLOCK_M", "BLOCK_N", "BLOCK_K", "num_stages", "num_warps"
-    #  maca trition config(temporary solution with an extension, not guaranteed for performance)
+    #  hpcc trition config(temporary solution with an extension, not guaranteed for performance)
     if os.getenv("TORCH_INDUCTOR_ENABLE_TRITON_MM", False):
         mm_platform_configs = (
             (32, 32, 16, 1, 2),

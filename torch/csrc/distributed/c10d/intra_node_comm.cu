@@ -74,7 +74,7 @@ DEVICE_INLINE void streamLoad128(bf16x8& val, const T* addr) {
   CUDA_KERNEL_ASSERT(false);
 #else
   unsigned long long int low, high;
-  //(todo)bincheng.xiong@metax-tech.com, commone below line for passing compile
+  //(todo)bincheng.xiong@mars-tech.com, commone below line for passing compile
   // asm("ld.global.nc.v2.u64 {%0, %1}, [%2];"
       // : "=l"(low), "=l"(high)
       // : "l"(addr));
@@ -90,7 +90,7 @@ __device__ inline void streamStore128(at::BFloat16* addr, const bf16x8& val) {
   unsigned long long int low, high;
   low = reinterpret_cast<const unsigned long long int*>(&val)[0];
   high = reinterpret_cast<const unsigned long long int*>(&val)[1];
-  //(todo)bincheng.xiong@metax-tech.com, commone below line for passing compile
+  //(todo)bincheng.xiong@mars-tech.com, commone below line for passing compile
   // asm("st.global.cs.v2.u64 [%0], {%1, %2};" : : "l"(addr), "l"(low), "l"(high));
 #endif
 }

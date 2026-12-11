@@ -16,8 +16,8 @@
 #include <ATen/ops/tril_native.h>
 #include <ATen/ops/triu_native.h>
 #endif
-#ifdef USE_MACA
-#include <ATen/native/cuda/maca_kernels/TriangularOps.cuh>
+#ifdef USE_HPCC
+#include <ATen/native/cuda/hpcc_kernels/TriangularOps.cuh>
 #include <ATen/native/cuda/MemoryAccess.cuh>
 #else
 static_assert(0);
@@ -199,7 +199,7 @@ __global__ void triu_tril_kernel_vec(
 
 template <bool upper>
 void triu_tril_cuda_template(const Tensor& result, const Tensor& self, int64_t k, const char* name) {
-  bool diasble_triu_tril_opt = at::maca::get_maca_disable_triu_tril_opt();
+  bool diasble_triu_tril_opt = at::hpcc::get_hpcc_disable_triu_tril_opt();
   AT_DISPATCH_ALL_TYPES_AND_COMPLEX_AND4(
       at::ScalarType::ComplexHalf,
       at::ScalarType::Half,
@@ -212,7 +212,7 @@ void triu_tril_cuda_template(const Tensor& result, const Tensor& self, int64_t k
     int64_t N_padded = c10::multiply_integers(sizes.begin(), sizes.end() - 1) * last_dim_padded;
     dim3 dim_block = block_size;
     dim3 dim_grid((N_padded / elements_per_thread + dim_block.x - 1) / dim_block.x);
-    bool use_vec = result.is_contiguous() && self.is_contiguous() && (sizes.back() % elements_per_thread == 0) && maca_likely(!diasble_triu_tril_opt);
+    bool use_vec = result.is_contiguous() && self.is_contiguous() && (sizes.back() % elements_per_thread == 0) && hpcc_likely(!diasble_triu_tril_opt);
     if (cuda::detail::canUse32BitIndexMath(result) && cuda::detail::canUse32BitIndexMath(self)) {
       auto result_info = cuda::detail::getTensorInfo<scalar_t, int32_t>(result);
       if (use_vec){

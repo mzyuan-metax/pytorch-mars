@@ -252,9 +252,9 @@ Tensor _to_copy(
   options = self.options().merge_in(options).memory_format(c10::nullopt);
   auto memory_format = optional_memory_format.value_or(MemoryFormat::Preserve);
 
-  auto default_nchw = at::maca::get_maca_default_nchw_memory_format(); 
-  auto default_ndhwc = at::maca::get_maca_default_ndhwc_memory_format(); 
-  auto default_nlc = at::maca::get_maca_default_nlc_memory_format(); 
+  auto default_nchw = at::hpcc::get_hpcc_default_nchw_memory_format(); 
+  auto default_ndhwc = at::hpcc::get_hpcc_default_ndhwc_memory_format(); 
+  auto default_nlc = at::hpcc::get_hpcc_default_nlc_memory_format(); 
   bool channels_last_1d = false;
   if ((options.layout() == c10::kStrided) && self.is_contiguous() && self.is_cpu() && options.device().is_cuda() 
         && self.dim() >= 3 && self.size(1) > 1) {

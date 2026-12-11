@@ -43,7 +43,7 @@ namespace cuda {
 
 namespace  {
 
-bool get_maca_graph_mem_policy_default() {
+bool get_hpcc_graph_mem_policy_default() {
   static char const* temp = std::getenv("PYTORCH_GRAPH_MEM_POLICY_DEFAULT");
   return temp != nullptr;
 }
@@ -809,7 +809,7 @@ cudaError_t cudaMallocMaybeCapturing(void** p, size_t size) {
 } // namespace Native
 
 static std::string reportProcessMemoryInfo(c10::DeviceIndex device) {
-#if !defined PYTORCH_C10_DRIVER_API_SUPPORTED && !defined(USE_MACA)
+#if !defined PYTORCH_C10_DRIVER_API_SUPPORTED && !defined(USE_HPCC)
   void* nvml_handle = DriverAPI::get_nvml_handle();
   if (!nvml_handle) {
     return "";
@@ -1074,7 +1074,7 @@ class DeviceCachingAllocator {
       // keep in mind that any observed allocator state may change across calls
       // to alloc_block since it may release the lock.
 
-      if (C10_UNLIKELY(c10::cuda::get_maca_graph_mem_policy_default())) {
+      if (C10_UNLIKELY(c10::cuda::get_hpcc_graph_mem_policy_default())) {
         block_found = alloc_block(params, false, context, lock)
             // Free enough available cached blocks to satisfy alloc and retry
             // alloc.
@@ -3429,7 +3429,7 @@ std::string format_size(uint64_t size) {
   return os.str();
 }
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
 // The reduce_async_memcpy_src_size is set to 256 for reduce.
 constexpr int reduce_async_memcpy_src_size = 256;
 constexpr int reduceAsyncMemcpySrc[reduce_async_memcpy_src_size] = {0};

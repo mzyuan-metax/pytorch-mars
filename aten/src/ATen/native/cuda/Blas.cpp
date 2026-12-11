@@ -748,7 +748,7 @@ Tensor& _int_mm_out_cuda(const Tensor& self, const Tensor& mat2, Tensor& result)
 
   TORCH_CHECK(result.is_contiguous(), "Expected result to be contiguous.");
 
-#if (defined(CUDA_VERSION) && (CUDA_VERSION >= 11070)) || defined(USE_ROCM) && !defined(USE_MACA)
+#if (defined(CUDA_VERSION) && (CUDA_VERSION >= 11070)) || defined(USE_ROCM) && !defined(USE_HPCC)
   cublasCommonArgs args(self, mat2, result);
 
   at::cuda::blas::int8_gemm(

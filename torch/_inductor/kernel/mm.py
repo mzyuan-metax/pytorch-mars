@@ -33,7 +33,7 @@ from .mm_common import (
     mm_grid,
     mm_options,
 )
-from torch._utils_internal import USE_MACA
+from torch._utils_internal import USE_HPCC
 
 
 log = logging.getLogger(__name__)

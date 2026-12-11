@@ -135,7 +135,7 @@ void libkineto_init(bool cpuOnly, bool logOnError) {
 #endif
 
 #ifdef HAS_CUPTI
-#ifndef USE_MACA
+#ifndef USE_HPCC
   if (!cpuOnly) {
     // libcupti will be lazily loaded on this call.
     // If it is not available (e.g. CUDA is not installed),
@@ -189,7 +189,7 @@ void libkineto_init(bool cpuOnly, bool logOnError) {
   if (shouldPreloadCuptiInstrumentation()) {
     CuptiActivityApi::forceLoadCupti();
   }
-#endif // USE_MACA
+#endif // USE_HPCC
 #endif // HAS_CUPTI
 
   ConfigLoader& config_loader = libkineto::api().configLoader();

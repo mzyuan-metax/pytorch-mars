@@ -1678,7 +1678,7 @@ class TestCompositeCompliance(TestCase):
             composite_compliance.check_forward_ad_formula(
                 op.get_op(), args, kwargs, op.gradcheck_wrapper, self.assertEqual
             )
-    #(TODO MACA) Copy On Write feature doesn't affect the calculation correctness
+    #(TODO HPCC) Copy On Write feature doesn't affect the calculation correctness
     # @ops(op_db, allowed_dtypes=(torch.float,))
     # def test_cow_input(self, device, dtype, op):
     #     samples = op.sample_inputs(device, dtype, requires_grad=op.supports_autograd)
@@ -2300,7 +2300,7 @@ class TestRefsOpsInfo(TestCase):
         "_refs.native_layer_norm",
     }
 
-    #(TODO MACA) this should be opened after math failed cases get fixed
+    #(TODO HPCC) this should be opened after math failed cases get fixed
     # @parametrize("op", ref_ops_names)
     # def test_refs_are_in_python_ref_db(self, op):
     #     inplace = op[-1] == "_"
@@ -2608,7 +2608,7 @@ class TestFakeTensor(TestCase):
             with TestPointwiseMode():
                 with mode:
                     op(input, *args, **kwargs)
-    #(TODO MACA) to be fixed
+    #(TODO HPCC) to be fixed
     '''
     @ops(op_db, dtypes=OpDTypes.any_one)
     def test_fake(self, device, dtype, op):

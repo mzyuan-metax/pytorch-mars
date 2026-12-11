@@ -2666,7 +2666,7 @@ tensor(..., device='meta', size=(1,), requires_grad=True)""")
                 with self.assertRaises(RuntimeError):
                     torch.nn.functional.ctc_loss(log_probs, targets, input_lengths, target_lengths)
 
-    #(TODO MACA) to be fixed by cudnn
+    #(TODO HPCC) to be fixed by cudnn
     # @unittest.skipIf(not TEST_CUDA, 'CUDA not available')
     # def test_CTCLoss_long_targets(self):
     #     input_length = 4000
@@ -4179,7 +4179,7 @@ tensor(..., device='meta', size=(1,), requires_grad=True)""")
         dtype = torch.double
         self._test_RNN_cpu_vs_cudnn(0, dtype)
 
-    #(TODO MACA) to be fixed by cudnn
+    #(TODO HPCC) to be fixed by cudnn
     # @unittest.skipIf(not TEST_CUDNN, "needs cudnn")
     # def test_RNN_cpu_vs_cudnn_with_dropout(self):
     #     # Because of dropout randomness, can only compare dropout=0 and dropout=1
@@ -4239,7 +4239,7 @@ tensor(..., device='meta', size=(1,), requires_grad=True)""")
         warnings.simplefilter("always")
         self.assertEqual(m(inp)[0].cpu(), out_expected[0])
 
-    #(TODO MACA) to be fixed by cudnn
+    #(TODO HPCC) to be fixed by cudnn
     # @unittest.skipIf(not TEST_CUDNN, "needs cudnn")
     # @set_default_dtype(torch.double)
     # def test_RNN_dropout(self):
@@ -4313,7 +4313,7 @@ tensor(..., device='meta', size=(1,), requires_grad=True)""")
                 # Check that backward does not cause a hard error
                 outs[0].sum().backward()
 
-    #(TODO MACA) to be fixed by cudnn
+    #(TODO HPCC) to be fixed by cudnn
     # @unittest.skipIf(not TEST_CUDNN, "needs cudnn")
     # def test_RNN_dropout_state(self):
     #     for p in (0, 0.1234):
@@ -4354,7 +4354,7 @@ tensor(..., device='meta', size=(1,), requires_grad=True)""")
     #                     self.assertNotEqual(hy1, hy2)
     #                     self.assertNotEqual(hy1, hy3)
 
-    #(TODO MACA) to be fixed by cudnn
+    #(TODO HPCC) to be fixed by cudnn
     # @unittest.skipIf(not TEST_CUDNN, "needs cudnn")
     # @set_default_dtype(torch.double)
     # def test_RNN_change_dropout(self):
@@ -5534,7 +5534,7 @@ tensor(..., device='meta', size=(1,), requires_grad=True)""")
 
         self.assertEqual(theta_grad_cf, theta_grad_cl)
 
-    #(TODO MACA) to be fixed
+    #(TODO HPCC) to be fixed
     '''
     @set_default_dtype(torch.double)
     def test_grid_sample(self):
@@ -11100,7 +11100,7 @@ class TestNNDeviceType(NNTestCase):
                                                      padding_mode=padding_mode, align_corners=False)
             self.assertEqual(sample, torch.zeros([1, 1, 1, 2], device=device, dtype=dtype))
 
-    #(TODO MACA) to be fixed by cudnn
+    #(TODO HPCC) to be fixed by cudnn
     # def test_CTCLoss_empty_target(self, device):
     #     target_lengths = [0, 0, 0]
     #     input_lengths = [50, 50, 50]
@@ -11169,7 +11169,7 @@ class TestNNDeviceType(NNTestCase):
 
             gradcheck(ctc_after_softmax, [x])
 
-    #(TODO MACA) to be fixed by cudnn
+    #(TODO HPCC) to be fixed by cudnn
     # @onlyCUDA
     # @skipCUDAIfRocm(msg="skipped Cudnn test on ROCm")
     # @skipCUDAIfCudnnVersionLessThan(7600)
@@ -11538,7 +11538,7 @@ class TestNNDeviceType(NNTestCase):
             result_byte, grad_byte = compute_result_and_gradient(reduction, torch.uint8)
             self.assertEqual(result_long, result_byte)
             self.assertEqual(grad_long, grad_byte)
-    #(TODO MACA) to be fixed
+    #(TODO HPCC) to be fixed
     '''
     @onlyCUDA
     @skipIfRocm
@@ -12298,7 +12298,7 @@ if __name__ == '__main__':
         self.assertEqual(m_initialized.weight.device, m_uninitialized.weight.device)
         self.assertFalse(torch.allclose(m_initialized.weight, m_uninitialized.weight))
 
-    #(TODO MACA) to be fixed
+    #(TODO HPCC) to be fixed
     '''
     @dtypes(torch.float)
     @dtypesIfCUDA(torch.double, torch.float, torch.half)
@@ -12684,7 +12684,7 @@ if __name__ == '__main__':
         self.assertEqual(p1.grad, p2.grad)
 
     # reference issue: https://github.com/pytorch/pytorch/issues/111484
-    #(TODO MACA) to be fixed by bxiong
+    #(TODO HPCC) to be fixed by bxiong
     '''
     @onlyCUDA
     @largeTensorTest("42GB", "cuda")

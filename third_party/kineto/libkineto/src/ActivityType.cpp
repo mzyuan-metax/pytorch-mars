@@ -41,7 +41,7 @@ static constexpr std::array<ActivityTypeName, activityTypeCount + 1> map{{
     {"mtia_workloadd", ActivityType::MTIA_WORKLOADD},
     {"privateuse1_runtime", ActivityType::PRIVATEUSE1_RUNTIME},
     {"privateuse1_driver", ActivityType::PRIVATEUSE1_DRIVER},
-#ifdef USE_MACA
+#ifdef USE_HPCC
     {"graph_trace", ActivityType::GRAPH_TRACE},
     {"ENUM_COUNT", ActivityType::ENUM_COUNT}
 #else

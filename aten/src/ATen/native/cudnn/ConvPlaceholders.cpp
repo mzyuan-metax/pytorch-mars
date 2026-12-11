@@ -38,7 +38,7 @@ at::Tensor cudnn_convolution(
   AT_ERROR("cudnn_convolution: ATen not compiled with cuDNN support");
 }
 
-#if defined(USE_MACA)
+#if defined(USE_HPCC)
   at::Tensor cudnn_convolution_bias_fused(
       const at::Tensor& input, const at::Tensor& weight, const at::Tensor& bias,
       IntArrayRef padding, IntArrayRef stride, IntArrayRef dilation,
@@ -47,7 +47,7 @@ at::Tensor cudnn_convolution(
   }
 #else
   static_assert(0);
-#endif  //USE_MACA
+#endif  //USE_HPCC
 
 at::Tensor& cudnn_convolution_out(
     const Tensor& input_t,

@@ -3,8 +3,8 @@
 #define NVML_NO_UNVERSIONED_FUNC_DEFS
 #include <nvml.h>
 
-#ifdef USE_MACA
-  #include <mxsml/MxSml.h>
+#ifdef USE_HPCC
+  #include <htsml/HtSml.h>
 #endif
 
 #define C10_CUDA_DRIVER_CHECK(EXPR)                                        \
@@ -22,7 +22,7 @@
     }                                                                      \
   } while (0)
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
   #define C10_LIBCUDA_DRIVER_API(_)              \
     _(cuMemAddressReserve, wcuMemAddressReserve) \
     _(cuMemRelease, wcuMemRelease)               \
@@ -34,11 +34,11 @@
     _(cuGetErrorString, wcuGetErrorString)
 
   #define C10_NVML_DRIVER_API(_)                                                      \
-    _(nvmlInit_v2, mxSmlInit)                                                         \
-    _(nvmlDeviceGetHandleByPciBusId_v2, mxSmlExDeviceGetHandleByUUID)                 \
-    _(nvmlDeviceGetNvLinkRemoteDeviceType, mxSmlExDeviceGetMetaXLinkRemoteDeviceType) \
-    _(nvmlDeviceGetNvLinkRemotePciInfo_v2, mxSmlExDeviceGetMetaXLinkRemotePciInfo_v2) \
-    _(nvmlDeviceGetComputeRunningProcesses, mxSmlExDeviceGetComputeRunningProcesses)
+    _(nvmlInit_v2, htSmlInit)                                                         \
+    _(nvmlDeviceGetHandleByPciBusId_v2, htSmlExDeviceGetHandleByUUID)                 \
+    _(nvmlDeviceGetNvLinkRemoteDeviceType, htSmlExDeviceGetMarsLinkRemoteDeviceType) \
+    _(nvmlDeviceGetNvLinkRemotePciInfo_v2, htSmlExDeviceGetMarsLinkRemotePciInfo_v2) \
+    _(nvmlDeviceGetComputeRunningProcesses, htSmlExDeviceGetComputeRunningProcesses)
 #else
   #define C10_LIBCUDA_DRIVER_API(_) \
     _(cuMemAddressReserve)          \
@@ -61,7 +61,7 @@
 
 namespace c10::cuda {
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
   struct DriverAPI {
   #define CREATE_MEMBER(name,name1) decltype(&name1) name##_;
     C10_LIBCUDA_DRIVER_API(CREATE_MEMBER)

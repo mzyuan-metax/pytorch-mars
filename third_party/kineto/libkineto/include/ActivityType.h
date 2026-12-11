@@ -46,7 +46,7 @@ enum class ActivityType {
     // The corresponding device type is `DeviceType::PrivateUse1` in PyTorch.
     PRIVATEUSE1_RUNTIME, // host side privateUse1 runtime events
     PRIVATEUSE1_DRIVER, // host side privateUse1 driver events
-#ifdef USE_MACA
+#ifdef USE_HPCC
     GRAPH_TRACE,
 #endif
     ENUM_COUNT, // This is to add buffer and not used for any profiling logic. Add your new type before it.

@@ -963,7 +963,7 @@ if(CUDAToolkit_FOUND)
   endif()
 
   _CUDAToolkit_find_and_add_import_lib(culibos) # it's a static library
-  if(NOT USE_MACA)
+  if(NOT USE_HPCC)
     foreach(cuda_lib cublasLt cufft curand cusparse nppc nvjpeg)
       _CUDAToolkit_find_and_add_import_lib(${cuda_lib})
       _CUDAToolkit_find_and_add_import_lib(${cuda_lib}_static DEPS culibos)
@@ -975,7 +975,7 @@ if(CUDAToolkit_FOUND)
     endforeach()
   endif()
 
-  if(CUDAToolkit_VERSION VERSION_GREATER_EQUAL 11.0.0 AND NOT USE_MACA)
+  if(CUDAToolkit_VERSION VERSION_GREATER_EQUAL 11.0.0 AND NOT USE_HPCC)
     # cublas depends on cublasLt
     # https://docs.nvidia.com/cuda/archive/11.0/cublas/index.html#static-library
     _CUDAToolkit_find_and_add_import_lib(cublas DEPS cublasLt)
@@ -1004,7 +1004,7 @@ if(CUDAToolkit_FOUND)
     _CUDAToolkit_find_and_add_import_lib(cusolver_static DEPS cusolver_lapack_static)
   endif()
 
-  if(CUDAToolkit_VERSION VERSION_GREATER 11.2.1 AND NOT USE_MACA)
+  if(CUDAToolkit_VERSION VERSION_GREATER 11.2.1 AND NOT USE_HPCC)
     # cusolver depends on libcusolver_metis and cublasLt
     # https://docs.nvidia.com/cuda/archive/11.2.2/cusolver/index.html#link-dependency
     _CUDAToolkit_find_and_add_import_lib(cusolver DEPS cublasLt)

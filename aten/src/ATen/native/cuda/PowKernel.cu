@@ -133,7 +133,7 @@ void pow_tensor_tensor_kernel(TensorIteratorBase& iter) {
         iter.remove_operand(2);
         pow_tensor_scalar_kernel(iter, exp);
       } else {
-        gpu_kernel_maca_arity2(iter, [=]GPU_LAMBDA(scalar_t base, scalar_t exp) -> scalar_t {
+        gpu_kernel_hpcc_arity2(iter, [=]GPU_LAMBDA(scalar_t base, scalar_t exp) -> scalar_t {
           return pow_(base, exp);
         });
       }

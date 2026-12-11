@@ -156,7 +156,7 @@ void direct_copy_kernel_cuda(TensorIteratorBase &iter) {
   } else {
     AT_DISPATCH_V2(
         dtype, "copy_", AT_WRAP([&] {
-          gpu_kernel_maca_arity1_copy(iter, [] GPU_LAMBDA(scalar_t x) { return x; });
+          gpu_kernel_hpcc_arity1_copy(iter, [] GPU_LAMBDA(scalar_t x) { return x; });
     }), AT_EXPAND(AT_ALL_TYPES_AND_COMPLEX), kHalf, kBool, kBFloat16, kComplexHalf, AT_EXPAND(AT_BAREBONES_UNSIGNED_TYPES));
   }
 }

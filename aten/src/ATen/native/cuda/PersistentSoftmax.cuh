@@ -31,7 +31,7 @@ struct Max {
   }
 };
 
-#include <ATen/native/cuda/maca_kernels/PersistentSoftmax_maca.cuh>
+#include <ATen/native/cuda/hpcc_kernels/PersistentSoftmax_hpcc.cuh>
 
 // The softmax_warp_* methods perform softmax forward and backward propagation on samples spanning the fast dimension.
 // Each sample contains element_count scalar elements. element_count can be any integer value <= 1024.
@@ -487,7 +487,7 @@ void dispatch_softmax_forward(output_t *dst, input_t *src, int softmax_elements,
           op_aligned = !(op % 4);
         }
         bool is_aligned = ip_aligned && op_aligned;
-        bool disable_softmax_opt = at::maca::get_maca_disable_softmax_opt();
+        bool disable_softmax_opt = at::hpcc::get_hpcc_disable_softmax_opt();
         bool is_opt = !is_masked && !is_transformer_mask && check_num && is_aligned && sizeof(input_t) != 8 && !disable_softmax_opt;
         std::vector<int> combine_list = {
             520, 528, 536, 544, 552, 560, 568, 576, 584, 592, 600, 608, 616, 624, 632, 640, 648, 656, 664, 672, 680, 688, 696, \

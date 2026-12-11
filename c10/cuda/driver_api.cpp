@@ -8,7 +8,7 @@ namespace c10::cuda {
 
 namespace {
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
 
 DriverAPI create_driver_api() {
   void* handle_0 = dlopen("libruntime_cu.so", RTLD_LAZY | RTLD_NOLOAD);
@@ -61,9 +61,9 @@ DriverAPI create_driver_api() {
 } // namespace
 
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
   void* DriverAPI::get_nvml_handle() {
-    static void* nvml_hanle = dlopen("libmxsml.so", RTLD_LAZY);
+    static void* nvml_hanle = dlopen("libhtsml.so", RTLD_LAZY);
     return nvml_hanle;
   }
 #else

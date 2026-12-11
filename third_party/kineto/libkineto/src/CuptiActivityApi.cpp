@@ -342,7 +342,7 @@ void CuptiActivityApi::enableCuptiActivities(
     if (activity == ActivityType::OVERHEAD) {
       CUPTI_CALL(cuptiActivityEnable(CUPTI_ACTIVITY_KIND_OVERHEAD));
     }
-#ifdef USE_MACA
+#ifdef USE_HPCC
     if (activity == ActivityType::GRAPH_TRACE) {
       CUPTI_CALL(cuptiActivityEnable(CUPTI_ACTIVITY_KIND_GRAPH_TRACE));
     }
@@ -384,7 +384,7 @@ void CuptiActivityApi::disableCuptiActivities(
     if (activity == ActivityType::OVERHEAD) {
       CUPTI_CALL(cuptiActivityDisable(CUPTI_ACTIVITY_KIND_OVERHEAD));
     }
-#ifdef USE_MACA
+#ifdef USE_HPCC
     if (activity == ActivityType::GRAPH_TRACE) {
       CUPTI_CALL(cuptiActivityDisable(CUPTI_ACTIVITY_KIND_GRAPH_TRACE));
     }

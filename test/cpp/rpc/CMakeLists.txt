@@ -23,7 +23,7 @@ if(USE_TENSORPIPE)
   )
 endif()
 
-if(NOT USE_MACA)
+if(NOT USE_HPCC)
   add_executable(test_cpp_rpc ${TORCH_RPC_TEST_SOURCES})
   target_include_directories(
     test_cpp_rpc PRIVATE

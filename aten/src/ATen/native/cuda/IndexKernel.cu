@@ -16,8 +16,8 @@
 
 #include <c10/core/Scalar.h>
 
-#ifdef USE_MACA
-  #include <ATen/native/cuda/maca_kernels/loop_utils.h>
+#ifdef USE_HPCC
+  #include <ATen/native/cuda/hpcc_kernels/loop_utils.h>
 #else
   static_assert(0);
 #endif
@@ -56,14 +56,14 @@ static void launch_kernel(const int64_t N, const func_t& f) {
   C10_CUDA_KERNEL_LAUNCH_CHECK();
 }
 
-#ifdef USE_MACA
-#include <ATen/native/cuda/maca_kernels/IndexKernelMaca.cuh>
+#ifdef USE_HPCC
+#include <ATen/native/cuda/hpcc_kernels/IndexKernelHpcc.cuh>
 #endif
 
 template <typename func_t>
 void gpu_index_kernel(TensorIteratorBase& iter, const IntArrayRef index_size, const IntArrayRef index_stride, const func_t& f) {
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
   using traits = function_traits<func_t>;
   constexpr int narity = traits::arity;
 #endif
@@ -97,9 +97,9 @@ void gpu_index_kernel(TensorIteratorBase& iter, const IntArrayRef index_size, co
 
   auto offset_calc = make_offset_calculator<3>(iter);
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
    if (num_indices == 2 && iter.ndim() == 1) {
-    get_elementwise_info<3>(1, 2, offset_calc, "p_e_launch_legacy_index_kernel_maca_2_1", f);
+    get_elementwise_info<3>(1, 2, offset_calc, "p_e_launch_legacy_index_kernel_hpcc_2_1", f);
     launch_kernel_index_2_1<launch_size_nd, launch_bound2>(
       iter.numel(),
       out_ptr, in_ptr,
@@ -109,7 +109,7 @@ void gpu_index_kernel(TensorIteratorBase& iter, const IntArrayRef index_size, co
       f
     );
   } else if (num_indices == 2 && iter.ndim() == 2) {
-    get_elementwise_info<3>(2, 2, offset_calc, "p_e_launch_legacy_index_kernel_maca_2_2", f);
+    get_elementwise_info<3>(2, 2, offset_calc, "p_e_launch_legacy_index_kernel_hpcc_2_2", f);
     launch_kernel_index_2_2<launch_size_nd, launch_bound2>(
       iter.numel(),
       out_ptr, in_ptr,
@@ -121,7 +121,7 @@ void gpu_index_kernel(TensorIteratorBase& iter, const IntArrayRef index_size, co
       f
     );
   } else if (num_indices == 2 && iter.ndim() == 3) {
-    get_elementwise_info<3>(3, 2, offset_calc, "p_e_launch_legacy_index_kernel_maca_2_3", f);
+    get_elementwise_info<3>(3, 2, offset_calc, "p_e_launch_legacy_index_kernel_hpcc_2_3", f);
     launch_kernel_index_2_3<launch_size_nd, launch_bound2>(
       iter.numel(),
       out_ptr, in_ptr,
@@ -135,7 +135,7 @@ void gpu_index_kernel(TensorIteratorBase& iter, const IntArrayRef index_size, co
       f
     );
   } else if (num_indices == 1 && iter.ndim() == 1) {
-    get_elementwise_info<3>(1, 2, offset_calc, "p_e_launch_legacy_index_kernel_maca_1_1", f);
+    get_elementwise_info<3>(1, 2, offset_calc, "p_e_launch_legacy_index_kernel_hpcc_1_1", f);
     launch_kernel_index_1_1<launch_size_nd, launch_bound2>(
       iter.numel(),
       out_ptr, in_ptr,
@@ -145,7 +145,7 @@ void gpu_index_kernel(TensorIteratorBase& iter, const IntArrayRef index_size, co
       f
     );
   } else if (num_indices == 1 && iter.ndim() == 2) {
-    get_elementwise_info<3>(2, 2, offset_calc, "p_e_launch_legacy_index_kernel_maca_1_2", f);
+    get_elementwise_info<3>(2, 2, offset_calc, "p_e_launch_legacy_index_kernel_hpcc_1_2", f);
     launch_kernel_index_1_2<launch_size_nd, launch_bound2>(
       iter.numel(),
       out_ptr, in_ptr,
@@ -157,7 +157,7 @@ void gpu_index_kernel(TensorIteratorBase& iter, const IntArrayRef index_size, co
       f
     );
   } else if (num_indices == 1 && iter.ndim() == 3) {
-    get_elementwise_info<3>(3, 2, offset_calc, "p_e_launch_legacy_index_kernel_maca_1_3", f);
+    get_elementwise_info<3>(3, 2, offset_calc, "p_e_launch_legacy_index_kernel_hpcc_1_3", f);
     launch_kernel_index_1_3<launch_size_nd, launch_bound2>(
       iter.numel(),
       out_ptr, in_ptr,
@@ -171,7 +171,7 @@ void gpu_index_kernel(TensorIteratorBase& iter, const IntArrayRef index_size, co
       f
     );
   } else if (num_indices == 3 && iter.ndim() == 1) {
-    get_elementwise_info<3>(1, 2, offset_calc, "p_e_launch_legacy_index_kernel_maca_3_1", f);
+    get_elementwise_info<3>(1, 2, offset_calc, "p_e_launch_legacy_index_kernel_hpcc_3_1", f);
     launch_kernel_index_3_1<launch_size_nd, launch_bound2>(
       iter.numel(),
       out_ptr, in_ptr,
@@ -181,7 +181,7 @@ void gpu_index_kernel(TensorIteratorBase& iter, const IntArrayRef index_size, co
       f
     );
   } else if (num_indices == 3 && iter.ndim() == 2) {
-    get_elementwise_info<3>(2, 2, offset_calc, "p_e_launch_legacy_index_kernel_maca_3_2", f);
+    get_elementwise_info<3>(2, 2, offset_calc, "p_e_launch_legacy_index_kernel_hpcc_3_2", f);
     launch_kernel_index_3_2<launch_size_nd, launch_bound2>(
       iter.numel(),
       out_ptr, in_ptr,
@@ -193,7 +193,7 @@ void gpu_index_kernel(TensorIteratorBase& iter, const IntArrayRef index_size, co
       f
     );
   } else if (num_indices == 3 && iter.ndim() == 3) {
-    get_elementwise_info<3>(3, 2, offset_calc, "p_e_launch_legacy_index_kernel_maca_3_3", f);
+    get_elementwise_info<3>(3, 2, offset_calc, "p_e_launch_legacy_index_kernel_hpcc_3_3", f);
     launch_kernel_index_3_3<launch_size_nd, launch_bound2>(
       iter.numel(),
       out_ptr, in_ptr,
@@ -228,7 +228,7 @@ void gpu_index_kernel(TensorIteratorBase& iter, const IntArrayRef index_size, co
     f(out_data, in_data, offset);
   });
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
   }
 #endif
 
@@ -330,8 +330,8 @@ void index_put_kernel_impl(TensorIterator& iter, const IntArrayRef index_size, c
 static void index_kernel(TensorIteratorBase& iter, const IntArrayRef index_size, const IntArrayRef index_stride) {
   AT_DISPATCH_ALL_TYPES_AND_COMPLEX_AND4(kComplexHalf, kHalf, kBool, kBFloat16, iter.dtype(), "index_cuda", [&] {
     using dtype = OpaqueType<sizeof(scalar_t)>;
-#ifdef USE_MACA
-    index_kernel_impl_maca<dtype>(iter, index_size, index_stride, false);
+#ifdef USE_HPCC
+    index_kernel_impl_hpcc<dtype>(iter, index_size, index_stride, false);
 #else
     index_kernel_impl<dtype>(iter, index_size, index_stride);
 #endif

@@ -1236,7 +1236,7 @@ void raw_cudnn_convolution_add_relu_fallback_out(
 }
 
 
-#if defined(USE_MACA)
+#if defined(USE_HPCC)
 template <typename func_t>
 static inline void split_fused_batch_dim_to_32bit_out(
     const at::Tensor& output,
@@ -1354,7 +1354,7 @@ void raw_cudnn_convolution_bias_fused_out_v7(
 }
 #else
   static_assert(0);
-#endif  //USE_MACA
+#endif  //USE_HPCC
 
 
 } // namespace native

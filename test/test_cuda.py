@@ -367,7 +367,7 @@ class TestCuda(TestCase):
     @unittest.skipIf(
         TEST_CUDAMALLOCASYNC or TEST_WITH_ROCM, "temporarily disabled for async"
     )
-    #(TODO MACA) to be fixed
+    #(TODO HPCC) to be fixed
     # @unittest.skipIf(
     #     _get_torch_cuda_version() >= (12, 2),
     #     "skipped as explicit workspace allocation is removed",
@@ -642,7 +642,7 @@ class TestCuda(TestCase):
         self.assertEqual(c_cuda.cpu(), a + b)
         self.assertTrue(event1.elapsed_time(event2) > 0)
 
-    #(TODO MACA) different implemention on memory allocate?
+    #(TODO HPCC) different implemention on memory allocate?
     # def test_record_stream(self):
     #     cycles_per_ms = get_cycles_per_ms()
 
@@ -679,7 +679,7 @@ class TestCuda(TestCase):
     #             tmp3 = torch.cuda.FloatTensor(t.size())
     #             self.assertEqual(tmp3.data_ptr(), ptr[0], msg="allocation not re-used")
 
-    #(TODO MACA) different implemention on memory allocate?
+    #(TODO HPCC) different implemention on memory allocate?
     # def test_record_stream_on_shifted_view(self):
     #     # See issue #27366
 
@@ -717,7 +717,7 @@ class TestCuda(TestCase):
         x = torch.arange(0, 10).view((2, 5))
         self.assertEqual(x.t(), x.t().pin_memory())
 
-    #(TODO MACA) different implemention on memory allocate?
+    #(TODO HPCC) different implemention on memory allocate?
     # def test_caching_pinned_memory(self):
     #     cycles_per_ms = get_cycles_per_ms()
 
@@ -1045,7 +1045,7 @@ except RuntimeError as e:
         torch.cuda.synchronize()
         self.assertEqual(y[0, 0, 0, 2**30], expected)
 
-    # (TODO MACA) distribution_elementwise_grid_stride_kernel_opt bug, to be fixed by chunyou)
+    # (TODO HPCC) distribution_elementwise_grid_stride_kernel_opt bug, to be fixed by chunyou)
     # @unittest.skipIf(not TEST_LARGE_TENSOR, "not enough memory")
     # @gcIfJetson
     # @serialTest()
@@ -2984,7 +2984,7 @@ exit(2)
 
         # dummy allocation triggers process_events, Hopefully successfully processes b's end-of-life event.
         c = torch.zeros((3,), device="cuda")
-    #(TODO MACA) LSTM should not use cudaMalloc when capture graph
+    #(TODO HPCC) LSTM should not use cudaMalloc when capture graph
     # @skipIfRocm
     # @unittest.skipIf(
     #     not TEST_CUDA_GRAPH, "CUDA >= 11.0 or ROCM >= 5.3 required for graphs"
@@ -3594,7 +3594,7 @@ exit(2)
 
         # Exception would Corrupt Process and make other tests fail
         # self.assertTrue(throws_on_cuda_event("global"))
-    # (TODO MACA) driver implemention is different with cuda?
+    # (TODO HPCC) driver implemention is different with cuda?
     # @unittest.skipIf(
     #     not TEST_CUDA_GRAPH, "CUDA >= 11.0 or ROCM >= 5.3 required for graphs"
     # )
@@ -3754,7 +3754,7 @@ exit(2)
             )
             self.assertEqual(rc, "3")
 
-    #(TODO MACA) to be fixed
+    #(TODO HPCC) to be fixed
     '''
     @unittest.skipIf(not TEST_MULTIGPU, "requires multiple devices")
     @unittest.skipIf(TEST_WITH_ROCM, "too lazy to debug this on ROCm")

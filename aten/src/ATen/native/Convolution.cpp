@@ -65,7 +65,7 @@
 #include <ATen/ops/cudnn_convolution.h>
 #include <ATen/ops/cudnn_convolution_transpose.h>
 
-#if defined(USE_MACA)
+#if defined(USE_HPCC)
   #include <ATen/ops/cudnn_convolution_bias_fused.h>
 #else
   static_assert(0);
@@ -467,7 +467,7 @@ struct ConvParams {
     }
     if (detail::getCUDAHooks().supportsDepthwiseConvolutionWithCuDNN()) {
       long cudnn_version = detail::getCUDAHooks().versionCuDNN();
-      #if defined(CUDNN_VERSION) && defined(USE_MACA)
+      #if defined(CUDNN_VERSION) && defined(USE_HPCC)
         cudnn_version = 8200;
       #endif
       if (cudnn_version >= 8200) {
@@ -1470,7 +1470,7 @@ at::MemoryFormat _determine_backend_memory_format(
   return determine_backend_memory_format(input, weight, backend);
 }
 
-#if defined(USE_MACA)
+#if defined(USE_HPCC)
 void print_conv_forward_info(
     const Tensor& input_r, const Tensor& weight_r, const c10::optional<Tensor>& bias_r_opt,
     IntArrayRef& stride_, IntArrayRef& padding_, IntArrayRef& dilation_,
@@ -1524,8 +1524,8 @@ at::Tensor _convolution(
     bool transposed_, IntArrayRef output_padding_, int64_t groups_,
     bool benchmark, bool deterministic, bool cudnn_enabled, bool allow_tf32) {
 
-  #if defined(USE_MACA)
-    bool is_print = at::maca::get_maca_enable_print_conv_info();
+  #if defined(USE_HPCC)
+    bool is_print = at::hpcc::get_hpcc_enable_print_conv_info();
     if (C10_UNLIKELY(is_print)) {
       print_conv_forward_info(
         input_r, weight_r, bias_r_opt, stride_, padding_, dilation_, transposed_,
@@ -1577,8 +1577,8 @@ at::Tensor _convolution(
   ConvBackend backend = _select_conv_backend(input, weight, bias, c10::OptionalIntArrayRef(bias_sizes_opt), need_backward, params);
   at::MemoryFormat backend_memory_format = determine_backend_memory_format(input, weight, backend);
 
-  #if defined(USE_MACA)
-    bool disable_bias_fusion = at::maca::get_maca_disable_mcdnn_bias_fusion();
+  #if defined(USE_HPCC)
+    bool disable_bias_fusion = at::hpcc::get_hpcc_disable_hcdnn_bias_fusion();
   #endif
   // Call the backend.
   Tensor output;
@@ -1594,7 +1594,7 @@ at::Tensor _convolution(
       break;
     case ConvBackend::Cudnn:
       check_input_same_type_as_parameters(input, weight, bias);
-      #if defined(USE_MACA)
+      #if defined(USE_HPCC)
         if (bias.defined() && !disable_bias_fusion && input.scalar_type() == ScalarType::Half) {
           output = at::cudnn_convolution_bias_fused(
               input.contiguous(backend_memory_format), weight, bias, params.padding, params.stride,
@@ -1609,7 +1609,7 @@ at::Tensor _convolution(
             output.add_(reshape_bias(input.dim(), bias));
           }
           break;
-      #if defined(USE_MACA)
+      #if defined(USE_HPCC)
         }
       #endif
     case ConvBackend::CudnnTranspose:
@@ -2045,7 +2045,7 @@ static std::tuple<at::Tensor, at::Tensor, at::Tensor> _convolution_backward_nogr
   }
 }
 
-#if defined(USE_MACA)
+#if defined(USE_HPCC)
 void print_conv_backward_info(
    const Tensor& grad_output_, const Tensor& input_, const Tensor& weight_,
     const at::OptionalIntArrayRef& bias_sizes_opt,
@@ -2126,8 +2126,8 @@ std::tuple<Tensor, Tensor, Tensor> convolution_backward(
     IntArrayRef stride, IntArrayRef padding, IntArrayRef dilation, bool transposed, IntArrayRef output_padding,
     int64_t groups, std::array<bool, 3> output_mask) {
 
-  #if defined(USE_MACA)
-    bool is_print = at::maca::get_maca_enable_print_conv_info();
+  #if defined(USE_HPCC)
+    bool is_print = at::hpcc::get_hpcc_enable_print_conv_info();
     if (C10_UNLIKELY(is_print)) {
       print_conv_backward_info(
         grad_output_, input_, weight_, bias_sizes_opt, stride, padding, dilation,

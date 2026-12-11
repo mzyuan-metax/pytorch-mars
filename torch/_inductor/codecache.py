@@ -66,7 +66,7 @@ from torch._subclasses.fake_tensor import (
     TensorMetadata,
 )
 from torch.fx.experimental.symbolic_shapes import has_hint, hint_int, ShapeEnv
-from torch._utils_internal import USE_MACA
+from torch._utils_internal import USE_HPCC
 
 if TYPE_CHECKING:
     from concurrent.futures import Future
@@ -1144,8 +1144,8 @@ def cpp_compiler() -> str:
 
 @functools.lru_cache(1)
 def cpp_compiler_search(search: str) -> str:
-    if USE_MACA:
-        return os.path.join(os.getenv("MACA_PATH"), 'tools', 'cu-bridge', 'bin', 'cucc')
+    if USE_HPCC:
+        return os.path.join(os.getenv("HPCC_PATH"), 'tools', 'cu-bridge', 'bin', 'cucc')
     for cxx in search:
         try:
             if cxx is None:
@@ -1591,9 +1591,9 @@ def use_custom_generated_macros() -> str:
     return "-D C10_USING_CUSTOM_GENERATED_MACROS"
 
 
-def use_maca_macros():
-    if USE_MACA:
-        return "-D USE_MACA"
+def use_hpcc_macros():
+    if USE_HPCC:
+        return "-D USE_HPCC"
     else:
         return ""
 
@@ -1768,7 +1768,7 @@ def get_include_and_linking_paths(
             else:
                 if config.is_fbcode():
                     libs += ["cuda"]
-                if USE_MACA:
+                if USE_HPCC:
                     libs += ["c10_cuda", "torch_cuda"]
                 else:
                     libs += ["c10_cuda", "cuda", "torch_cuda"]
@@ -1935,7 +1935,7 @@ def cpp_compile_command(
             {use_standard_sys_dir_headers()}
             {get_compile_only(compile_only)}
             {' '.join(extra_flags)}
-            {use_maca_macros()}
+            {use_hpcc_macros()}
             -o {out_name}
         """,
     ).strip()

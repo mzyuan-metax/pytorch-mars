@@ -825,7 +825,7 @@ void all2all_single_equal_split(
   const auto* sendbuff = reinterpret_cast<const char*>(input.const_data_ptr());
   auto* recvbuff = reinterpret_cast<char*>(output.data_ptr());
   auto comm = to_nccl_comm(_comm);
-  if (!at::maca::get_maca_disable_alltoall_opt()){
+  if (!at::hpcc::get_hpcc_disable_alltoall_opt()){
     NCCL_CHECK(ncclAllToAll(sendbuff, recvbuff, count, type, comm, stream));
   } else{
     NCCL_CHECK(ncclCommCount(comm, &numranks));
@@ -870,7 +870,7 @@ void all2all_single_unequal_split(
 
   auto type = to_nccl_data_type(_type);
   auto comm = to_nccl_comm(_comm);
-  if (!at::maca::get_maca_disable_alltoall_opt()){
+  if (!at::hpcc::get_hpcc_disable_alltoall_opt()){
     NCCL_CHECK(ncclAllToAllv(sendbuff, sendcounts, senddispls, recvbuff, recvcounts, recvdispls, type, comm, stream));
   } else{
     int numranks;
@@ -920,7 +920,7 @@ void all2all(
     ((NCCL_MAJOR > 2) || ((NCCL_MAJOR == 2) && (NCCL_MINOR >= 7)))
   using namespace torch::cuda::nccl::detail;
   auto comm = to_nccl_comm(_comm);
-  if (!at::maca::get_maca_disable_alltoall_opt()){ 
+  if (!at::hpcc::get_hpcc_disable_alltoall_opt()){ 
     std::vector<void*> input_ptr_list;
     std::vector<void*> output_ptr_list;
     std::vector<size_t> input_count_list;

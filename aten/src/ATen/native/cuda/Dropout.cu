@@ -25,8 +25,8 @@
 #include <ATen/ops/zeros_like.h>
 #endif
 
-#ifdef USE_MACA
- #include "maca_kernels/Droupout_opt.cuh"
+#ifdef USE_HPCC
+ #include "hpcc_kernels/Droupout_opt.cuh"
 #endif
 
 namespace at::native {
@@ -38,7 +38,7 @@ namespace {
 // Note: VEC <= 4 (and in most real-world cases will be 4), so same logic applies.
 const int UNROLL = 4;
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
 template <
   typename scalar_t,
   typename accscalar_t,
@@ -221,15 +221,15 @@ int get_vector_size(at::Tensor self, at::Tensor ret, at::Tensor mask) {
   if (!self.is_non_overlapping_and_dense() || !ret.is_non_overlapping_and_dense() || !mask.is_non_overlapping_and_dense()) {
     vec_size = 1;
   } else {
-#ifdef USE_MACA
+#ifdef USE_HPCC
     char *env_value = getenv("PYTORCH_ENABLE_SAME_RAND_A100");
     bool disable_opt = env_value != nullptr && std::string(env_value) == "1";
-    if(maca_likely(!at::maca::get_maca_disable_fast_fused_dropout_kernel() && !disable_opt)){
+    if(hpcc_likely(!at::hpcc::get_hpcc_disable_fast_fused_dropout_kernel() && !disable_opt)){
       vec_size = memory::can_vectorize_up_to_<scalar_t>((char*)self.data_ptr());
     } else {
 #endif
       vec_size = memory::can_vectorize_up_to<scalar_t>((const char*)self.const_data_ptr());
-#ifdef USE_MACA
+#ifdef USE_HPCC
     }
 #endif
   }
@@ -276,7 +276,7 @@ inline void launcher(
 
         if (vec_size > 1) {
           switch (vec_size) {
-#ifdef USE_MACA
+#ifdef USE_HPCC
             case 8:
               dropout::fused_dropout_kernel_vec<
                   scalar_t,
@@ -390,7 +390,7 @@ dropout_cuda(CUDAGeneratorImpl* gen, const Tensor& self, double p){
   unsigned int blocks_per_sm = at::cuda::getCurrentDeviceProperties()->maxThreadsPerMultiProcessor/block_size;
   dim3 dim_block(block_size);
   dim3 grid((nelem + block_size -1)/block_size);
-#if USE_MACA
+#if USE_HPCC
   char *env_value = getenv("PYTORCH_ENABLE_SAME_RAND_A100");
   if (env_value != nullptr && std::string(env_value) == "1") {
     // here we simply hardcode A100's situation

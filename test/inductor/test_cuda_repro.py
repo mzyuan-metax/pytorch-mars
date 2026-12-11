@@ -24,7 +24,7 @@ from torch.testing._internal.common_utils import (
     freeze_rng_state,
     IS_FBCODE,
     skipIfRocm,
-    skipIfMaca,
+    skipIfHpcc,
     TEST_WITH_ASAN,
 )
 
@@ -992,7 +992,7 @@ class CudaReproTests(TestCase):
             torch._dynamo.reset()
             gc.collect()
 
-    @skipIfMaca
+    @skipIfHpcc
     @unittest.skipIf(
         not PLATFORM_SUPPORTS_FLASH_ATTENTION, "flash attention not supported"
     )
@@ -1184,7 +1184,7 @@ class CudaReproTests(TestCase):
         self.assertEqual(outer_reduce(a), out)
         self.assertTrue("for roffset" not in code)
 
-    @skipIfMaca
+    @skipIfHpcc
     def test_epilogue_fusion_with_view(self):
         class ToyModel(torch.nn.Module):
             def __init__(self):

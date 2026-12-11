@@ -4,7 +4,7 @@ import typing
 from dataclasses import fields
 from enum import auto, Enum
 from typing import Dict, List, Optional, Union
-from torch._utils_internal import USE_MACA
+from torch._utils_internal import USE_HPCC
 
 
 # NOTE: if these fail asserts submit a PR to increase them
@@ -112,8 +112,8 @@ class DeviceProperties(typing.NamedTuple):
         from torch._dynamo.device_interface import get_interface_for_device
 
         device_type = device.type if torch.version.hip is None else "hip"
-        if USE_MACA:
-            device_type = "maca"
+        if USE_HPCC:
+            device_type = "hpcc"
         device_interface = get_interface_for_device(device)
         if device_type == "cuda":
             props = device_interface.get_device_properties(device)

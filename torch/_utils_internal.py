@@ -222,4 +222,4 @@ def maybe_upload_prof_stats_to_manifold(profile_path: str) -> Optional[str]:
     print("Uploading profile stats (fb-only otherwise no-op)")
     return None
 
-USE_MACA = True if os.getenv('MACA_PATH') else False    # here use MACA_PATH as use mxcc label
+USE_HPCC = True if os.getenv('HPCC_PATH') else False    # here use HPCC_PATH as use htcc label

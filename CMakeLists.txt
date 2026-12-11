@@ -242,7 +242,7 @@ option(USE_COLORIZE_OUTPUT "Colorize output during compilation" ON)
 option(USE_ASAN "Use Address+Undefined Sanitizers" OFF)
 option(USE_TSAN "Use Thread Sanitizer" OFF)
 option(USE_CUDA "Use CUDA" ON)
-option(USE_MACA "Use MACA" OFF)
+option(USE_HPCC "Use HPCC" OFF)
 option(USE_XPU "Use XPU" ON)
 cmake_dependent_option(
   BUILD_LAZY_CUDA_LINALG "Build cuda linalg ops as separate library" ON
@@ -307,11 +307,11 @@ option(USE_VULKAN_FP16_INFERENCE "Vulkan - Use fp16 inference" OFF)
 option(USE_VULKAN_RELAXED_PRECISION
        "Vulkan - Use relaxed precision math in the kernels (mediump)" OFF)
 # option USE_XNNPACK: try to enable xnnpack by default.
-if(USE_MACA)
+if(USE_HPCC)
   option(USE_XNNPACK "Use XNNPACK" OFF)
 else()
   option(USE_XNNPACK "Use XNNPACK" ON)
-endif(USE_MACA)
+endif(USE_HPCC)
 option(USE_ROCM_KERNEL_ASSERT "Use Kernel Assert for ROCm" OFF)
 # Ensure that an ITT build is the default for x86 CPUs
 cmake_dependent_option(USE_ITT "Use Intel(R) VTune Profiler ITT functionality"
@@ -320,7 +320,7 @@ cmake_dependent_option(USE_ITT "Use Intel(R) VTune Profiler ITT functionality"
 # AArch64 (dependent on -DUSE_MKLDNN).
 cmake_dependent_option(
   USE_MKLDNN "Use MKLDNN. Only available on x86, x86_64, and AArch64."
-  "${CPU_INTEL}" "CPU_INTEL OR CPU_AARCH64;NOT USE_MACA" OFF)
+  "${CPU_INTEL}" "CPU_INTEL OR CPU_AARCH64;NOT USE_HPCC" OFF)
 cmake_dependent_option(
   USE_MKLDNN_ACL "Use Compute Library for the Arm architecture." OFF
   "USE_MKLDNN AND CPU_AARCH64" OFF)
@@ -653,13 +653,13 @@ if(MSVC)
   string(APPEND CMAKE_CUDA_FLAGS " -Xcompiler /FS")
 endif(MSVC)
 
-if(NOT USE_MACA)
+if(NOT USE_HPCC)
   string(APPEND CMAKE_CUDA_FLAGS " -Xfatbin -compress-all")
-endif(NOT USE_MACA)
+endif(NOT USE_HPCC)
 
-if(USE_MACA AND NOT DEFINED ENV{PYTORCH_BUILD_PRINT_WARNING})
+if(USE_HPCC AND NOT DEFINED ENV{PYTORCH_BUILD_PRINT_WARNING})
   add_definitions(-w)
-endif(USE_MACA)
+endif(USE_HPCC)
 
 # Set INTERN_BUILD_MOBILE for all mobile builds. Components that are not
 # applicable to mobile are disabled by this variable. Setting
@@ -868,7 +868,7 @@ cmake_dependent_option(
   "Whether to build the flash_attention kernel for scaled dot product attention.\
   Will be disabled if not supported by the platform"
   ON
-  "USE_CUDA AND NOT ROCM AND NOT USE_MACA"
+  "USE_CUDA AND NOT ROCM AND NOT USE_HPCC"
   OFF)
 
 # We are currenlty not using alibi attention for Flash So we disable this
@@ -882,14 +882,14 @@ cmake_dependent_option(
   USE_MEM_EFF_ATTENTION
   "Enable memory-efficient attention for scaled dot product attention.\
   Will be disabled if not supported by the platform" ON
-  "USE_CUDA OR USE_ROCM AND NOT USE_MACA" OFF)
+  "USE_CUDA OR USE_ROCM AND NOT USE_HPCC" OFF)
 
 if(DEBUG_CUDA)
   string(APPEND CMAKE_CUDA_FLAGS_DEBUG " -lineinfo")
   string(APPEND CMAKE_CUDA_FLAGS_RELWITHDEBINFO " -lineinfo")
   # CUDA-12.1 crashes when trying to compile with --source-in-ptx See
   # https://github.com/pytorch/pytorch/issues/102372#issuecomment-1572526893
-  if(CMAKE_CUDA_COMPILER_VERSION VERSION_LESS 12.1 AND NOT USE_MACA)
+  if(CMAKE_CUDA_COMPILER_VERSION VERSION_LESS 12.1 AND NOT USE_HPCC)
     string(APPEND CMAKE_CUDA_FLAGS_DEBUG " --source-in-ptx")
     string(APPEND CMAKE_CUDA_FLAGS_RELWITHDEBINFO " --source-in-ptx")
   endif()
@@ -1349,20 +1349,20 @@ if(BUILD_SHARED_LIBS)
       FILE Caffe2Targets.cmake
       COMPONENT dev)
   install(DIRECTORY
-      ${PROJECT_SOURCE_DIR}/maca_samples/libtorch_demo
+      ${PROJECT_SOURCE_DIR}/hpcc_samples/libtorch_demo
       DESTINATION share/sample/
       COMPONENT dev)
   install(DIRECTORY
-      ${PROJECT_SOURCE_DIR}/maca_samples/cpp_extension_cuda_demo
+      ${PROJECT_SOURCE_DIR}/hpcc_samples/cpp_extension_cuda_demo
       DESTINATION share/sample/
       COMPONENT dev)
   install(DIRECTORY
-      ${PROJECT_SOURCE_DIR}/maca_samples/cpp_extension_cuda_demo/mypackage
+      ${PROJECT_SOURCE_DIR}/hpcc_samples/cpp_extension_cuda_demo/mypackage
       DESTINATION share/sample/cpp_extension_cuda_demo
       COMPONENT dev)
   install(DIRECTORY
-      ${PROJECT_SOURCE_DIR}/maca_tools/accuracy
-      DESTINATION maca_tools/
+      ${PROJECT_SOURCE_DIR}/hpcc_tools/accuracy
+      DESTINATION hpcc_tools/
       COMPONENT dev)
   endif()
 else()

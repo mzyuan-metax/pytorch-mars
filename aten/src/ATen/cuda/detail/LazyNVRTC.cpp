@@ -13,11 +13,11 @@ at::DynamicLibrary& getCUDALibrary() {
 #if defined(_WIN32)
   static at::DynamicLibrary lib("nvcuda.dll");
 #else
-#if !defined(USE_MACA)
+#if !defined(USE_HPCC)
   static at::DynamicLibrary lib("libcuda.so.1");
 #else
   static at::DynamicLibrary lib("libruntime_cu.so");
-#endif  // USE_MACA
+#endif  // USE_HPCC
 #endif
   return lib;
 }
@@ -67,11 +67,11 @@ static std::string getLibName() {
 #if defined(_WIN32)
   return std::string("nvrtc64_") + getLibVersion() + "_0.dll";
 #else
-  #if !defined(USE_MACA)
+  #if !defined(USE_HPCC)
     return std::string("libnvrtc.so.") + getLibVersion();
   #else
     return std::string("libruntime_cu.so");
-  #endif  // USE_MACA
+  #endif  // USE_HPCC
 #endif
 }
 

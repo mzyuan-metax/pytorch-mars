@@ -14,7 +14,7 @@ cudnnDataType_t getCudnnDataTypeFromScalarType(const at::ScalarType dtype) {
   } else if (dtype == at::kHalf) {
     return CUDNN_DATA_HALF;
   }
-#if defined(CUDNN_VERSION) && (CUDNN_VERSION >= 8200  || defined(USE_MACA))
+#if defined(CUDNN_VERSION) && (CUDNN_VERSION >= 8200  || defined(USE_HPCC))
   else if (dtype == at::kBFloat16) {
     return CUDNN_DATA_BFLOAT16;
   } else if (dtype == at::kInt) {

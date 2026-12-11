@@ -3,7 +3,7 @@
 #include <string>
 
 // AT_USE_JITERATOR(), controls whether we jit some elementwise kernels
-#ifdef USE_MACA
+#ifdef USE_HPCC
 #define AT_USE_JITERATOR() false
 #else
 #define AT_USE_JITERATOR() true

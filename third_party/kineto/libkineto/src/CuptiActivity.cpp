@@ -52,8 +52,8 @@ inline std::string eventSyncInfo(
       "wait_on_cuda_event_id": {},)JSON",
       srcStream,
       srcCorrId,
-      #if defined(USE_MACA)
-        act.macaEventId
+      #if defined(USE_HPCC)
+        act.hpccEventId
       #else
         act.cudaEventId
       #endif
@@ -186,7 +186,7 @@ inline const std::string GpuActivity<CUpti_ActivityMemcpy2>::name() const {
   return memcpyName(raw().copyKind, raw().srcKind, raw().dstKind);
 }
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
 template<>
 inline ActivityType GpuActivity<CUpti_ActivityGraphTrace>::type() const {
   return ActivityType::GRAPH_TRACE;
@@ -264,7 +264,7 @@ inline const std::string OverheadActivity::metadataJson() const {
 inline bool RuntimeActivity::flowStart() const {
   bool should_correlate =
       activity_.cbid == CUPTI_RUNTIME_TRACE_CBID_cudaLaunchKernel_v7000 ||
-      #ifdef USE_MACA
+      #ifdef USE_HPCC
       activity_.cbid == CUPTI_DRIVER_TRACE_CBID_cuLaunchKernel ||
       #endif
       (activity_.cbid >= CUPTI_RUNTIME_TRACE_CBID_cudaMemcpy_v3020 &&

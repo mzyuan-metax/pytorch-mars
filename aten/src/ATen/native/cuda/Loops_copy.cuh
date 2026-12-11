@@ -380,7 +380,7 @@ __device__ inline void elementwise_kernel_helper_4_bfloat_to_float_no_align(int6
 // memory access introduce regression on ROCm.
 
 #if !defined(USE_ROCM)
-  #include <ATen/native/cuda/maca_kernels/CUDALoops_copy.cuh>
+  #include <ATen/native/cuda/hpcc_kernels/CUDALoops_copy.cuh>
 #else
   #include <ATen/native/cuda/ROCmLoops.cuh>
 #endif
@@ -466,7 +466,7 @@ void gpu_kernel(TensorIteratorBase& iter, const func_t& f) {
 }
 
 template <typename func_t>
-void gpu_kernel_maca_arity1_copy(TensorIteratorBase& iter, const func_t& f) {
+void gpu_kernel_hpcc_arity1_copy(TensorIteratorBase& iter, const func_t& f) {
 
   for (int arg = 0; arg < iter.ntensors(); arg++) {
     TORCH_INTERNAL_ASSERT(
@@ -480,16 +480,16 @@ void gpu_kernel_maca_arity1_copy(TensorIteratorBase& iter, const func_t& f) {
 
   if (!iter.can_use_32bit_indexing()) {
     for (auto& sub_iter : iter.with_32bit_indexing()) {
-      gpu_kernel_maca_arity1_copy(sub_iter, f);
+      gpu_kernel_hpcc_arity1_copy(sub_iter, f);
     }
     return;
   }
 
-  gpu_kernel_impl_maca_arity1_copy(iter, f);
+  gpu_kernel_impl_hpcc_arity1_copy(iter, f);
 }
 
 template <typename func_t>
-void gpu_kernel_maca_arity2(TensorIteratorBase& iter, const func_t& f) {
+void gpu_kernel_hpcc_arity2(TensorIteratorBase& iter, const func_t& f) {
 
   for (int arg = 0; arg < iter.ntensors(); arg++) {
     TORCH_INTERNAL_ASSERT(
@@ -503,16 +503,16 @@ void gpu_kernel_maca_arity2(TensorIteratorBase& iter, const func_t& f) {
 
   if (!iter.can_use_32bit_indexing()) {
     for (auto& sub_iter : iter.with_32bit_indexing()) {
-      gpu_kernel_maca_arity2(sub_iter, f);
+      gpu_kernel_hpcc_arity2(sub_iter, f);
     }
     return;
   }
 
-  gpu_kernel_impl_maca_arity2(iter, f);
+  gpu_kernel_impl_hpcc_arity2(iter, f);
 }
 
 template <typename func_t>
-void gpu_kernel_maca_arity3(TensorIteratorBase& iter, const func_t& f) {
+void gpu_kernel_hpcc_arity3(TensorIteratorBase& iter, const func_t& f) {
 
   for (int arg = 0; arg < iter.ntensors(); arg++) {
     TORCH_INTERNAL_ASSERT(
@@ -526,12 +526,12 @@ void gpu_kernel_maca_arity3(TensorIteratorBase& iter, const func_t& f) {
 
   if (!iter.can_use_32bit_indexing()) {
     for (auto& sub_iter : iter.with_32bit_indexing()) {
-      gpu_kernel_maca_arity3(sub_iter, f);
+      gpu_kernel_hpcc_arity3(sub_iter, f);
     }
     return;
   }
 
-  gpu_kernel_impl_maca_arity3(iter, f);
+  gpu_kernel_impl_hpcc_arity3(iter, f);
 }
 
 template<typename arg1_t, typename arg2_t, typename return_t, typename func_t>
@@ -682,10 +682,10 @@ void opmath_symmetric_gpu_kernel_with_scalars_arity2(TensorIteratorBase& iter, c
   }
 
   if (iter.ninputs() == 2) {
-    gpu_kernel_maca_arity2(iter, BinaryFunctor<scalar_t, scalar_t, return_t, func_t>(f));
+    gpu_kernel_hpcc_arity2(iter, BinaryFunctor<scalar_t, scalar_t, return_t, func_t>(f));
   } else {
     AUnaryFunctor<scalar_t, scalar_t, return_t, func_t> unary_f(f, scalar_val);
-    gpu_kernel_maca_arity1(iter, unary_f);
+    gpu_kernel_hpcc_arity1(iter, unary_f);
   }
 }
 

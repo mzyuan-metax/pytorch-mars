@@ -8,7 +8,7 @@
 #define GPU_LAMBDA __host__ __device__
 #endif
 
-#if defined(USE_ROCM) || defined(USE_MACA)
+#if defined(USE_ROCM) || defined(USE_HPCC)
 constexpr int num_threads() {
   return 256;
 }

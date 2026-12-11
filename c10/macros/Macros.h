@@ -244,7 +244,7 @@ using namespace c10::xpu;
 #include <hip/hip_runtime.h>
 #endif
 
-#if defined(__CUDACC__) || defined(__HIPCC__) || defined(__MACA_ARCH__)
+#if defined(__CUDACC__) || defined(__HIPCC__) || defined(__HPCC_ARCH__)
 // Designates functions callable from the host (CPU) and the device (GPU)
 #define C10_HOST_DEVICE __host__ __device__
 #define C10_DEVICE __device__
@@ -312,10 +312,10 @@ constexpr uint32_t CUDA_THREADS_PER_BLOCK_FALLBACK = 256;
 
 #if defined(USE_ROCM)
 #define C10_WARP_SIZE warpSize // = 64 or 32 (Defined in hip_runtime.h)
-#elif defined(USE_MACA)
+#elif defined(USE_HPCC)
 #define C10_WARP_SIZE 64
 #else
-// for MACA check
+// for HPCC check
 static_assert(0, "Unexpected branch");
 #define C10_WARP_SIZE 32
 #endif
@@ -375,7 +375,7 @@ extern SYCL_EXTERNAL void __assert_fail(
     unsigned int line,
     const char* func);
 #else // __SYCL_DEVICE_ONLY__
-#if (defined(__CUDA_ARCH__) && !(defined(__clang__) && defined(__CUDA__)) && !defined(__MACA_ARCH__))
+#if (defined(__CUDA_ARCH__) && !(defined(__clang__) && defined(__CUDA__)) && !defined(__HPCC_ARCH__))
 // CUDA supports __assert_fail function which are common for both device
 // and host side code.
 __host__ __device__

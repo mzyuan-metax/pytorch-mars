@@ -41,17 +41,17 @@
 #include <c10/core/ScalarType.h>
 #include <c10/util/TypeCast.h>
 #include <c10/util/C++17.h>
-#ifdef USE_MACA
-#include "maca_kernels/loop_utils.h"
+#ifdef USE_HPCC
+#include "hpcc_kernels/loop_utils.h"
 #endif
 
 
 #ifdef __NVCC__
 #define ASSERT_HOST_DEVICE_LAMBDA(type)
-#if defined(TORCH_MACA_LAMBDA)
+#if defined(TORCH_HPCC_LAMBDA)
   static_assert(__nv_is_extended_host_device_lambda_closure_type(type), \
                 #type " must be a __host__ __device__ lambda")
-#endif  // TORCH_MACA_LAMBDA
+#endif  // TORCH_HPCC_LAMBDA
 #else
 #define ASSERT_HOST_DEVICE_LAMBDA(type)
 #endif
@@ -78,7 +78,7 @@ __global__ void vectorized_elementwise_kernel(int N, func_t f, array_t data) {
   }
 }
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
 template<int nt, int vt, typename return_t, typename func_t, typename array_t, int narity,
 typename std::enable_if<narity!=0, int>::type = 0>
 C10_LAUNCH_BOUNDS_1(nt)
@@ -169,17 +169,17 @@ __global__ void unrolled_elementwise_kernel(int N, func_t f, array_t data,
   elementwise_kernel_helper(f, policy);
 }
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
 template<typename func_t, typename array_t>
 static inline void launch_vectorized_kernel(int64_t N, const func_t& f, array_t data) {
   TORCH_INTERNAL_ASSERT(N > 0 && N <= std::numeric_limits<int32_t>::max());
   using traits = function_traits<func_t>;
   using res_t = typename traits::result_type;
   constexpr int narity = traits::arity;
-  bool disable_nullary_opt = at::maca::get_maca_disable_vectorized_elementwise_nullary_opt();
+  bool disable_nullary_opt = at::hpcc::get_hpcc_disable_vectorized_elementwise_nullary_opt();
 
   // when arity == 0 and type is half or float
-  if (narity == 0 && (sizeof(res_t) == 2 || sizeof(res_t) == 4) && maca_likely(!disable_nullary_opt) && N>=1024*64) {
+  if (narity == 0 && (sizeof(res_t) == 2 || sizeof(res_t) == 4) && hpcc_likely(!disable_nullary_opt) && N>=1024*64) {
     // fixed block size here
     constexpr int block_size = 1024;
     int vec_size = sizeof(res_t) > 2 ? 4 : 8;
@@ -440,12 +440,12 @@ void gpu_kernel_impl(TensorIteratorBase& iter, const func_t& f) {
   }
 }
 
-#ifdef USE_MACA
-  #include <ATen/native/cuda/maca_kernels/CUDALoops_maca_arity1.cuh>
-  #include <ATen/native/cuda/maca_kernels/CUDALoops_maca_arity2.cuh>
-  #include <ATen/native/cuda/maca_kernels/CUDALoops_maca_arity3.cuh>
-  #include <ATen/native/cuda/maca_kernels/CUDALoops_maca_arity5.cuh>
-  #include <ATen/native/cuda/maca_kernels/CUDALoops_multiout.cuh>
+#ifdef USE_HPCC
+  #include <ATen/native/cuda/hpcc_kernels/CUDALoops_hpcc_arity1.cuh>
+  #include <ATen/native/cuda/hpcc_kernels/CUDALoops_hpcc_arity2.cuh>
+  #include <ATen/native/cuda/hpcc_kernels/CUDALoops_hpcc_arity3.cuh>
+  #include <ATen/native/cuda/hpcc_kernels/CUDALoops_hpcc_arity5.cuh>
+  #include <ATen/native/cuda/hpcc_kernels/CUDALoops_multiout.cuh>
 #endif
 
 }} // namespace at::native

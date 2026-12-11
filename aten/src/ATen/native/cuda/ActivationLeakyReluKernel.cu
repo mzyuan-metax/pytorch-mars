@@ -46,7 +46,7 @@ void leaky_relu_backward_kernel(
       [&]() {
         using opmath_t = at::opmath_type<scalar_t>;
         auto negval = negval_.to<opmath_t>();
-        gpu_kernel_maca_arity2(
+        gpu_kernel_hpcc_arity2(
             iter, [negval] GPU_LAMBDA(scalar_t a, scalar_t b) -> scalar_t {
               opmath_t aop = static_cast<opmath_t>(a);
               opmath_t bop = static_cast<opmath_t>(b);

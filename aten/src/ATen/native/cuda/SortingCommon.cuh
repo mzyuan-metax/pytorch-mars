@@ -11,7 +11,7 @@ namespace at {
 namespace native {
 
 // Is this questionable namespace pollution?
-#if defined(USE_ROCM) || defined(USE_MACA)
+#if defined(USE_ROCM) || defined(USE_HPCC)
 constexpr int MAX_BLOCK_SIZE = 256;
 
 #else

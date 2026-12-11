@@ -301,8 +301,8 @@ if(TP_USE_CUDA)
     set_target_properties(tensorpipe_cuda PROPERTIES POSITION_INDEPENDENT_CODE 1)
   endif()
 
-  if(USE_MACA)
-    target_compile_options(tensorpipe_cuda PRIVATE "-DUSE_MACA")
+  if(USE_HPCC)
+    target_compile_options(tensorpipe_cuda PRIVATE "-DUSE_HPCC")
     target_compile_options(tensorpipe_cuda PRIVATE "-DNV_ARCH_A100")
   endif()
   

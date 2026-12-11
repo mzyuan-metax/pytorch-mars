@@ -6,7 +6,7 @@
 #include <c10/cuda/driver_api.h>
 #endif
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
 #include <cuda_runtime_api.h>
 
 size_t getGranularitySize() {
@@ -296,7 +296,7 @@ void CUDAAllocatorConfig::parseArgs(const char* env) {
       config_item_view = config[i];
       m_expandable_segments = (config_item_view == "True");
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
       if (m_expandable_segments) {
         auto granulariy = getGranularitySize();
         if (granulariy != 2 * 1024 * 1024) {

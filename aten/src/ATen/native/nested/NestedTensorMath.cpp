@@ -800,8 +800,8 @@ Tensor view_nested(const Tensor& self, IntArrayRef proposed_shape) {
   std::tie(viewable, sizemat_reshaped, stridemat_reshaped) = NestedTensor_compute_size_stride(
       sizes, strides, proposed_shape, sizemat.options());
 
-#ifdef USE_MACA
-  auto default_nchw = at::maca::get_maca_default_nchw_memory_format(); 
+#ifdef USE_HPCC
+  auto default_nchw = at::hpcc::get_hpcc_default_nchw_memory_format(); 
   if (default_nchw) {
 #endif
     TORCH_CHECK(
@@ -811,7 +811,7 @@ Tensor view_nested(const Tensor& self, IntArrayRef proposed_shape) {
       "Use .reshape(...) instead.");
     return create_nested_view_tensor(self, sizemat_reshaped, stridemat_reshaped, self_ptr->get_storage_offsets().clone());
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
   } else {
     if (viewable) {
       return create_nested_view_tensor(self, sizemat_reshaped, stridemat_reshaped, self_ptr->get_storage_offsets().clone());
@@ -819,7 +819,7 @@ Tensor view_nested(const Tensor& self, IntArrayRef proposed_shape) {
       static c10::once_flag once;
       c10::call_once(once, [] {
         printf("WARNING: view size is not compatible with input tensor's size and stride "
-        "(in mcPyTorch, for performance reasons, 4 dimensional tensor's memcpyH2D will generate a tensor with NHWC layout on device) "
+        "(in hcPyTorch, for performance reasons, 4 dimensional tensor's memcpyH2D will generate a tensor with NHWC layout on device) "
         "thus .view() is replaced with .contiguous().view().  "
         " If needed, please use 'export PYTORCH_DEFAULT_NCHW=1' to align to PyTorch's official behavior, "
         "and the replacement may be removed.\n");

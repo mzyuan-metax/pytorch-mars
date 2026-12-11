@@ -12,7 +12,7 @@ from ..select_algorithm import (
 from ..utils import use_aten_gemm_kernels, use_triton_template
 from ..virtualized import V
 from .mm_common import mm_args, mm_grid, mm_options
-from torch._utils_internal import USE_MACA
+from torch._utils_internal import USE_HPCC
 import os
 
 
@@ -182,12 +182,12 @@ def mm_configs():
                 "num_warps": 2,
                 "cond": True,
             },
-        ] if not USE_MACA
+        ] if not USE_HPCC
         else
         (
             [
-                # TODO(MACA):
-                # maca triton mm config(temporary solution with an extension, not guaranteed for performance)
+                # TODO(HPCC):
+                # hpcc triton mm config(temporary solution with an extension, not guaranteed for performance)
                 {
                     "config": {"BLOCK_M": 32, "BLOCK_N": 32, "BLOCK_K": 16},
                     "num_stages": 2,

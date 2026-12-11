@@ -1,4 +1,4 @@
-#if defined(USE_MACA) && defined(__GNUC__) && __GNUC__ < 9
+#if defined(USE_HPCC) && defined(__GNUC__) && __GNUC__ < 9
 #include <experimental/filesystem>
 #else
 #include <filesystem>
@@ -143,7 +143,7 @@ WorkerServer::WorkerServer(const std::string& hostOrFile, int port) {
   if (port == -1) {
     // using unix sockets
     server_.set_address_family(AF_UNIX);
-#if defined(USE_MACA) && defined(__GNUC__) && __GNUC__ < 9
+#if defined(USE_HPCC) && defined(__GNUC__) && __GNUC__ < 9
     if (std::experimental::filesystem::exists(hostOrFile)) {
 #else
     if (std::filesystem::exists(hostOrFile)) {

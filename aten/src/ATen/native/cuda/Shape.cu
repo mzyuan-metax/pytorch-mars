@@ -187,7 +187,7 @@ struct CatArrInputTensor {
 };
 
 template <typename T, typename IndexType, int Dims, int batch_size, int stride_size>
-__global__ void MACA_CatArrayBatchedCopy_noncontig(
+__global__ void HPCC_CatArrayBatchedCopy_noncontig(
     T* output,
     CatArrInputTensorMetadata<T, IndexType, batch_size, stride_size> inputs,
     TensorSizeStride<IndexType, CAT_ARRAY_MAX_INPUT_DIMS> os,
@@ -224,7 +224,7 @@ __global__ void MACA_CatArrayBatchedCopy_noncontig(
 
 template <typename T, typename IndexType, int Dims, int batch_size, int stride_size>
 C10_LAUNCH_BOUNDS_1(512)
-__global__ void MACA_CatArrayBatchedCopy(
+__global__ void HPCC_CatArrayBatchedCopy(
     T* output,
     CatArrInputTensorMetadata<T, IndexType, batch_size, stride_size> inputs,
     TensorSizeStride<IndexType, CAT_ARRAY_MAX_INPUT_DIMS> os,
@@ -254,7 +254,7 @@ __global__ void MACA_CatArrayBatchedCopy(
 
 template <typename T, typename IndexType, int Dims, int vec, int batch_size, int stride_size>
 C10_LAUNCH_BOUNDS_1(512)
-__global__ void MACA_CatArrayBatchedCopyAdaptGridSpe(
+__global__ void HPCC_CatArrayBatchedCopyAdaptGridSpe(
     T* output,
     CatArrInputTensorMetadata<T, IndexType, batch_size, stride_size> inputs,
     TensorSizeStride<IndexType, CAT_ARRAY_MAX_INPUT_DIMS> os,
@@ -299,7 +299,7 @@ __global__ void MACA_CatArrayBatchedCopyAdaptGridSpe(
 
 template <typename T, typename IndexType, int Dims, int vec, int batch_size, int stride_size>
 C10_LAUNCH_BOUNDS_1(512)
-__global__ void MACA_CatArrayBatchedCopyNoPartialWrite(
+__global__ void HPCC_CatArrayBatchedCopyNoPartialWrite(
     T* output,
     CatArrInputTensorMetadata<T, IndexType, batch_size, stride_size> inputs,
     int64_t out_stride0,int64_t out_stride1,int64_t out_stride2,int64_t out_stride3,
@@ -338,10 +338,10 @@ __global__ void MACA_CatArrayBatchedCopyNoPartialWrite(
     (reinterpret_cast<StoreT*>(output))[tid] = *p_pack0;
 }
 
-//MACA_CatArrayBatchedCopyNoPartialWrite_{batch_counter}_{nDims}_{concat_dim}_{memory_format}
+//HPCC_CatArrayBatchedCopyNoPartialWrite_{batch_counter}_{nDims}_{concat_dim}_{memory_format}
 template <typename T, typename IndexType, int Dims, int vec, int batch_size, int stride_size>
 C10_LAUNCH_BOUNDS_1(512)
-__global__ void MACA_CatArrayBatchedCopyNoPartialWrite_2_3_2_0(
+__global__ void HPCC_CatArrayBatchedCopyNoPartialWrite_2_3_2_0(
     T* output,
     CatArrInputTensorMetadata<T, IndexType, batch_size, stride_size> inputs,
     int64_t out_stride0,int64_t out_stride1,int64_t out_stride2,
@@ -379,10 +379,10 @@ __global__ void MACA_CatArrayBatchedCopyNoPartialWrite_2_3_2_0(
     (reinterpret_cast<StoreT*>(output))[tid] = *p_pack0;
 }
 
-//MACA_CatArrayBatchedCopyNoPartialWrite_{batch_counter}_{nDims}_{concat_dim}_{memory_format}
+//HPCC_CatArrayBatchedCopyNoPartialWrite_{batch_counter}_{nDims}_{concat_dim}_{memory_format}
 template <typename T, typename IndexType, int Dims, int vec, int batch_size, int stride_size>
 C10_LAUNCH_BOUNDS_1(512)
-__global__ void MACA_CatArrayBatchedCopyNoPartialWrite_3_4_3_0(
+__global__ void HPCC_CatArrayBatchedCopyNoPartialWrite_3_4_3_0(
     T* output,
     CatArrInputTensorMetadata<T, IndexType, batch_size, stride_size> inputs,
     int64_t out_stride0,int64_t out_stride1,int64_t out_stride2,int64_t out_stride3,
@@ -429,10 +429,10 @@ __global__ void MACA_CatArrayBatchedCopyNoPartialWrite_3_4_3_0(
     (reinterpret_cast<StoreT*>(output))[tid] = *p_pack0;
 }
 
-//MACA_CatArrayBatchedCopyNoPartialWrite_{batch_counter}_{nDims}_{concat_dim}_{memory_format}
+//HPCC_CatArrayBatchedCopyNoPartialWrite_{batch_counter}_{nDims}_{concat_dim}_{memory_format}
 template <typename T, typename IndexType, int Dims, int vec, int batch_size, int stride_size>
 C10_LAUNCH_BOUNDS_1(512)
-__global__ void MACA_CatArrayBatchedCopyNoPartialWrite_3_4_0_0(
+__global__ void HPCC_CatArrayBatchedCopyNoPartialWrite_3_4_0_0(
     T* output,
     CatArrInputTensorMetadata<T, IndexType, batch_size, stride_size> inputs,
     int64_t out_stride0,int64_t out_stride1,int64_t out_stride2,int64_t out_stride3,
@@ -479,10 +479,10 @@ __global__ void MACA_CatArrayBatchedCopyNoPartialWrite_3_4_0_0(
     (reinterpret_cast<StoreT*>(output))[tid] = *p_pack0;
 }
 
-//MACA_CatArrayBatchedCopyNoPartialWrite_{batch_counter}_{nDims}_{concat_dim}_{memory_format}
+//HPCC_CatArrayBatchedCopyNoPartialWrite_{batch_counter}_{nDims}_{concat_dim}_{memory_format}
 template <typename T, typename IndexType, int Dims, int vec, int batch_size, int stride_size>
 C10_LAUNCH_BOUNDS_1(512)
-__global__ void MACA_CatArrayBatchedCopyNoPartialWrite_any_any_any_0(
+__global__ void HPCC_CatArrayBatchedCopyNoPartialWrite_any_any_any_0(
     T* output,
     CatArrInputTensorMetadata<T, IndexType, batch_size, stride_size> inputs,
     const int concatDim,
@@ -524,10 +524,10 @@ __global__ void MACA_CatArrayBatchedCopyNoPartialWrite_any_any_any_0(
 }
 
 
-//MACA_CatArrayBatchedCopyNoPartialWrite_{batch_counter}_{nDims}_{concat_dim}_{memory_format}
+//HPCC_CatArrayBatchedCopyNoPartialWrite_{batch_counter}_{nDims}_{concat_dim}_{memory_format}
 template <typename T, typename IndexType, int Dims, int vec, int batch_size, int stride_size>
 C10_LAUNCH_BOUNDS_1(512)
-__global__ void MACA_CatArrayBatchedCopyNoPartialWrite_any_any_any_0_non_contiguous_input(
+__global__ void HPCC_CatArrayBatchedCopyNoPartialWrite_any_any_any_0_non_contiguous_input(
     T* output,
     CatArrInputTensorMetadataNotAllContiguous<T, batch_size> inputs,
     const int concatDim,
@@ -562,10 +562,10 @@ __global__ void MACA_CatArrayBatchedCopyNoPartialWrite_any_any_any_0_non_contigu
 }
 
 
-//MACA_CatArrayBatchedCopyNoPartialWrite_{batch_counter}_{nDims}_{concat_dim}_{memory_format}
+//HPCC_CatArrayBatchedCopyNoPartialWrite_{batch_counter}_{nDims}_{concat_dim}_{memory_format}
 template <typename T, typename IndexType, int Dims, int vec, int batch_size, int stride_size>
 C10_LAUNCH_BOUNDS_1(512)
-__global__ void MACA_CatArrayBatchedCopyNoPartialWrite_any_any_any_0_non_contiguous_input_last_dim_cat(
+__global__ void HPCC_CatArrayBatchedCopyNoPartialWrite_any_any_any_0_non_contiguous_input_last_dim_cat(
     T* output,
     CatArrInputTensorMetadataNotAllContiguous<T, batch_size> inputs,
     const int concatDim,
@@ -609,10 +609,10 @@ __global__ void MACA_CatArrayBatchedCopyNoPartialWrite_any_any_any_0_non_contigu
     (reinterpret_cast<StoreT*>(output))[linearIndex] = *p_pack0;
 }
 
-//MACA_CatArrayBatchedCopyNoPartialWrite_{batch_counter}_{nDims}_{concat_dim}_{memory_format}
+//HPCC_CatArrayBatchedCopyNoPartialWrite_{batch_counter}_{nDims}_{concat_dim}_{memory_format}
 template <typename T, typename IndexType, int Dims, int vec, int batch_size, int stride_size>
 C10_LAUNCH_BOUNDS_1(512)
-__global__ void MACA_CatArrayBatchedCopyNoPartialWrite_any_any_any_0_input_not_allsamedtype_last_dim_cat(
+__global__ void HPCC_CatArrayBatchedCopyNoPartialWrite_any_any_any_0_input_not_allsamedtype_last_dim_cat(
     T* output,
     CatArrInputTensorMetadataNotAllSameDtype<batch_size> inputs,
     const int concatDim,
@@ -669,7 +669,7 @@ __global__ void MACA_CatArrayBatchedCopyNoPartialWrite_any_any_any_0_input_not_a
 
 template <typename T, typename IndexType, int Dims, int vec, int batch_size, int stride_size>
 C10_LAUNCH_BOUNDS_1(512)
-__global__ void MACA_CatArrayBatchedCopyNoPartialWrite_any_any_any_0_input_not_allsamedtype(
+__global__ void HPCC_CatArrayBatchedCopyNoPartialWrite_any_any_any_0_input_not_allsamedtype(
     T* output,
     CatArrInputTensorMetadataNotAllSameDtype<batch_size> inputs,
     const int concatDim,
@@ -711,7 +711,7 @@ __global__ void MACA_CatArrayBatchedCopyNoPartialWrite_any_any_any_0_input_not_a
 
 template <typename T, typename IndexType, int Dims, int vec, int batch_size, int stride_size>
 C10_LAUNCH_BOUNDS_1(512)
-__global__ void MACA_CatArrayBatchedCopyAdaptGrid(
+__global__ void HPCC_CatArrayBatchedCopyAdaptGrid(
     T* output,
     CatArrInputTensorMetadata<T, IndexType, batch_size, stride_size> inputs,
     TensorSizeStride<IndexType, CAT_ARRAY_MAX_INPUT_DIMS> os,
@@ -740,7 +740,7 @@ __global__ void MACA_CatArrayBatchedCopyAdaptGrid(
 }
 
 template <typename scalar_t, int batch_size, int stride_size>
-void maca_parallel_cat_not_allcontiguous(const Tensor &out, const MaterializedITensorListRef& inputs, int64_t dimension,
+void hpcc_parallel_cat_not_allcontiguous(const Tensor &out, const MaterializedITensorListRef& inputs, int64_t dimension,
                   int nDims, c10::MemoryFormat memory_format) {
   // First, let's set up our kernel parameters. We start with a raw pointer to
   // the storage for the output Tensor.
@@ -786,76 +786,76 @@ void maca_parallel_cat_not_allcontiguous(const Tensor &out, const MaterializedIT
       switch (nDims) {
         case 1:
           getNoPartialWriteCatGrid(batchCounter, catGrid, out.numel(), vec8);
-          MACA_CatArrayBatchedCopyNoPartialWrite_any_any_any_0_non_contiguous_input_last_dim_cat<scalar_t, unsigned int, 1, vec8, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
+          HPCC_CatArrayBatchedCopyNoPartialWrite_any_any_any_0_non_contiguous_input_last_dim_cat<scalar_t, unsigned int, 1, vec8, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
           break;
         case 2:
           getNoPartialWriteCatGrid(batchCounter, catGrid, out.numel(), vec8);
-          MACA_CatArrayBatchedCopyNoPartialWrite_any_any_any_0_non_contiguous_input_last_dim_cat<scalar_t, unsigned int, 2, vec8, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
+          HPCC_CatArrayBatchedCopyNoPartialWrite_any_any_any_0_non_contiguous_input_last_dim_cat<scalar_t, unsigned int, 2, vec8, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
           break;
         case 3:
           getNoPartialWriteCatGrid(batchCounter, catGrid, out.numel(), vec8);
-          MACA_CatArrayBatchedCopyNoPartialWrite_any_any_any_0_non_contiguous_input_last_dim_cat<scalar_t, unsigned int, 3, vec8, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
+          HPCC_CatArrayBatchedCopyNoPartialWrite_any_any_any_0_non_contiguous_input_last_dim_cat<scalar_t, unsigned int, 3, vec8, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
           break;
         case 4:
           getNoPartialWriteCatGrid(batchCounter, catGrid, out.numel(), vec8);
-          MACA_CatArrayBatchedCopyNoPartialWrite_any_any_any_0_non_contiguous_input_last_dim_cat<scalar_t, unsigned int, 4, vec8, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
+          HPCC_CatArrayBatchedCopyNoPartialWrite_any_any_any_0_non_contiguous_input_last_dim_cat<scalar_t, unsigned int, 4, vec8, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
           break;
       }
     } else if ((std::is_same<scalar_t, float>::value || std::is_same<scalar_t, at::Half>::value || std::is_same<scalar_t, at::BFloat16>::value) && out.numel() % (num_threads_per_block_no_partial * vec4) == 0 && is_all_input_concat_dimension_vec4 && dimension == (nDims - 1) && reinterpret_cast<uint64_t>(data) % 4 == 0){
       switch (nDims) {
         case 1:
           getNoPartialWriteCatGrid(batchCounter, catGrid, out.numel(), vec4);
-          MACA_CatArrayBatchedCopyNoPartialWrite_any_any_any_0_non_contiguous_input_last_dim_cat<scalar_t, unsigned int, 1, vec4, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
+          HPCC_CatArrayBatchedCopyNoPartialWrite_any_any_any_0_non_contiguous_input_last_dim_cat<scalar_t, unsigned int, 1, vec4, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
           break;
         case 2:
           getNoPartialWriteCatGrid(batchCounter, catGrid, out.numel(), vec4);
-          MACA_CatArrayBatchedCopyNoPartialWrite_any_any_any_0_non_contiguous_input_last_dim_cat<scalar_t, unsigned int, 2, vec4, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
+          HPCC_CatArrayBatchedCopyNoPartialWrite_any_any_any_0_non_contiguous_input_last_dim_cat<scalar_t, unsigned int, 2, vec4, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
           break;
         case 3:
           getNoPartialWriteCatGrid(batchCounter, catGrid, out.numel(), vec4);
-          MACA_CatArrayBatchedCopyNoPartialWrite_any_any_any_0_non_contiguous_input_last_dim_cat<scalar_t, unsigned int, 3, vec4, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
+          HPCC_CatArrayBatchedCopyNoPartialWrite_any_any_any_0_non_contiguous_input_last_dim_cat<scalar_t, unsigned int, 3, vec4, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
           break;
         case 4:
           getNoPartialWriteCatGrid(batchCounter, catGrid, out.numel(), vec4);
-          MACA_CatArrayBatchedCopyNoPartialWrite_any_any_any_0_non_contiguous_input_last_dim_cat<scalar_t, unsigned int, 4, vec4, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
+          HPCC_CatArrayBatchedCopyNoPartialWrite_any_any_any_0_non_contiguous_input_last_dim_cat<scalar_t, unsigned int, 4, vec4, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
           break;
       }
     } else if ((std::is_same<scalar_t, float>::value || std::is_same<scalar_t, at::Half>::value || std::is_same<scalar_t, at::BFloat16>::value) && out.numel() % (num_threads_per_block_no_partial * vec2) == 0 && is_all_input_concat_dimension_vec2 && dimension == (nDims - 1) && reinterpret_cast<uint64_t>(data) % 4 == 0){
       switch (nDims) {
         case 1:
           getNoPartialWriteCatGrid(batchCounter, catGrid, out.numel(), vec2);
-          MACA_CatArrayBatchedCopyNoPartialWrite_any_any_any_0_non_contiguous_input_last_dim_cat<scalar_t, unsigned int, 1, vec2, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
+          HPCC_CatArrayBatchedCopyNoPartialWrite_any_any_any_0_non_contiguous_input_last_dim_cat<scalar_t, unsigned int, 1, vec2, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
           break;
         case 2:
           getNoPartialWriteCatGrid(batchCounter, catGrid, out.numel(), vec2);
-          MACA_CatArrayBatchedCopyNoPartialWrite_any_any_any_0_non_contiguous_input_last_dim_cat<scalar_t, unsigned int, 2, vec2, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
+          HPCC_CatArrayBatchedCopyNoPartialWrite_any_any_any_0_non_contiguous_input_last_dim_cat<scalar_t, unsigned int, 2, vec2, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
           break;
         case 3:
           getNoPartialWriteCatGrid(batchCounter, catGrid, out.numel(), vec2);
-          MACA_CatArrayBatchedCopyNoPartialWrite_any_any_any_0_non_contiguous_input_last_dim_cat<scalar_t, unsigned int, 3, vec2, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
+          HPCC_CatArrayBatchedCopyNoPartialWrite_any_any_any_0_non_contiguous_input_last_dim_cat<scalar_t, unsigned int, 3, vec2, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
           break;
         case 4:
           getNoPartialWriteCatGrid(batchCounter, catGrid, out.numel(), vec2);
-          MACA_CatArrayBatchedCopyNoPartialWrite_any_any_any_0_non_contiguous_input_last_dim_cat<scalar_t, unsigned int, 4, vec2, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
+          HPCC_CatArrayBatchedCopyNoPartialWrite_any_any_any_0_non_contiguous_input_last_dim_cat<scalar_t, unsigned int, 4, vec2, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
           break;
       }
     } else {
       switch (nDims) {
         case 1:
           getNoPartialWriteCatGrid(batchCounter, catGrid, out.numel(), 1);
-          MACA_CatArrayBatchedCopyNoPartialWrite_any_any_any_0_non_contiguous_input<scalar_t, unsigned int, 1, 1, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
+          HPCC_CatArrayBatchedCopyNoPartialWrite_any_any_any_0_non_contiguous_input<scalar_t, unsigned int, 1, 1, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
           break;
         case 2:
           getNoPartialWriteCatGrid(batchCounter, catGrid, out.numel(), 1);
-          MACA_CatArrayBatchedCopyNoPartialWrite_any_any_any_0_non_contiguous_input<scalar_t, unsigned int, 2, 1, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
+          HPCC_CatArrayBatchedCopyNoPartialWrite_any_any_any_0_non_contiguous_input<scalar_t, unsigned int, 2, 1, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
           break;
         case 3:
           getNoPartialWriteCatGrid(batchCounter, catGrid, out.numel(), 1);
-          MACA_CatArrayBatchedCopyNoPartialWrite_any_any_any_0_non_contiguous_input<scalar_t, unsigned int, 3, 1, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
+          HPCC_CatArrayBatchedCopyNoPartialWrite_any_any_any_0_non_contiguous_input<scalar_t, unsigned int, 3, 1, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
           break;
         case 4:
           getNoPartialWriteCatGrid(batchCounter, catGrid, out.numel(), 1);
-          MACA_CatArrayBatchedCopyNoPartialWrite_any_any_any_0_non_contiguous_input<scalar_t, unsigned int, 4, 1, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
+          HPCC_CatArrayBatchedCopyNoPartialWrite_any_any_any_0_non_contiguous_input<scalar_t, unsigned int, 4, 1, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
           break;
        }
     }
@@ -872,7 +872,7 @@ void maca_parallel_cat_not_allcontiguous(const Tensor &out, const MaterializedIT
 }
 
 template <typename scalar_t, int batch_size, int stride_size>
-void maca_parallel_cat_not_allsamedtype(const Tensor &out, const MaterializedITensorListRef& inputs, int64_t dimension,
+void hpcc_parallel_cat_not_allsamedtype(const Tensor &out, const MaterializedITensorListRef& inputs, int64_t dimension,
                   int nDims, c10::MemoryFormat memory_format) {
   // First, let's set up our kernel parameters. We start with a raw pointer to
   // the storage for the output Tensor.
@@ -931,76 +931,76 @@ void maca_parallel_cat_not_allsamedtype(const Tensor &out, const MaterializedITe
       switch (nDims) {
         case 1:
           getNoPartialWriteCatGrid(batchCounter, catGrid, out.numel(), vec8);
-          MACA_CatArrayBatchedCopyNoPartialWrite_any_any_any_0_input_not_allsamedtype_last_dim_cat<scalar_t, unsigned int, 1, vec8, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
+          HPCC_CatArrayBatchedCopyNoPartialWrite_any_any_any_0_input_not_allsamedtype_last_dim_cat<scalar_t, unsigned int, 1, vec8, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
           break;
         case 2:
           getNoPartialWriteCatGrid(batchCounter, catGrid, out.numel(), vec8);
-          MACA_CatArrayBatchedCopyNoPartialWrite_any_any_any_0_input_not_allsamedtype_last_dim_cat<scalar_t, unsigned int, 2, vec8, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
+          HPCC_CatArrayBatchedCopyNoPartialWrite_any_any_any_0_input_not_allsamedtype_last_dim_cat<scalar_t, unsigned int, 2, vec8, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
           break;
         case 3:
           getNoPartialWriteCatGrid(batchCounter, catGrid, out.numel(), vec8);
-          MACA_CatArrayBatchedCopyNoPartialWrite_any_any_any_0_input_not_allsamedtype_last_dim_cat<scalar_t, unsigned int, 3, vec8, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
+          HPCC_CatArrayBatchedCopyNoPartialWrite_any_any_any_0_input_not_allsamedtype_last_dim_cat<scalar_t, unsigned int, 3, vec8, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
           break;
         case 4:
           getNoPartialWriteCatGrid(batchCounter, catGrid, out.numel(), vec8);
-          MACA_CatArrayBatchedCopyNoPartialWrite_any_any_any_0_input_not_allsamedtype_last_dim_cat<scalar_t, unsigned int, 4, vec8, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
+          HPCC_CatArrayBatchedCopyNoPartialWrite_any_any_any_0_input_not_allsamedtype_last_dim_cat<scalar_t, unsigned int, 4, vec8, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
           break;
       }
     } else if ((std::is_same<scalar_t, float>::value || std::is_same<scalar_t, at::Half>::value || std::is_same<scalar_t, at::BFloat16>::value) && out.numel() % (num_threads_per_block_no_partial * vec4) == 0 && is_all_input_concat_dimension_vec4 && dimension == (nDims - 1) && reinterpret_cast<uint64_t>(data) % 4 == 0){
       switch (nDims) {
         case 1:
           getNoPartialWriteCatGrid(batchCounter, catGrid, out.numel(), vec4);
-          MACA_CatArrayBatchedCopyNoPartialWrite_any_any_any_0_input_not_allsamedtype_last_dim_cat<scalar_t, unsigned int, 1, vec4, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
+          HPCC_CatArrayBatchedCopyNoPartialWrite_any_any_any_0_input_not_allsamedtype_last_dim_cat<scalar_t, unsigned int, 1, vec4, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
           break;
         case 2:
           getNoPartialWriteCatGrid(batchCounter, catGrid, out.numel(), vec4);
-          MACA_CatArrayBatchedCopyNoPartialWrite_any_any_any_0_input_not_allsamedtype_last_dim_cat<scalar_t, unsigned int, 2, vec4, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
+          HPCC_CatArrayBatchedCopyNoPartialWrite_any_any_any_0_input_not_allsamedtype_last_dim_cat<scalar_t, unsigned int, 2, vec4, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
           break;
         case 3:
           getNoPartialWriteCatGrid(batchCounter, catGrid, out.numel(), vec4);
-          MACA_CatArrayBatchedCopyNoPartialWrite_any_any_any_0_input_not_allsamedtype_last_dim_cat<scalar_t, unsigned int, 3, vec4, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
+          HPCC_CatArrayBatchedCopyNoPartialWrite_any_any_any_0_input_not_allsamedtype_last_dim_cat<scalar_t, unsigned int, 3, vec4, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
           break;
         case 4:
           getNoPartialWriteCatGrid(batchCounter, catGrid, out.numel(), vec4);
-          MACA_CatArrayBatchedCopyNoPartialWrite_any_any_any_0_input_not_allsamedtype_last_dim_cat<scalar_t, unsigned int, 4, vec4, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
+          HPCC_CatArrayBatchedCopyNoPartialWrite_any_any_any_0_input_not_allsamedtype_last_dim_cat<scalar_t, unsigned int, 4, vec4, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
           break;
       }
     } else if ((std::is_same<scalar_t, float>::value || std::is_same<scalar_t, at::Half>::value || std::is_same<scalar_t, at::BFloat16>::value) && out.numel() % (num_threads_per_block_no_partial * vec2) == 0 && is_all_input_concat_dimension_vec2 && dimension == (nDims - 1) && reinterpret_cast<uint64_t>(data) % 4 == 0){
       switch (nDims) {
         case 1:
           getNoPartialWriteCatGrid(batchCounter, catGrid, out.numel(), vec2);
-          MACA_CatArrayBatchedCopyNoPartialWrite_any_any_any_0_input_not_allsamedtype_last_dim_cat<scalar_t, unsigned int, 1, vec2, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
+          HPCC_CatArrayBatchedCopyNoPartialWrite_any_any_any_0_input_not_allsamedtype_last_dim_cat<scalar_t, unsigned int, 1, vec2, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
           break;
         case 2:
           getNoPartialWriteCatGrid(batchCounter, catGrid, out.numel(), vec2);
-          MACA_CatArrayBatchedCopyNoPartialWrite_any_any_any_0_input_not_allsamedtype_last_dim_cat<scalar_t, unsigned int, 2, vec2, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
+          HPCC_CatArrayBatchedCopyNoPartialWrite_any_any_any_0_input_not_allsamedtype_last_dim_cat<scalar_t, unsigned int, 2, vec2, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
           break;
         case 3:
           getNoPartialWriteCatGrid(batchCounter, catGrid, out.numel(), vec2);
-          MACA_CatArrayBatchedCopyNoPartialWrite_any_any_any_0_input_not_allsamedtype_last_dim_cat<scalar_t, unsigned int, 3, vec2, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
+          HPCC_CatArrayBatchedCopyNoPartialWrite_any_any_any_0_input_not_allsamedtype_last_dim_cat<scalar_t, unsigned int, 3, vec2, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
           break;
         case 4:
           getNoPartialWriteCatGrid(batchCounter, catGrid, out.numel(), vec2);
-          MACA_CatArrayBatchedCopyNoPartialWrite_any_any_any_0_input_not_allsamedtype_last_dim_cat<scalar_t, unsigned int, 4, vec2, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
+          HPCC_CatArrayBatchedCopyNoPartialWrite_any_any_any_0_input_not_allsamedtype_last_dim_cat<scalar_t, unsigned int, 4, vec2, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
           break;
       }
     } else {
       switch (nDims) {
         case 1:
           getNoPartialWriteCatGrid(batchCounter, catGrid, out.numel(), 1);
-          MACA_CatArrayBatchedCopyNoPartialWrite_any_any_any_0_input_not_allsamedtype<scalar_t, unsigned int, 1, 1, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
+          HPCC_CatArrayBatchedCopyNoPartialWrite_any_any_any_0_input_not_allsamedtype<scalar_t, unsigned int, 1, 1, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
           break;
         case 2:
           getNoPartialWriteCatGrid(batchCounter, catGrid, out.numel(), 1);
-          MACA_CatArrayBatchedCopyNoPartialWrite_any_any_any_0_input_not_allsamedtype<scalar_t, unsigned int, 2, 1, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
+          HPCC_CatArrayBatchedCopyNoPartialWrite_any_any_any_0_input_not_allsamedtype<scalar_t, unsigned int, 2, 1, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
           break;
         case 3:
           getNoPartialWriteCatGrid(batchCounter, catGrid, out.numel(), 1);
-          MACA_CatArrayBatchedCopyNoPartialWrite_any_any_any_0_input_not_allsamedtype<scalar_t, unsigned int, 3, 1, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
+          HPCC_CatArrayBatchedCopyNoPartialWrite_any_any_any_0_input_not_allsamedtype<scalar_t, unsigned int, 3, 1, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
           break;
         case 4:
           getNoPartialWriteCatGrid(batchCounter, catGrid, out.numel(), 1);
-          MACA_CatArrayBatchedCopyNoPartialWrite_any_any_any_0_input_not_allsamedtype<scalar_t, unsigned int, 4, 1, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
+          HPCC_CatArrayBatchedCopyNoPartialWrite_any_any_any_0_input_not_allsamedtype<scalar_t, unsigned int, 4, 1, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
           break;
       }
     }
@@ -1017,7 +1017,7 @@ void maca_parallel_cat_not_allsamedtype(const Tensor &out, const MaterializedITe
 }
 
 template <typename scalar_t, int batch_size, int stride_size>
-void maca_parallel_cat(const Tensor &out, const MaterializedITensorListRef &inputs, int64_t dimension,
+void hpcc_parallel_cat(const Tensor &out, const MaterializedITensorListRef &inputs, int64_t dimension,
                   int nDims, c10::MemoryFormat memory_format) {
   // First, let's set up our kernel parameters. We start with a raw pointer to
   // the storage for the output Tensor.
@@ -1130,7 +1130,7 @@ void maca_parallel_cat(const Tensor &out, const MaterializedITensorListRef &inpu
       can_vectorize2_for_no_partial_write = can_vectorize2_for_no_partial_write && (sum_for_concat_dim_and_rest % vec2 == 0);
     }
     bool input_output_all_aligned = (reinterpret_cast<uint64_t>(data) % 4 == 0) && aligned;
-    bool disable_cat_opt = at::maca::get_maca_disable_cat();
+    bool disable_cat_opt = at::hpcc::get_hpcc_disable_cat();
     bool inputs_length_larger_than_cat_array_batch_size = inputs.size() > batch_size;
     disable_cat_opt = disable_cat_opt || inputs_length_larger_than_cat_array_batch_size || max_input_numel / min_input_numel > inter_input_numel_ratio_threshold;
     // printf("aligned:%d, input_output_all_aligned:%d, can_vectorize4:%d, can_vectorize8:%d, dimension:%d, inputs_length_larger_than_cat_array_batch_size:%d, max_input_numel:%d, min_input_numel:%d\n", aligned, input_output_all_aligned, can_vectorize4, can_vectorize8, dimension, inputs_length_larger_than_cat_array_batch_size, max_input_numel, min_input_numel);
@@ -1142,7 +1142,7 @@ void maca_parallel_cat(const Tensor &out, const MaterializedITensorListRef &inpu
       std::vector<int64_t> out_stride{out.stride(0), out.stride(1),out.stride(2),out.stride(3)};
       applyBlock = dim3(num_threads_per_block_no_partial);
       getNoPartialWriteCatGrid(batchCounter, catGrid, out.numel(), vec8);
-      MACA_CatArrayBatchedCopyNoPartialWrite<scalar_t, unsigned int, 4, vec8, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, out_stride[0],out_stride[1],out_stride[2],out_stride[3], 1, \
+      HPCC_CatArrayBatchedCopyNoPartialWrite<scalar_t, unsigned int, 4, vec8, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, out_stride[0],out_stride[1],out_stride[2],out_stride[3], 1, \
       input0_size[0], input0_size[1], input0_size[2], input0_size[3],\
       input0_stride[0], input0_stride[1], input0_stride[2], input0_stride[3],\
       input1_size[0], input1_size[1], input1_size[2], input1_size[3],\
@@ -1156,7 +1156,7 @@ void maca_parallel_cat(const Tensor &out, const MaterializedITensorListRef &inpu
       std::vector<int64_t> out_stride{out.stride(0), out.stride(1),out.stride(2),out.stride(3)};
       applyBlock = dim3(num_threads_per_block_no_partial);
       getNoPartialWriteCatGrid(batchCounter, catGrid, out.numel(), vec4);
-      MACA_CatArrayBatchedCopyNoPartialWrite<scalar_t, unsigned int, 4, vec4, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, out_stride[0],out_stride[1],out_stride[2],out_stride[3], 1, \
+      HPCC_CatArrayBatchedCopyNoPartialWrite<scalar_t, unsigned int, 4, vec4, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, out_stride[0],out_stride[1],out_stride[2],out_stride[3], 1, \
       input0_size[0], input0_size[1], input0_size[2], input0_size[3],\
       input0_stride[0], input0_stride[1], input0_stride[2], input0_stride[3],\
       input1_size[0], input1_size[1], input1_size[2], input1_size[3],\
@@ -1170,7 +1170,7 @@ void maca_parallel_cat(const Tensor &out, const MaterializedITensorListRef &inpu
       std::vector<int64_t> out_stride{out.stride(0), out.stride(1),out.stride(2),out.stride(3)};
       applyBlock = dim3(num_threads_per_block_no_partial);
       getNoPartialWriteCatGrid(batchCounter, catGrid, out.numel(), vec2);
-      MACA_CatArrayBatchedCopyNoPartialWrite<scalar_t, unsigned int, 4, vec2, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, out_stride[0],out_stride[1],out_stride[2],out_stride[3], 1, \
+      HPCC_CatArrayBatchedCopyNoPartialWrite<scalar_t, unsigned int, 4, vec2, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, out_stride[0],out_stride[1],out_stride[2],out_stride[3], 1, \
       input0_size[0], input0_size[1], input0_size[2], input0_size[3],\
       input0_stride[0], input0_stride[1], input0_stride[2], input0_stride[3],\
       input1_size[0], input1_size[1], input1_size[2], input1_size[3],\
@@ -1184,7 +1184,7 @@ void maca_parallel_cat(const Tensor &out, const MaterializedITensorListRef &inpu
       std::vector<int64_t> out_stride{out.stride(0), out.stride(1),out.stride(2)};
       applyBlock = dim3(num_threads_per_block_no_partial);
       getNoPartialWriteCatGrid(batchCounter, catGrid, out.numel(), vec8);
-      MACA_CatArrayBatchedCopyNoPartialWrite_2_3_2_0<scalar_t, unsigned int, 3, vec8, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, out_stride[0],out_stride[1],out_stride[2], 2, \
+      HPCC_CatArrayBatchedCopyNoPartialWrite_2_3_2_0<scalar_t, unsigned int, 3, vec8, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, out_stride[0],out_stride[1],out_stride[2], 2, \
       input0_size[0], input0_size[1], input0_size[2],\
       input0_stride[0], input0_stride[1], input0_stride[2],\
       input1_size[0], input1_size[1], input1_size[2],\
@@ -1200,7 +1200,7 @@ void maca_parallel_cat(const Tensor &out, const MaterializedITensorListRef &inpu
       std::vector<int64_t> out_stride{out.stride(0), out.stride(1),out.stride(2),out.stride(3)};
       applyBlock = dim3(num_threads_per_block_no_partial);
       getNoPartialWriteCatGrid(batchCounter, catGrid, out.numel(), vec8);
-      MACA_CatArrayBatchedCopyNoPartialWrite_3_4_3_0<scalar_t, unsigned int, 4, vec8, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, out_stride[0],out_stride[1],out_stride[2],out_stride[3], 3, \
+      HPCC_CatArrayBatchedCopyNoPartialWrite_3_4_3_0<scalar_t, unsigned int, 4, vec8, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, out_stride[0],out_stride[1],out_stride[2],out_stride[3], 3, \
       input0_size[0], input0_size[1], input0_size[2], input0_size[3],\
       input0_stride[0], input0_stride[1], input0_stride[2], input0_stride[3],\
       input1_size[0], input1_size[1], input1_size[2], input1_size[3],\
@@ -1218,7 +1218,7 @@ void maca_parallel_cat(const Tensor &out, const MaterializedITensorListRef &inpu
       std::vector<int64_t> out_stride{out.stride(0), out.stride(1),out.stride(2),out.stride(3)};
       applyBlock = dim3(num_threads_per_block_no_partial);
       getNoPartialWriteCatGrid(batchCounter, catGrid, out.numel(), vec8);
-      MACA_CatArrayBatchedCopyNoPartialWrite_3_4_0_0<scalar_t, unsigned int, 4, vec8, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, out_stride[0],out_stride[1],out_stride[2],out_stride[3], 3, \
+      HPCC_CatArrayBatchedCopyNoPartialWrite_3_4_0_0<scalar_t, unsigned int, 4, vec8, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, out_stride[0],out_stride[1],out_stride[2],out_stride[3], 3, \
       input0_size[0], input0_size[1], input0_size[2], input0_size[3],\
       input0_stride[0], input0_stride[1], input0_stride[2], input0_stride[3],\
       input1_size[0], input1_size[1], input1_size[2], input1_size[3],\
@@ -1229,7 +1229,7 @@ void maca_parallel_cat(const Tensor &out, const MaterializedITensorListRef &inpu
     else if (!disable_cat_opt && sizeof(scalar_t) == 2 && inputs.size() == 2 && dimension == 3 && inputs[0].get().size(3) == 1 && inputs[1].get().size(3) == 720 && !disable_cat_opt && aligned && can_vectorize8){
       getAdaptCatGrid(batchCounter, catGrid, max_input_numel, vec8);
       #define HANDLE_CASE_OPT(DIMS) \
-      MACA_CatArrayBatchedCopyAdaptGridSpe<scalar_t, unsigned int, DIMS, vec8, batch_size, stride_size><<<\
+      HPCC_CatArrayBatchedCopyAdaptGridSpe<scalar_t, unsigned int, DIMS, vec8, batch_size, stride_size><<<\
           catGrid, applyBlock, 0, stream.stream()>>>(\
               data, catMetaData, outputParam, dimension, outputParam.tensorStride[dimension]); \
       C10_CUDA_KERNEL_LAUNCH_CHECK();
@@ -1273,61 +1273,61 @@ void maca_parallel_cat(const Tensor &out, const MaterializedITensorListRef &inpu
         case 1:
           if((std::is_same<scalar_t, at::Half>::value || std::is_same<scalar_t, at::BFloat16>::value) && can_vectorize8_for_no_partial_write && (out.numel() % (num_threads_per_block_no_partial * vec8) == 0)){
             getNoPartialWriteCatGrid(batchCounter, catGrid, out.numel(), vec8);
-            MACA_CatArrayBatchedCopyNoPartialWrite_any_any_any_0<scalar_t, unsigned int, 1, vec8, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
+            HPCC_CatArrayBatchedCopyNoPartialWrite_any_any_any_0<scalar_t, unsigned int, 1, vec8, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
           } else if(can_vectorize4_for_no_partial_write && (out.numel() % (num_threads_per_block_no_partial * vec4) == 0)){
             getNoPartialWriteCatGrid(batchCounter, catGrid, out.numel(), vec4);
-            MACA_CatArrayBatchedCopyNoPartialWrite_any_any_any_0<scalar_t, unsigned int, 1, vec4, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
+            HPCC_CatArrayBatchedCopyNoPartialWrite_any_any_any_0<scalar_t, unsigned int, 1, vec4, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
           } else if(can_vectorize2_for_no_partial_write && (out.numel() % (num_threads_per_block_no_partial * vec2) == 0)){
             getNoPartialWriteCatGrid(batchCounter, catGrid, out.numel(), vec2);
-            MACA_CatArrayBatchedCopyNoPartialWrite_any_any_any_0<scalar_t, unsigned int, 1, vec2, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
+            HPCC_CatArrayBatchedCopyNoPartialWrite_any_any_any_0<scalar_t, unsigned int, 1, vec2, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
           } else{
             getNoPartialWriteCatGrid(batchCounter, catGrid, out.numel(), 1);
-            MACA_CatArrayBatchedCopyNoPartialWrite_any_any_any_0<scalar_t, unsigned int, 1, 1, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
+            HPCC_CatArrayBatchedCopyNoPartialWrite_any_any_any_0<scalar_t, unsigned int, 1, 1, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
           }
           break;
         case 2:
           if((std::is_same<scalar_t, at::Half>::value || std::is_same<scalar_t, at::BFloat16>::value) && can_vectorize8_for_no_partial_write && (out.numel() % (num_threads_per_block_no_partial * vec8) == 0)){
             getNoPartialWriteCatGrid(batchCounter, catGrid, out.numel(), vec8);
-            MACA_CatArrayBatchedCopyNoPartialWrite_any_any_any_0<scalar_t, unsigned int, 2, vec8, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
+            HPCC_CatArrayBatchedCopyNoPartialWrite_any_any_any_0<scalar_t, unsigned int, 2, vec8, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
           } else if(can_vectorize4_for_no_partial_write && (out.numel() % (num_threads_per_block_no_partial * vec4) == 0)){
             getNoPartialWriteCatGrid(batchCounter, catGrid, out.numel(), vec4);
-            MACA_CatArrayBatchedCopyNoPartialWrite_any_any_any_0<scalar_t, unsigned int, 2, vec4, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
+            HPCC_CatArrayBatchedCopyNoPartialWrite_any_any_any_0<scalar_t, unsigned int, 2, vec4, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
           } else if(can_vectorize2_for_no_partial_write && (out.numel() % (num_threads_per_block_no_partial * vec2) == 0)){
             getNoPartialWriteCatGrid(batchCounter, catGrid, out.numel(), vec2);
-            MACA_CatArrayBatchedCopyNoPartialWrite_any_any_any_0<scalar_t, unsigned int, 2, vec2, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
+            HPCC_CatArrayBatchedCopyNoPartialWrite_any_any_any_0<scalar_t, unsigned int, 2, vec2, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
           } else{
             getNoPartialWriteCatGrid(batchCounter, catGrid, out.numel(), 1);
-            MACA_CatArrayBatchedCopyNoPartialWrite_any_any_any_0<scalar_t, unsigned int, 2, 1, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
+            HPCC_CatArrayBatchedCopyNoPartialWrite_any_any_any_0<scalar_t, unsigned int, 2, 1, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
           }
           break;
         case 3:
           if((std::is_same<scalar_t, at::Half>::value || std::is_same<scalar_t, at::BFloat16>::value) && can_vectorize8_for_no_partial_write && (out.numel() % (num_threads_per_block_no_partial * vec8) == 0)){
             getNoPartialWriteCatGrid(batchCounter, catGrid, out.numel(), vec8);
-            MACA_CatArrayBatchedCopyNoPartialWrite_any_any_any_0<scalar_t, unsigned int, 3, vec8, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
+            HPCC_CatArrayBatchedCopyNoPartialWrite_any_any_any_0<scalar_t, unsigned int, 3, vec8, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
           } else if(can_vectorize4_for_no_partial_write && (out.numel() % (num_threads_per_block_no_partial * vec4) == 0)){
             getNoPartialWriteCatGrid(batchCounter, catGrid, out.numel(), vec4);
-            MACA_CatArrayBatchedCopyNoPartialWrite_any_any_any_0<scalar_t, unsigned int, 3, vec4, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
+            HPCC_CatArrayBatchedCopyNoPartialWrite_any_any_any_0<scalar_t, unsigned int, 3, vec4, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
           } else if(can_vectorize2_for_no_partial_write && (out.numel() % (num_threads_per_block_no_partial * vec2) == 0)){
             getNoPartialWriteCatGrid(batchCounter, catGrid, out.numel(), vec2);
-            MACA_CatArrayBatchedCopyNoPartialWrite_any_any_any_0<scalar_t, unsigned int, 3, vec2, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
+            HPCC_CatArrayBatchedCopyNoPartialWrite_any_any_any_0<scalar_t, unsigned int, 3, vec2, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
           } else{
             getNoPartialWriteCatGrid(batchCounter, catGrid, out.numel(), 1);
-            MACA_CatArrayBatchedCopyNoPartialWrite_any_any_any_0<scalar_t, unsigned int, 3, 1, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
+            HPCC_CatArrayBatchedCopyNoPartialWrite_any_any_any_0<scalar_t, unsigned int, 3, 1, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
           }
           break;
         case 4:
           if((std::is_same<scalar_t, at::Half>::value || std::is_same<scalar_t, at::BFloat16>::value) && can_vectorize8_for_no_partial_write && (out.numel() % (num_threads_per_block_no_partial * vec8) == 0)){
             getNoPartialWriteCatGrid(batchCounter, catGrid, out.numel(), vec8);
-            MACA_CatArrayBatchedCopyNoPartialWrite_any_any_any_0<scalar_t, unsigned int, 4, vec8, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
+            HPCC_CatArrayBatchedCopyNoPartialWrite_any_any_any_0<scalar_t, unsigned int, 4, vec8, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
           } else if(can_vectorize4_for_no_partial_write && (out.numel() % (num_threads_per_block_no_partial * vec4) == 0)){
             getNoPartialWriteCatGrid(batchCounter, catGrid, out.numel(), vec4);
-            MACA_CatArrayBatchedCopyNoPartialWrite_any_any_any_0<scalar_t, unsigned int, 4, vec4, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
+            HPCC_CatArrayBatchedCopyNoPartialWrite_any_any_any_0<scalar_t, unsigned int, 4, vec4, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
           } else if(can_vectorize2_for_no_partial_write && (out.numel() % (num_threads_per_block_no_partial * vec2) == 0)){
             getNoPartialWriteCatGrid(batchCounter, catGrid, out.numel(), vec2);
-            MACA_CatArrayBatchedCopyNoPartialWrite_any_any_any_0<scalar_t, unsigned int, 4, vec2, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
+            HPCC_CatArrayBatchedCopyNoPartialWrite_any_any_any_0<scalar_t, unsigned int, 4, vec2, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
           } else{
             getNoPartialWriteCatGrid(batchCounter, catGrid, out.numel(), 1);
-            MACA_CatArrayBatchedCopyNoPartialWrite_any_any_any_0<scalar_t, unsigned int, 4, 1, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
+            HPCC_CatArrayBatchedCopyNoPartialWrite_any_any_any_0<scalar_t, unsigned int, 4, 1, batch_size, stride_size><<<catGrid, applyBlock, 0, stream.stream()>>>(data, catMetaData, dimension, infos);
           }
           break;
       }
@@ -1335,7 +1335,7 @@ void maca_parallel_cat(const Tensor &out, const MaterializedITensorListRef &inpu
     else if (!disable_cat_opt && aligned && can_vectorize8){
       getAdaptCatGrid(batchCounter, catGrid, max_input_numel, vec8);
       #define HANDLE_CASE_OPT(DIMS) \
-      MACA_CatArrayBatchedCopyAdaptGrid<scalar_t, unsigned int, DIMS, vec8, batch_size, stride_size><<<\
+      HPCC_CatArrayBatchedCopyAdaptGrid<scalar_t, unsigned int, DIMS, vec8, batch_size, stride_size><<<\
           catGrid, applyBlock, 0, stream.stream()>>>(\
               data, catMetaData, outputParam, dimension, outputParam.tensorStride[dimension]); \
       C10_CUDA_KERNEL_LAUNCH_CHECK();
@@ -1358,7 +1358,7 @@ void maca_parallel_cat(const Tensor &out, const MaterializedITensorListRef &inpu
     else if (!disable_cat_opt && aligned && can_vectorize4){
       getAdaptCatGrid(batchCounter, catGrid, max_input_numel, vec4);
       #define HANDLE_CASE_OPT(DIMS) \
-      MACA_CatArrayBatchedCopyAdaptGrid<scalar_t, unsigned int, DIMS, vec4, batch_size, stride_size><<<\
+      HPCC_CatArrayBatchedCopyAdaptGrid<scalar_t, unsigned int, DIMS, vec4, batch_size, stride_size><<<\
           catGrid, applyBlock, 0, stream.stream()>>>(\
               data, catMetaData, outputParam, dimension, outputParam.tensorStride[dimension]); \
       C10_CUDA_KERNEL_LAUNCH_CHECK();
@@ -1382,7 +1382,7 @@ void maca_parallel_cat(const Tensor &out, const MaterializedITensorListRef &inpu
       getCatGrid(batchCounter, catGrid);
       // Template Declarations for dim = 1, 2, 3, 4
       #define HANDLE_CASE(DIMS) \
-      MACA_CatArrayBatchedCopy<scalar_t, unsigned int, DIMS, batch_size, stride_size><<<\
+      HPCC_CatArrayBatchedCopy<scalar_t, unsigned int, DIMS, batch_size, stride_size><<<\
           catGrid, applyBlock, 0, stream.stream()>>>(\
               data, catMetaData, outputParam, dimension, outputParam.tensorStride[dimension]); \
       C10_CUDA_KERNEL_LAUNCH_CHECK();
@@ -1521,7 +1521,7 @@ __global__ void cat_for_dim5_copy_non_contiguous_not_same_inputs_stride(scalar_t
 }
 
 template <typename scalar_t>
-void maca_parallel_cat_coalesce_write_copy_contiguous(const Tensor &out, const MaterializedITensorListRef &inputs, int64_t dimension,
+void hpcc_parallel_cat_coalesce_write_copy_contiguous(const Tensor &out, const MaterializedITensorListRef &inputs, int64_t dimension,
                   int nDims, c10::MemoryFormat memory_format){
     dim3 threads(512);
     int block_work_size = threads.x * 2;
@@ -1534,7 +1534,7 @@ void maca_parallel_cat_coalesce_write_copy_contiguous(const Tensor &out, const M
 }
 
 template <typename scalar_t>
-void maca_parallel_cat_coalesce_write_copy_non_contiguous(const Tensor &out, const MaterializedITensorListRef &inputs, int64_t dimension,
+void hpcc_parallel_cat_coalesce_write_copy_non_contiguous(const Tensor &out, const MaterializedITensorListRef &inputs, int64_t dimension,
                   int nDims, c10::MemoryFormat memory_format){
     dim3 threads(512);
     int block_work_size = threads.x;
@@ -1712,7 +1712,7 @@ TORCH_IMPL_FUNC(cat_out_cuda)
     });
 
   int nDims = materialized[valid].get().dim();
-  bool print_cat_shape = at::maca::get_maca_print_cat_shape();
+  bool print_cat_shape = at::hpcc::get_hpcc_print_cat_shape();
   if(print_cat_shape){
     printf("cat info start.\n");
     printf("materialized.size() > 1:%d, result.dim():%d, at::cuda::detail::canUse32BitIndexMath(result):%d, all_contiguous:%d, all32BitIndexable:%d, all_same_dtype:%d, concat_dim:%d \n", materialized.size() > 1,  result.dim(), at::cuda::detail::canUse32BitIndexMath(result), all_contiguous, all32BitIndexable, all_same_dtype, dim);
@@ -1730,10 +1730,10 @@ TORCH_IMPL_FUNC(cat_out_cuda)
     }
     printf("cat info end.\n");
   }
-  bool disable_opt_cat_for_dim5 = at::maca::get_maca_disable_opt_cat_for_dim5();
-  bool disable_opt_cat_for_not_allcontiguous = at::maca::get_maca_disable_opt_cat_for_not_allcontiguous();
-  bool disable_opt_cat_for_not_allsamedtype = at::maca::get_maca_disable_opt_cat_for_not_allsamedtype();
-#ifdef USE_MACA
+  bool disable_opt_cat_for_dim5 = at::hpcc::get_hpcc_disable_opt_cat_for_dim5();
+  bool disable_opt_cat_for_not_allcontiguous = at::hpcc::get_hpcc_disable_opt_cat_for_not_allcontiguous();
+  bool disable_opt_cat_for_not_allsamedtype = at::hpcc::get_hpcc_disable_opt_cat_for_not_allsamedtype();
+#ifdef USE_HPCC
   if (materialized.size() > 1 &&
       result.dim() <= CAT_ARRAY_MAX_INPUT_DIMS &&
       at::cuda::detail::canUse32BitIndexMath(result) &&
@@ -1743,7 +1743,7 @@ TORCH_IMPL_FUNC(cat_out_cuda)
       AT_DISPATCH_ALL_TYPES_AND_COMPLEX_AND4(
           kComplexHalf, kHalf, kBool, kBFloat16,
           result.scalar_type(), "cat_cuda", [&]() {
-        maca_parallel_cat<scalar_t, CAT_ARRAY_BATCH_SIZE, 1>(result, materialized, dim, nDims, memory_format);
+        hpcc_parallel_cat<scalar_t, CAT_ARRAY_BATCH_SIZE, 1>(result, materialized, dim, nDims, memory_format);
       });
     } else if (!disable_opt_cat_for_dim5 &&
         materialized.size() == 2 &&
@@ -1757,11 +1757,11 @@ TORCH_IMPL_FUNC(cat_out_cuda)
         all_same_dtype
       ){
         if (result.scalar_type() == at::ScalarType::Float){
-          maca_parallel_cat_coalesce_write_copy_contiguous<float>(result, materialized, dim, nDims, memory_format);
+          hpcc_parallel_cat_coalesce_write_copy_contiguous<float>(result, materialized, dim, nDims, memory_format);
         } else if(result.scalar_type() == at::ScalarType::Half){
-          maca_parallel_cat_coalesce_write_copy_contiguous<at::Half>(result, materialized, dim, nDims, memory_format);
+          hpcc_parallel_cat_coalesce_write_copy_contiguous<at::Half>(result, materialized, dim, nDims, memory_format);
         } else{
-          maca_parallel_cat_coalesce_write_copy_contiguous<at::BFloat16>(result, materialized, dim, nDims, memory_format);
+          hpcc_parallel_cat_coalesce_write_copy_contiguous<at::BFloat16>(result, materialized, dim, nDims, memory_format);
         }
       } else if(!disable_opt_cat_for_dim5 &&
         materialized.size() == 2 &&
@@ -1775,11 +1775,11 @@ TORCH_IMPL_FUNC(cat_out_cuda)
         all_same_dtype
       ){
         if (result.scalar_type() == at::ScalarType::Float){
-          maca_parallel_cat_coalesce_write_copy_non_contiguous<float>(result, materialized, dim, nDims, memory_format);
+          hpcc_parallel_cat_coalesce_write_copy_non_contiguous<float>(result, materialized, dim, nDims, memory_format);
         } else if(result.scalar_type() == at::ScalarType::Half){
-          maca_parallel_cat_coalesce_write_copy_non_contiguous<at::Half>(result, materialized, dim, nDims, memory_format);
+          hpcc_parallel_cat_coalesce_write_copy_non_contiguous<at::Half>(result, materialized, dim, nDims, memory_format);
         } else{
-          maca_parallel_cat_coalesce_write_copy_non_contiguous<at::BFloat16>(result, materialized, dim, nDims, memory_format);
+          hpcc_parallel_cat_coalesce_write_copy_non_contiguous<at::BFloat16>(result, materialized, dim, nDims, memory_format);
         }
       } else if(!disable_opt_cat_for_not_allcontiguous && 
         materialized.size() > 1 &&
@@ -1794,7 +1794,7 @@ TORCH_IMPL_FUNC(cat_out_cuda)
           AT_DISPATCH_ALL_TYPES_AND_COMPLEX_AND4(
             kComplexHalf, kHalf, kBool, kBFloat16,
             result.scalar_type(), "cat_cuda", [&]() {
-          maca_parallel_cat_not_allcontiguous<scalar_t, CAT_ARRAY_BATCH_SIZE, CAT_ARRAY_BATCH_SIZE/2>(result, materialized, dim, nDims, memory_format);
+          hpcc_parallel_cat_not_allcontiguous<scalar_t, CAT_ARRAY_BATCH_SIZE, CAT_ARRAY_BATCH_SIZE/2>(result, materialized, dim, nDims, memory_format);
       });
    } else if (!disable_opt_cat_for_not_allsamedtype &&
       materialized.size() > 1 &&
@@ -1806,7 +1806,7 @@ TORCH_IMPL_FUNC(cat_out_cuda)
       !all_same_dtype &&
       memory_format == c10::MemoryFormat::Contiguous && 
       materialized.size() <= CAT_ARRAY_BATCH_SIZE){
-        maca_parallel_cat_not_allsamedtype<float, CAT_ARRAY_BATCH_SIZE, CAT_ARRAY_BATCH_SIZE/2>(result, materialized, dim, nDims, memory_format);
+        hpcc_parallel_cat_not_allsamedtype<float, CAT_ARRAY_BATCH_SIZE, CAT_ARRAY_BATCH_SIZE/2>(result, materialized, dim, nDims, memory_format);
 #else
   // We support the contiguous inputs and non-contiguous input (<=4 dims) in different ways
   // For contiguous input, we don't need to pass stride meta data to cuda kernel through constant

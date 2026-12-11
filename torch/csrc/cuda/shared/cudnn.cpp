@@ -21,7 +21,7 @@ version_tuple getCompileVersion() {
 }
 
 version_tuple getRuntimeVersion() {
-#if !defined(USE_STATIC_CUDNN) && !defined(USE_MACA)
+#if !defined(USE_STATIC_CUDNN) && !defined(USE_HPCC)
   int major, minor, patch;
   cudnnGetProperty(MAJOR_VERSION, &major);
   cudnnGetProperty(MINOR_VERSION, &minor);
@@ -33,7 +33,7 @@ version_tuple getRuntimeVersion() {
 }
 
 size_t getVersionInt() {
-#if !defined(USE_STATIC_CUDNN) && !defined(USE_MACA)
+#if !defined(USE_STATIC_CUDNN) && !defined(USE_HPCC)
   return cudnnGetVersion();
 #else
   return CUDNN_VERSION;

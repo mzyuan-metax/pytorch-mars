@@ -74,7 +74,7 @@ static bool isSame(NvlMesh lhs, NvlMesh rhs) {
  * Query the nvlink connection among devices.
  */
 static NvlMesh getNvlMesh(const std::vector<std::string>& rankToBusId) {
-#if !defined(USE_ROCM) && defined(PYTORCH_C10_DRIVER_API_SUPPORTED) && !defined(USE_MACA)
+#if !defined(USE_ROCM) && defined(PYTORCH_C10_DRIVER_API_SUPPORTED) && !defined(USE_HPCC)
   using namespace c10::cuda;
 
   NvlMesh nvlMesh = {};
@@ -306,7 +306,7 @@ bool IntraNodeComm::rendezvous() {
   gethostname(devInfo.hostname, sizeof(devInfo.hostname));
   cudaDeviceProp prop{};
   AT_CUDA_CHECK(cudaGetDeviceProperties(&prop, deviceIdx));
-  //(todo)bincheng.xiong@metax-tech.com, add NVML_DEVICE_PCI_BUS_ID_FMT for passing compile
+  //(todo)bincheng.xiong@mars-tech.com, add NVML_DEVICE_PCI_BUS_ID_FMT for passing compile
   #define NVML_DEVICE_PCI_BUS_ID_FMT                  "%08X:%02X:%02X.0"
   snprintf(
       devInfo.busId,
@@ -332,7 +332,7 @@ bool IntraNodeComm::rendezvous() {
 
   // Verify unique devices
   {
-#if defined(USE_MACA) && defined(__GNUC__) && __GNUC__ < 9
+#if defined(USE_HPCC) && defined(__GNUC__) && __GNUC__ < 9
     std::unordered_set<std::string> uniqueBusIds(rankToBusId.begin(), rankToBusId.end());
 #else
     std::unordered_set uniqueBusIds(rankToBusId.begin(), rankToBusId.end());

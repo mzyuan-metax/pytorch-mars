@@ -431,7 +431,7 @@ class ProcessGroupNCCLGroupTest(MultiProcessTestCase):
             del new_pg2
         dist.destroy_process_group()
 
-    #(TODO MACA) to be fixed
+    #(TODO HPCC) to be fixed
     # @requires_nccl()
     # @skip_but_pass_in_sandcastle_if(
     #     torch.cuda.device_count() < 2, "NCCL test requires 2+ GPUs"
@@ -455,7 +455,7 @@ class ProcessGroupNCCLGroupTest(MultiProcessTestCase):
     #     # shutdown all NCCL PGs in one shot
     #     dist.destroy_process_group()
 
-    #(TODO MACA) to be fixed
+    #(TODO HPCC) to be fixed
     # @requires_nccl()
     # @skip_but_pass_in_sandcastle_if(
     #     torch.cuda.device_count() < 2, "NCCL test requires 2+ GPUs"
@@ -1549,7 +1549,7 @@ class DistributedDataParallelTest(
                             )
                             raise
 
-    # (TODO MACA) to be fixed
+    # (TODO HPCC) to be fixed
     # @requires_nccl()
     # @skip_if_lt_x_gpu(2)
     # def test_grad_layout_1devicemodule_1replicaperprocess(self):
@@ -1575,7 +1575,7 @@ class DistributedDataParallelTest(
         local_batch_size = 8
         self._test_grad_layout(replica_devices, layer_devs, local_batch_size)
 
-    #(TODO MACA) to be fixed
+    #(TODO HPCC) to be fixed
     '''
     @requires_nccl()
     @skip_if_lt_x_gpu(2)
@@ -1916,7 +1916,7 @@ class DistributedDataParallelTest(
         def forward(self, input):
             return input + self.a * self.f
 
-    #(TODO MACA) to be fixed
+    #(TODO HPCC) to be fixed
     # @requires_nccl()
     # @skip_if_lt_x_gpu(2)
     # def test_ddp_weight_sharing(self):
@@ -2649,7 +2649,7 @@ class CommTest(test_c10d_common.AbstractCommTest, MultiProcessTestCase):
                     t, self.world_size * (i + (self.world_size + 1.0) / 2.0)
                 ),
             )
-    #(TODO MACA) to be fixed
+    #(TODO HPCC) to be fixed
     # @requires_nccl()
     # @skip_if_lt_x_gpu(2)
     # @skip_if_rocm
@@ -2849,7 +2849,7 @@ class CommTest(test_c10d_common.AbstractCommTest, MultiProcessTestCase):
         with self.assertRaisesRegex(TypeError, "Invalid function argument"):
             c10d.barrier(device_ids=self.rank)
 
-    #(TODO MACA) to be fixed
+    #(TODO HPCC) to be fixed
     # @requires_nccl()
     # @skip_if_lt_x_gpu(2)
     # @with_dist_debug_levels(levels=["DETAIL"])
@@ -2915,7 +2915,7 @@ class CompilerTest(test_c10d_common.CompilerTest):
             torch.ones(2, 2, device=self.rank) * self.rank
         )
 
-    #(TODO MACA) to be fixed
+    #(TODO HPCC) to be fixed
     # @skip_if_lt_x_gpu(2)
     # def test_reduce_scatter_work_wait_gpu(self):
     #     self._test_reduce_scatter_work_wait(
@@ -4030,7 +4030,7 @@ class NCCLTraceTestDumpOnTimeoutBase(NCCLTraceTestBase):
             return None
 
 
-#(TODO MACA) to be fixed
+#(TODO HPCC) to be fixed
 # class NCCLTraceTestDumpOnTimeout(NCCLTraceTestDumpOnTimeoutBase):
 #     @requires_nccl()
 #     @skip_but_pass_in_sandcastle_if(not TEST_MULTIGPU, "NCCL test requires 2+ GPUs")

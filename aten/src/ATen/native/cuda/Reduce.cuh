@@ -16,8 +16,8 @@
 #include <utility>
 #include <thrust/pair.h>
 #include <ATen/native/cuda/jit_utils.h>
-#include <ATen/native/cuda/maca_kernels/reduce_utils.cuh>
-#include <ATen/native/cuda/maca_kernels/reduce_interface.cuh>
+#include <ATen/native/cuda/hpcc_kernels/reduce_utils.cuh>
+#include <ATen/native/cuda/hpcc_kernels/reduce_interface.cuh>
 namespace at { namespace native {
 using at::detail::Array;
 static inline int64_t div_up(int64_t a, int64_t b) {
@@ -1025,7 +1025,7 @@ inline void gpu_reduce_kernel(TensorIterator& iter, const ops_t& ops, ident_t id
       std::is_convertible<arg_t, out_scalar_t>::value &&
       !(is_inp_out_type_half_or_chalf || is_inp_out_type_bfloat16);
   bool can_use_32bit_indexing = iter.can_use_32bit_indexing();
-  bool use_maca_kernel = acc_buf_ptr == NULL && can_use_32bit_indexing;
+  bool use_hpcc_kernel = acc_buf_ptr == NULL && can_use_32bit_indexing;
   std::unique_ptr<AccumulationBuffer> owned_buf_ptr;
   // The acc_buf_ptr is a shared pointer. It is create at the first entrance and
   // reused by all recursive function calls.
@@ -1095,8 +1095,8 @@ inline void gpu_reduce_kernel(TensorIterator& iter, const ops_t& ops, ident_t id
   reduce.accumulate = iter.should_accumulate();
   reduce.final_output = iter.is_final_output();
 
-  if (maca_unlikely(at::maca::get_maca_enable_print_reduce_kernel())) {
-    ReduceKernelType reduce_type = get_reduce_kernel_type<scalar_t, out_scalar_t, arg_t, vt0>(iter, use_maca_kernel);
+  if (hpcc_unlikely(at::hpcc::get_hpcc_enable_print_reduce_kernel())) {
+    ReduceKernelType reduce_type = get_reduce_kernel_type<scalar_t, out_scalar_t, arg_t, vt0>(iter, use_hpcc_kernel);
     print_reduce_info<scalar_t, out_scalar_t, arg_t>(reduce_type, iter);
     if (reduce_type ==  ReduceOriginKernel) {
       std::cout << "cuda config: " << config << std::endl;
@@ -1106,8 +1106,8 @@ inline void gpu_reduce_kernel(TensorIterator& iter, const ops_t& ops, ident_t id
   auto can_vectorize = [&](void * ptr, size_t alignment){uint64_t addr = reinterpret_cast<uint64_t>(ptr); return addr % alignment == 0;};
   bool address_can_vectorize = can_vectorize((void *)in_data, sizeof(int32_t)) && can_vectorize((void *)out_data, sizeof(int32_t))
                              && can_vectorize((void *)(out_data_extra.value_or(nullptr)), sizeof(int32_t));
-  if (address_can_vectorize && is_launch_reduce_maca_kernel<scalar_t, out_scalar_t, arg_t, vt0>(iter, use_maca_kernel))  {
-    launch_reduce_maca_kernel<scalar_t, out_scalar_t, arg_t, vt0, mnt_wrapper<scalar_t>::MAX_NUM_THREADS>(iter, reduce, use_maca_kernel);
+  if (address_can_vectorize && is_launch_reduce_hpcc_kernel<scalar_t, out_scalar_t, arg_t, vt0>(iter, use_hpcc_kernel))  {
+    launch_reduce_hpcc_kernel<scalar_t, out_scalar_t, arg_t, vt0, mnt_wrapper<scalar_t>::MAX_NUM_THREADS>(iter, reduce, use_hpcc_kernel);
   } else {
     launch_reduce_kernel<mnt_wrapper<scalar_t>::MAX_NUM_THREADS>(config, reduce);
   }

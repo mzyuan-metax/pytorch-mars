@@ -587,8 +587,8 @@ void CuptiActivityProfiler::handleCudaSyncActivity(
   VLOG(2) << ": CUPTI_ACTIVITY_KIND_SYNCHRONIZATION"
           << " type=" << syncTypeString(activity->type)
           << " corrId=" << activity->correlationId
-          #if defined(USE_MACA)
-          << " eventId=" << activity->macaEventId
+          #if defined(USE_HPCC)
+          << " eventId=" << activity->hpccEventId
           #else
           << " eventId=" << activity->cudaEventId
           #endif
@@ -603,9 +603,9 @@ void CuptiActivityProfiler::handleCudaSyncActivity(
   int32_t src_stream = -1, src_corrid = -1;
 
   if (isEventSync(activity->type)) {
-    #if defined(USE_MACA)
+    #if defined(USE_HPCC)
     auto maybe_wait_event_info = getWaitEventInfo(
-        activity->contextId, activity->macaEventId);
+        activity->contextId, activity->hpccEventId);
     #else
     auto maybe_wait_event_info = getWaitEventInfo(
         activity->contextId, activity->cudaEventId);
@@ -781,7 +781,7 @@ uint32_t contextIdtoDeviceId(uint32_t contextId) {
   return it != ctxToDeviceId().end() ? it->second : 0;
 }
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
 void CuptiActivityProfiler::handleCuptiActivity(
     const CUpti_Activity* record,
     ActivityLogger* logger) {

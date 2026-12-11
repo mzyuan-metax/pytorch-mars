@@ -8,7 +8,7 @@
 #include <type_traits>
 #include <utility>
 
-#if !defined(__clang__) && !defined(_MSC_VER) && defined(__GNUC__) && !defined(USE_MACA) && \
+#if !defined(__clang__) && !defined(_MSC_VER) && defined(__GNUC__) && !defined(USE_HPCC) && \
     __GNUC__ < 9
 #error \
     "You're trying to build PyTorch with a too old version of GCC. We need GCC 9 or later."
@@ -54,7 +54,7 @@ make_unique_base(Args&&... args) {
   return std::unique_ptr<Base>(new Child(std::forward<Args>(args)...));
 }
 
-#if defined(__cpp_lib_apply) && !defined(__CUDA_ARCH__) && !defined(__HIP__) && !defined(USE_MACA)
+#if defined(__cpp_lib_apply) && !defined(__CUDA_ARCH__) && !defined(__HIP__) && !defined(USE_HPCC)
 
 template <class F, class Tuple>
 C10_HOST_DEVICE inline constexpr decltype(auto) apply(F&& f, Tuple&& t) {

@@ -1348,7 +1348,7 @@ void raw_cudnn_convolution_add_relu_out(
   }
 }
 
-#if defined(USE_MACA)
+#if defined(USE_HPCC)
 void raw_cudnn_convolution_bias_fused_out(
     const Tensor& output, const Tensor& input, const Tensor& weight, const Tensor& z, const Tensor& bias,
     IntArrayRef padding, IntArrayRef stride, IntArrayRef dilation, int64_t groups,
@@ -1358,7 +1358,7 @@ void raw_cudnn_convolution_bias_fused_out(
 }
 #else
   static_assert(0);
-#endif  //USE_MACA
+#endif  //USE_HPCC
 
 } // namespace native
 } // namespace at

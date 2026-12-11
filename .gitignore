@@ -116,7 +116,7 @@ torch/lib/python*
 torch/lib64
 torch/include/
 torch/share/
-torch/maca_tools/
+torch/hpcc_tools/
 torch/test/
 torch/utils/benchmark/utils/valgrind_wrapper/callgrind.h
 torch/utils/benchmark/utils/valgrind_wrapper/valgrind.h
@@ -374,4 +374,4 @@ torch/csrc/inductor/aoti_torch/generated/c_shim_cpu.cpp
 torch/csrc/inductor/aoti_torch/generated/c_shim_cuda.cpp
 third_party/googletest/googletest/cmake/internal_utils.cmake.bak
 
-maca_tests/test.json
+hpcc_tests/test.json

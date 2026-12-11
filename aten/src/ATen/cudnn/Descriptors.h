@@ -31,7 +31,7 @@ std::string cudnnTypeToString(cudnnDataType_t dtype);
 inline int dataSize(cudnnDataType_t dataType)
 {
   switch (dataType) {
-#if defined(CUDNN_VERSION) && (CUDNN_VERSION >= 8200  || defined(USE_MACA))
+#if defined(CUDNN_VERSION) && (CUDNN_VERSION >= 8200  || defined(USE_HPCC))
     case CUDNN_DATA_BFLOAT16:
 #endif
     case CUDNN_DATA_HALF: return 2;
@@ -204,7 +204,7 @@ struct TORCH_CUDA_CPP_API ConvolutionDescriptor
     cudnnDataType_t mathType = dataType;
     if (dataType == CUDNN_DATA_HALF) mathType = CUDNN_DATA_FLOAT;
 
-    #if defined(USE_MACA)
+    #if defined(USE_HPCC)
       if (dataType == CUDNN_DATA_BFLOAT16) mathType = CUDNN_DATA_FLOAT;
     #else
       static_assert(0);
@@ -372,7 +372,7 @@ struct TORCH_CUDA_CPP_API ActivationDescriptor
           &cudnnCreateActivationDescriptor,
           &cudnnDestroyActivationDescriptor> {
   void set(cudnnActivationMode_t mode) {
-    #ifdef USE_MACA
+    #ifdef USE_HPCC
       AT_ASSERT(
         mode == CUDNN_ACTIVATION_RELU || mode == CUDNN_ACTIVATION_IDENTITY,
         "TODO: support more cuDNN activation modes");
@@ -394,7 +394,7 @@ union Constant
   float f;
   double d;
   Constant(cudnnDataType_t dataType, double value) {
-    #if defined(USE_MACA)
+    #if defined(USE_HPCC)
       if (dataType == CUDNN_DATA_HALF || dataType == CUDNN_DATA_FLOAT || dataType == CUDNN_DATA_BFLOAT16) {
         f = static_cast<float>(value);
       } else {

@@ -191,7 +191,7 @@ set_property(
 # cublas
 add_library(caffe2::cublas INTERFACE IMPORTED)
 if(CAFFE2_STATIC_LINK_CUDA AND NOT WIN32)
-    if(NOT USE_MACA)
+    if(NOT USE_HPCC)
       set_property(
         TARGET caffe2::cublas PROPERTY INTERFACE_LINK_LIBRARIES
         # NOTE: cublas is always linked dynamically
@@ -201,7 +201,7 @@ if(CAFFE2_STATIC_LINK_CUDA AND NOT WIN32)
         TARGET caffe2::cublas APPEND PROPERTY INTERFACE_LINK_LIBRARIES
         CUDA::cudart_static rt)
 else()
-  if(NOT USE_MACA)
+  if(NOT USE_HPCC)
     set_property(
       TARGET caffe2::cublas PROPERTY INTERFACE_LINK_LIBRARIES
       CUDA::cublas CUDA::cublasLt)
@@ -225,11 +225,11 @@ if(CAFFE2_USE_CUDNN)
       "Cannot find cuDNN library. Turning the option off")
     set(CAFFE2_USE_CUDNN OFF)
   else()
-    if(NOT USE_MACA)
+    if(NOT USE_HPCC)
       if(CUDNN_VERSION VERSION_LESS "8.0.0")
         message(FATAL_ERROR "PyTorch requires cuDNN 8 and above.")
       endif()
-    endif(NOT USE_MACA)
+    endif(NOT USE_HPCC)
   endif()
 
   add_library(torch::cudnn INTERFACE IMPORTED)
@@ -353,14 +353,14 @@ list(APPEND CUDA_NVCC_FLAGS "--expt-relaxed-constexpr")
 
 # Set expt-extended-lambda to support lambda on device
 list(APPEND CUDA_NVCC_FLAGS "--expt-extended-lambda")
-if(USE_MACA)
+if(USE_HPCC)
   list(APPEND CUDA_NVCC_FLAGS "-mllvm" "-enable-misched=true")
-  list(APPEND CUDA_NVCC_FLAGS "-mllvm" "-metaxgpu-disable-bsm-offset=1")
-  list(APPEND CUDA_NVCC_FLAGS "-mllvm" "-metaxgpu-inlinescope=2")
-  list(APPEND CUDA_NVCC_FLAGS "-D__MACA_NO_HALF_OPERATORS__")
+  list(APPEND CUDA_NVCC_FLAGS "-mllvm" "-htgpu-disable-bsm-offset=1")
+  list(APPEND CUDA_NVCC_FLAGS "-mllvm" "-htgpu-inlinescope=2")
+  list(APPEND CUDA_NVCC_FLAGS "-D__HPCC_NO_HALF_OPERATORS__")
   list(APPEND CUDA_NVCC_FLAGS "-D__FAST_BLOCK_RED__")
   if(DEFINED ENV{PYTORCH_KEEP_IR_BYTECODE})
-    message(STATUS "MACA_KEEP_IR_BYTECODE ON")
+    message(STATUS "HPCC_KEEP_IR_BYTECODE ON")
     list(APPEND CUDA_NVCC_FLAGS "-aop")
     list(APPEND CUDA_NVCC_FLAGS "--keep")
     list(APPEND CUDA_NVCC_FLAGS "--save-temps")

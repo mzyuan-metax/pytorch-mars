@@ -15,9 +15,9 @@
 #include <ATen/cuda/Atomic.cuh>
 #include <ATen/cuda/CUDAContext.h>
 
-#ifdef USE_MACA
-  #include <ATen/native/cuda/maca_kernels/loop_utils.h>
-  #include <ATen/native/cuda/maca_kernels/ScatterGatherKernel_maca.cuh>
+#ifdef USE_HPCC
+  #include <ATen/native/cuda/hpcc_kernels/loop_utils.h>
+  #include <ATen/native/cuda/hpcc_kernels/ScatterGatherKernel_hpcc.cuh>
 #else
   static_assert(0);
 #endif
@@ -182,12 +182,12 @@ struct _cuda_scatter_gather_internal_kernel {
     char* index_ptr = (char*)iter.data_ptr(2);
 
     auto offset_calc = make_offset_calculator<3>(iter);
-    bool disable_scatter_gather_without_assert = at::maca::get_maca_disable_scatter_gather_without_assert();
-    bool disable_scatter_gather_dim2_opt = at::maca::get_maca_disable_scatter_gather_dim2_opt();
-    bool disable_scatter_gather_dim2_opt_assign = at::maca::get_maca_disable_scatter_gather_dim2_opt_assign();
+    bool disable_scatter_gather_without_assert = at::hpcc::get_hpcc_disable_scatter_gather_without_assert();
+    bool disable_scatter_gather_dim2_opt = at::hpcc::get_hpcc_disable_scatter_gather_dim2_opt();
+    bool disable_scatter_gather_dim2_opt_assign = at::hpcc::get_hpcc_disable_scatter_gather_dim2_opt_assign();
     int ndim = iter.ndim();
-    bool enable_scatter_pw_opt = at::maca::get_maca_enable_scatter_pw_opt();
-    if (ndim == 2 && maca_likely(!disable_scatter_gather_dim2_opt) && (sizeof(scalar_t) == 2 || sizeof(scalar_t) == 4) && !is_scatter_like &&
+    bool enable_scatter_pw_opt = at::hpcc::get_hpcc_enable_scatter_pw_opt();
+    if (ndim == 2 && hpcc_likely(!disable_scatter_gather_dim2_opt) && (sizeof(scalar_t) == 2 || sizeof(scalar_t) == 4) && !is_scatter_like &&
       offset_calc.strides_[0][0] == sizeof(scalar_t) && offset_calc.strides_[1][0] == sizeof(scalar_t) * offset_calc.sizes_[0].divisor &&
       offset_calc.strides_[0][2] == 0 && offset_calc.strides_[1][2] == 8 &&
       offset_calc.sizes_[0].divisor % C10_WARP_SIZE == 0) {
@@ -197,7 +197,7 @@ struct _cuda_scatter_gather_internal_kernel {
         offset_calc.sizes_[0].divisor, offset_calc.sizes_[1].divisor,
         offset_calc.strides_[0][0], offset_calc.strides_[0][1], offset_calc.strides_[0][2],
         offset_calc.strides_[1][0], offset_calc.strides_[1][1], offset_calc.strides_[1][2], f);
-    } else if (ndim == 2 && maca_likely(!disable_scatter_gather_dim2_opt_assign) && 
+    } else if (ndim == 2 && hpcc_likely(!disable_scatter_gather_dim2_opt_assign) && 
       typeid(f) == typeid(TensorAssign) && (sizeof(scalar_t) == 2 || sizeof(scalar_t) == 4) && is_scatter_like &&
       offset_calc.strides_[0][1] == sizeof(scalar_t) && offset_calc.strides_[1][1] == sizeof(scalar_t) * offset_calc.sizes_[0].divisor &&
       offset_calc.strides_[0][0] == sizeof(scalar_t) && offset_calc.strides_[1][0] == 0 &&
@@ -210,7 +210,7 @@ struct _cuda_scatter_gather_internal_kernel {
         offset_calc.sizes_[0].divisor, offset_calc.sizes_[1].divisor,
         offset_calc.strides_[0][0], offset_calc.strides_[0][1], offset_calc.strides_[0][2],
         offset_calc.strides_[1][0], offset_calc.strides_[1][1], offset_calc.strides_[1][2], f);
-    } else if (ndim == 2 && maca_likely(!disable_scatter_gather_dim2_opt) && (sizeof(scalar_t) == 2 || sizeof(scalar_t) == 4) && is_scatter_like &&
+    } else if (ndim == 2 && hpcc_likely(!disable_scatter_gather_dim2_opt) && (sizeof(scalar_t) == 2 || sizeof(scalar_t) == 4) && is_scatter_like &&
       offset_calc.strides_[0][1] == sizeof(scalar_t) && offset_calc.strides_[1][1] == sizeof(scalar_t) * offset_calc.sizes_[0].divisor &&
       offset_calc.strides_[0][0] == sizeof(scalar_t) && offset_calc.strides_[1][0] == 0 &&
       offset_calc.strides_[0][2] == 0 && offset_calc.strides_[1][2] == 8 &&
@@ -222,7 +222,7 @@ struct _cuda_scatter_gather_internal_kernel {
         offset_calc.sizes_[0].divisor, offset_calc.sizes_[1].divisor,
         offset_calc.strides_[0][0], offset_calc.strides_[0][1], offset_calc.strides_[0][2],
         offset_calc.strides_[1][0], offset_calc.strides_[1][1], offset_calc.strides_[1][2], f);
-    } else if(is_scatter_like && maca_likely(enable_scatter_pw_opt) && index_stride >= 32  && typeid(f)==typeid(TensorAssign)&& (sizeof(scalar_t)==4 || sizeof(scalar_t)==2 || sizeof(scalar_t)==8)){
+    } else if(is_scatter_like && hpcc_likely(enable_scatter_pw_opt) && index_stride >= 32  && typeid(f)==typeid(TensorAssign)&& (sizeof(scalar_t)==4 || sizeof(scalar_t)==2 || sizeof(scalar_t)==8)){
       get_elementwise_info<3>(ndim, 2, offset_calc, "p_e_launch_gather_elementwise_kernel_pw_opt", f);
 
       auto loop0 = [=]C10_DEVICE(int i,int* sm_gid,scalar_t* sm_val,const unsigned int rMask,const unsigned int lMask,int Times) {
@@ -278,7 +278,7 @@ struct _cuda_scatter_gather_internal_kernel {
 
       _launch_scatter_gather_kernel_opt_pw<num_threads(), thread_work_size(),scalar_t>(iter.numel(), loop0,loop1);
 
-    } else if(is_scatter_like && maca_likely(enable_scatter_pw_opt) && index_stride >= 32   && typeid(f)==typeid(ReduceAdd)  ){
+    } else if(is_scatter_like && hpcc_likely(enable_scatter_pw_opt) && index_stride >= 32   && typeid(f)==typeid(ReduceAdd)  ){
       get_elementwise_info<3>(ndim, 2, offset_calc, "p_e_launch_gather_elementwise_kernel_pw_opt", f);
 
       auto loop0 = [=]C10_DEVICE(int i,int* sm_gid,scalar_t0* sm_val,const unsigned int rMask,const unsigned int lMask,int Times) {

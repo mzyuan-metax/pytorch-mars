@@ -17,7 +17,7 @@ namespace {
 // Global stream state and constants
 static c10::once_flag init_flag;
 static DeviceIndex num_gpus = -1;
-#ifdef USE_MACA
+#ifdef USE_HPCC
 static constexpr int kStreamsPerPoolBits = 4;
 #else
 static constexpr int kStreamsPerPoolBits = 5;

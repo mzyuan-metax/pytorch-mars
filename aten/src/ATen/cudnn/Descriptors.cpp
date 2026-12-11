@@ -19,7 +19,7 @@ inline cudnnDataType_t getDataType(const at::Tensor& t) {
   } else if (scalar_type == at::kDouble) {
     return CUDNN_DATA_DOUBLE;
   }
-#if defined(CUDNN_VERSION) && (CUDNN_VERSION >= 8200 || defined(USE_MACA))
+#if defined(CUDNN_VERSION) && (CUDNN_VERSION >= 8200 || defined(USE_HPCC))
     else if (scalar_type == at::kBFloat16) {
     return CUDNN_DATA_BFLOAT16;
   } else if (scalar_type == at::kQInt8) {

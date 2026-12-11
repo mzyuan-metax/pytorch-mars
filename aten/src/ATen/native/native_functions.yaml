@@ -1879,7 +1879,7 @@
     CUDA: cudnn_convolution_transpose
   autogen: cudnn_convolution_transpose.out
 
-# NB: USE_MACA conv bias fused
+# NB: USE_HPCC conv bias fused
 - func: cudnn_convolution_bias_fused(Tensor self, Tensor weight, Tensor bias, int[] padding, int[] stride, int[] dilation, int groups, bool benchmark, bool deterministic, bool allow_tf32) -> Tensor
   dispatch:
     CUDA: cudnn_convolution_bias_fused

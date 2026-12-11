@@ -14950,7 +14950,7 @@ op_db: List[OpInfo] = [
            ),
            supports_expanded_weight=True,
            supports_out=False,),
-    #(TODO MACA) to be fixed by chunyou
+    #(TODO HPCC) to be fixed by chunyou
     # OpInfo('nn.functional.conv3d',
     #        aliases=('conv3d',),
     #        aten_name='conv3d',
@@ -19815,7 +19815,7 @@ op_db: List[OpInfo] = [
     # Jiterator can be used to author elementwise CUDA kernel
     # jiterator._create_jit_fn returns a callable that behaves like a regular pytorch op
     # See create_jit_fn in jiterator.py for more information
-    # （TODO MACA）to be fixed. jiterator is not supported now.
+    # （TODO HPCC）to be fixed. jiterator is not supported now.
     # UnaryUfuncInfo(
     #     'jiterator_unary',
     #     op=torch.cuda.jiterator._create_jit_fn("template <typename T> T unary(T x) { return x * x + x; }"),
@@ -22176,7 +22176,7 @@ python_ref_db = [
                          dtypes=(torch.bfloat16,)),
         ),
     ),
-    # （TODO MACA）to be fixed
+    # （TODO HPCC）to be fixed
     # ElementwiseUnaryPythonRefInfo(
     #     "_refs.square",
     #     torch_opinfo_name="square",
@@ -22252,7 +22252,7 @@ python_ref_db = [
     #
     # Elementwise Unary Special OpInfos
     #
-    # (TODO MACA) to be fixed
+    # (TODO HPCC) to be fixed
     # ElementwiseUnaryPythonRefInfo(
     #     "_refs.special.logit",
     #     torch_opinfo_name="logit",
@@ -22588,7 +22588,7 @@ python_ref_db = [
             DecorateInfo(unittest.expectedFailure, 'TestMeta', 'test_binary_ufuncs_mixed_dtype'),
         )
     ),
-    #(MACA TODO) to be fixed
+    #(HPCC TODO) to be fixed
     # ElementwiseBinaryPythonRefInfo(
     #     "_refs.div",
     #     torch_opinfo_name="div",
@@ -22837,7 +22837,7 @@ python_ref_db = [
             DecorateInfo(unittest.expectedFailure, 'TestCommon', 'test_python_ref_errors'),
         ),
     ),
-    # (TODO MACA) to be fixed
+    # (TODO HPCC) to be fixed
     # ElementwiseBinaryPythonRefInfo(
     #     "_refs.mul",
     #     torch_opinfo_name="mul",
@@ -22873,7 +22873,7 @@ python_ref_db = [
         "_refs.nextafter",
         torch_opinfo_name="nextafter",
     ),
-    #(TODO MACA) to be fixed
+    #(TODO HPCC) to be fixed
     # ElementwiseBinaryPythonRefInfo(
     #     "_refs.pow",
     #     torch_opinfo_name="pow",
@@ -22990,7 +22990,7 @@ python_ref_db = [
                          dtypes=(torch.uint8,)),
         ),
     ),
-    #(TODO MACA) to be fixed
+    #(TODO HPCC) to be fixed
     # ElementwiseBinaryPythonRefInfo(
     #     "_refs.true_divide",
     #     torch_opinfo_name="true_divide",
