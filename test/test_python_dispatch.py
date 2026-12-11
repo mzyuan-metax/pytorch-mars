@@ -88,7 +88,7 @@ class TestPythonRegistration(TestCase):
         # Validate that the old behavior is restored for sum
         self.assertEqual(torch.sum(x), torch.tensor(3))
 
-    @unittest.skip("jiterator disabled in maca")
+    @unittest.skip("jiterator disabled in hpcc")
     def test_override_cuda_with_jiterator(self) -> None:
         def override_where_cuda() -> None:
             # Example 1: Invert the behavior of where's condition input

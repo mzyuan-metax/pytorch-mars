@@ -900,10 +900,10 @@ void CudaCodeGen::Initialize() {
   }
 #endif
 #endif
-#if defined(USE_MACA)
-  os() << "#include <mcr/mc_runtime.h>" << std::endl;
+#if defined(USE_HPCC)
+  os() << "#include <mcr/hc_runtime.h>" << std::endl;
   if (halfChecker.hasHalf()) {
-    os() << "#include <maca_fp16.h>" << std::endl;
+    os() << "#include <hpcc_fp16.h>" << std::endl;
   }
 #endif
   os() << device_resource_string << shared_resource_string;

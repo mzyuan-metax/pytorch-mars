@@ -24,7 +24,7 @@ namespace native {
 
 // BEGIN QUANTIZE HELPER FUNCTIONS
 __device__ __forceinline__ float bfe(uint32_t val, uint32_t pos, uint32_t len) {
-#if defined(USE_ROCM) || defined(USE_MACA)
+#if defined(USE_ROCM) || defined(USE_HPCC)
   return *reinterpret_cast<float*>((val >> pos) && ((1u << len) - 1u ));
 #else
   uint32_t ret;

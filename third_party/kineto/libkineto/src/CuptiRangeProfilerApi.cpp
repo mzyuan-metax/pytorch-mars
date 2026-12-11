@@ -10,9 +10,9 @@
 #include <stdlib.h>
 #ifdef HAS_CUPTI
 #include <cupti.h>
-#ifndef USE_MACA
+#ifndef USE_HPCC
 #include <nvperf_host.h>
-#endif // USE_MACA
+#endif // USE_HPCC
 #endif // HAS_CUPTI
 #include <mutex>
 #include <unordered_map>
@@ -31,9 +31,9 @@
 
 #if HAS_CUPTI_RANGE_PROFILER
 #include <cupti.h>
-#ifndef USE_MACA
+#ifndef USE_HPCC
 #include <nvperf_host.h>
-#endif // USE_MACA
+#endif // USE_HPCC
 #include "cupti_call.h"
 #endif // HAS_CUPTI_RANGE_PROFILER
 

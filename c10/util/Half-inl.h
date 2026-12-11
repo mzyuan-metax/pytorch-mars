@@ -27,8 +27,8 @@ namespace c10 {
 
 namespace {
 
-#if defined(__CUDA_ARCH__) || defined(__HIP_DEVICE_COMPILE__) || defined(__MACA_ARCH__)
-inline C10_HOST_DEVICE __half mcpytorch_float2half_internal(float value) {
+#if defined(__CUDA_ARCH__) || defined(__HIP_DEVICE_COMPILE__) || defined(__HPCC_ARCH__)
+inline C10_HOST_DEVICE __half hcpytorch_float2half_internal(float value) {
     __half_raw r;
     r.x = __llvm_convert_to_fp16(value);
     return r;
@@ -40,8 +40,8 @@ inline C10_HOST_DEVICE __half mcpytorch_float2half_internal(float value) {
 /// Constructors
 inline C10_HOST_DEVICE Half::Half(float value)
     :
-#if defined(__CUDA_ARCH__) || defined(__HIP_DEVICE_COMPILE__) || defined(__MACA_ARCH__)
-      x(__half_as_short(mcpytorch_float2half_internal(value)))
+#if defined(__CUDA_ARCH__) || defined(__HIP_DEVICE_COMPILE__) || defined(__HPCC_ARCH__)
+      x(__half_as_short(hcpytorch_float2half_internal(value)))
 #elif defined(__SYCL_DEVICE_ONLY__)
       x(sycl::bit_cast<uint16_t>(sycl::half(value)))
 #else
@@ -53,7 +53,7 @@ inline C10_HOST_DEVICE Half::Half(float value)
 /// Implicit conversions
 
 inline C10_HOST_DEVICE Half::operator float() const {
-#if defined(__CUDA_ARCH__) || defined(__HIP_DEVICE_COMPILE__) || defined(__MACA_ARCH__)
+#if defined(__CUDA_ARCH__) || defined(__HIP_DEVICE_COMPILE__) || defined(__HPCC_ARCH__)
   return __half2float(*reinterpret_cast<const __half*>(&x));
 #elif defined(__SYCL_DEVICE_ONLY__)
   return float(sycl::bit_cast<sycl::half>(x));
@@ -85,7 +85,7 @@ inline C10_HOST_DEVICE Half::operator sycl::half() const {
 
 #if (defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 350)) || \
     (defined(__clang__) && defined(__CUDA__)) || \
-    (defined(__MACA_ARCH__))
+    (defined(__HPCC_ARCH__))
 inline __device__ Half __ldg(const Half* ptr) {
   return __ldg(reinterpret_cast<const __half*>(ptr));
 }
@@ -113,7 +113,7 @@ inline C10_HOST_DEVICE Half operator/(const Half& a, const Half& b)
 inline C10_HOST_DEVICE Half operator-(const Half& a) {
 #if (defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 530) || \
     defined(__HIP_DEVICE_COMPILE__) || \
-    defined(__MACA_ARCH__)
+    defined(__HPCC_ARCH__)
   return __hneg(a);
 #elif defined(__SYCL_DEVICE_ONLY__)
   return -sycl::bit_cast<sycl::half>(a);

@@ -27,7 +27,7 @@ std::string cudnnTypeToString(cudnnDataType_t dtype);
 inline int dataSize(cudnnDataType_t dataType)
 {
   switch (dataType) {
-#if defined(CUDNN_VERSION) && (CUDNN_VERSION >= 8200 || defined(USE_MACA))
+#if defined(CUDNN_VERSION) && (CUDNN_VERSION >= 8200 || defined(USE_HPCC))
     case CUDNN_DATA_BFLOAT16:
 #endif
     case CUDNN_DATA_HALF: return 2;

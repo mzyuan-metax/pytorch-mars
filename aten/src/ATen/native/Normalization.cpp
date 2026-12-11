@@ -638,7 +638,7 @@ Tensor batch_norm(
   const Tensor& running_mean = c10::value_or_else(running_mean_opt, [] {return Tensor();});
   const Tensor& running_var = c10::value_or_else(running_var_opt, [] {return Tensor();});
   
-  bool is_print = at::maca::get_maca_enable_print_batchnorm_info();
+  bool is_print = at::hpcc::get_hpcc_enable_print_batchnorm_info();
   if (C10_UNLIKELY(is_print)) {
     printf("batchnorm info: input shape(");
     for (int64_t i = 0; i < input.dim(); ++i)

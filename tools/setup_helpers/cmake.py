@@ -25,14 +25,14 @@ def _mkdir_p(d: str) -> None:
         ) from e
 
 
-# USE_MACA
-USE_MACA = True if os.getenv('MACA_PATH') else False    # here use MACA_PATH as use mxcc label
+# USE_HPCC
+USE_HPCC = True if os.getenv('HPCC_PATH') else False    # here use HPCC_PATH as use htcc label
 
 
 # Ninja
 # Use ninja if it is on the PATH. Previous version of PyTorch required the
 # ninja python package, but we no longer use it, so we do not have to import it
-USE_NINJA = not check_negative_env_flag("USE_NINJA") and which("ninja") is not None and not USE_MACA
+USE_NINJA = not check_negative_env_flag("USE_NINJA") and which("ninja") is not None and not USE_HPCC
 
 
 class CMake:
@@ -80,8 +80,8 @@ class CMake:
             else:
                 cmake_command = "cmake"
         
-        if USE_MACA:
-            cmake_command = "cmake_maca"
+        if USE_HPCC:
+            cmake_command = "cmake_hpcc"
         return cmake_command
 
     @staticmethod
@@ -312,10 +312,10 @@ class CMake:
             sys.exit(1)
         build_options.update(cmake__options)
         
-        if USE_MACA:
+        if USE_HPCC:
             build_options.update(
                 {
-                    "USE_MACA": "ON",
+                    "USE_HPCC": "ON",
                 }
             )
 

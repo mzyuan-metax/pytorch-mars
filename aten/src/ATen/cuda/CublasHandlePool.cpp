@@ -44,7 +44,7 @@ size_t parseChosenWorkspaceSize() {
   /* :4096:2:16:8 default, 32MiB for Hopper */
   cudaDeviceProp* properties = at::cuda::getCurrentDeviceProperties();
   const bool sm90 = properties != nullptr && properties->major == 9 && properties->minor == 0;
-  bool disable_default_32m = at::maca::get_maca_disable_blas_workspace_default_32m();
+  bool disable_default_32m = at::hpcc::get_hpcc_disable_blas_workspace_default_32m();
   const size_t default_size = (sm90 || !disable_default_32m) ? 4096 * 8 * 1024 : 4096 * 1024 * 2 + 16 * 1024 * 8;
 
   if (val) {

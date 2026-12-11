@@ -1,14 +1,14 @@
-The mcPytorch project is modified from pytorch (https://github.com/pytorch/pytorch), please see the LICENSE for the license for this project.
+The pytorch-mars project is modified from pytorch (https://github.com/pytorch/pytorch), please see the LICENSE for the license for this project.
 
-The following files of caffe2 may have been Modified by MetaX Integrated Circuits (Shanghai) Co., Ltd. in 2024.  
+The following files of caffe2 may have been Modified by Mars Integrated Circuits (Shanghai) Co., Ltd. in 2024.  
 modified:   caffe2/perfkernels/CMakeLists.txt
 modified:   caffe2/CMakeLists.txt
-Modification copyright 2024 MetaX Integrated Circuits (Shanghai) Co.,Ltd. 
+Modification copyright 2024 Mars Integrated Circuits (Shanghai) Co.,Ltd. 
 
-Some files of pytorch may have been Modified by MetaX Integrated Circuits (Shanghai) Co., Ltd. in 2024.  
-Modification copyright 2024 MetaX Integrated Circuits (Shanghai) Co.,Ltd.
+Some files of pytorch may have been Modified by Mars Integrated Circuits (Shanghai) Co., Ltd. in 2024.  
+Modification copyright 2024 Mars Integrated Circuits (Shanghai) Co.,Ltd.
 
-The following files of pytorch third_party may have been Modified by MetaX Integrated Circuits (Shanghai) Co., Ltd. in 2024.  
+The following files of pytorch third_party may have been Modified by Mars Integrated Circuits (Shanghai) Co., Ltd. in 2024.  
 modified:   third_party/kineto/libkineto/CMakeLists.txt
 modified:   third_party/kineto/libkineto/src/CuptiActivity.cpp
 modified:   third_party/kineto/libkineto/src/CuptiActivityProfiler.cpp
@@ -21,9 +21,9 @@ modified:   third_party/nvfuser/csrc/codegen.cpp
 modified:   third_party/nvfuser/csrc/executor.cpp
 modified:   third_party/nvfuser/csrc/executor_utils.cpp
 modified:   third_party/tensorpipe/tensorpipe/CMakeLists.txt 
-Modification copyright 2024 MetaX Integrated Circuits (Shanghai) Co.,Ltd.
+Modification copyright 2024 Mars Integrated Circuits (Shanghai) Co.,Ltd.
 
-The mcPytorch project contains third-party components with separate copyright notices and license terms. Your use of the source code for these third-party components are subject to the terms and conditions of their licenses.
+The pytorch-mars project contains third-party components with separate copyright notices and license terms. Your use of the source code for these third-party components are subject to the terms and conditions of their licenses.
 
 The following is content of the LICENSE file of pytorch (This is an exact copy of https://github.com/pytorch/pytorch/blob/main/LICENSE)
 From PyTorch:

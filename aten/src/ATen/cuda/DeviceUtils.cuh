@@ -4,13 +4,13 @@
 #include <c10/util/complex.h>
 #include <c10/util/Half.h>
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
 #define PYTORCH_UINT_WARP_WIDTH unsigned long long
 #define PYTORCH_WARP_MASK UINT64_MAX
 #else
 #define PYTORCH_UINT_WARP_WIDTH unsigned int
 #define PYTORCH_WARP_MASK UINT32_MAX
-static_assert(0, "Must use -DUSE_MACA on maca platform")
+static_assert(0, "Must use -DUSE_HPCC on hpcc platform")
 #endif
 
 __device__ __forceinline__ PYTORCH_UINT_WARP_WIDTH ACTIVE_MASK()

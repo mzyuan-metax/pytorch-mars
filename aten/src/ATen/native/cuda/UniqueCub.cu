@@ -152,7 +152,7 @@ struct UniqueCub {
     cudaStream_t stream = at::cuda::getCurrentCUDAStream();
 
     int64_t num_inp = self.numel();
-    if(maca_unlikely(at::maca::get_maca_print_cub_info())) {
+    if(hpcc_unlikely(at::hpcc::get_hpcc_print_cub_info())) {
       std::cout << "[cub] UniqueCub num_inp: " << num_inp << std::endl;
     }
     Tensor sorted;

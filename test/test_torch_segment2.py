@@ -168,7 +168,7 @@ class TestTorchFunctionSegment2(unittest.TestCase):
     @onlyCUDA
     @dtypesIfCUDA(*get_all_dtypes())
     def test_nonzero(self, device, dtype):
-        # torch.nonzero will raise an error in maca env when dim1>=256 before
+        # torch.nonzero will raise an error in hpcc env when dim1>=256 before
         shape = [32, 2 ** 8]
         a = torch.zeros(shape, device=device, dtype=dtype)
         a[0:shape[0], shape[1]-1] = 1

@@ -35,12 +35,12 @@ std::vector<at::Tensor> foreach_tensor_lerp_ternary_cuda(TensorList tensors1, Te
     vec_res.emplace_back(at::native::empty_like(t));
   }
   std::vector<std::vector<at::Tensor>> tensor_lists {tensors1.vec(), tensors2.vec(), tensors3.vec(), vec_res};
-  bool is_opt = at::maca::get_maca_enable_fast_multitensorapply() && at::cuda::currentStreamCaptureStatus() == at::cuda::CaptureStatus::None;
+  bool is_opt = at::hpcc::get_hpcc_enable_fast_multitensorapply() && at::cuda::currentStreamCaptureStatus() == at::cuda::CaptureStatus::None;
   AT_DISPATCH_FLOATING_AND_COMPLEX_TYPES_AND2(
       at::ScalarType::Half, at::ScalarType::BFloat16, tensors1[0].scalar_type(), "foreach_tensor_lerp_ternary_cuda",
       [&]() {
           using opmath_t = typename at::opmath_type<scalar_t>;
-          if (maca_likely(is_opt)) {
+          if (hpcc_likely(is_opt)) {
             multi_tensor_apply_opt<4>(
               tensor_lists,
               TernaryOpListFunctorOpt<scalar_t, /* depth */ 4, /* r_args_depth */ 3, /* res_arg_index */ 3>(),
@@ -64,12 +64,12 @@ void foreach_tensor_lerp_ternary_cuda_(TensorList tensors1, TensorList tensors2,
   }
 
   std::vector<std::vector<at::Tensor>> tensor_lists {tensors1.vec(), tensors2.vec(), tensors3.vec()};
-  bool is_opt = at::maca::get_maca_enable_fast_multitensorapply() && at::cuda::currentStreamCaptureStatus() == at::cuda::CaptureStatus::None;
+  bool is_opt = at::hpcc::get_hpcc_enable_fast_multitensorapply() && at::cuda::currentStreamCaptureStatus() == at::cuda::CaptureStatus::None;
   AT_DISPATCH_FLOATING_AND_COMPLEX_TYPES_AND2(
         at::ScalarType::Half, at::ScalarType::BFloat16, tensors1[0].scalar_type(), "foreach_tensor_lerp_ternary_cuda_",
         [&]() {
             using opmath_t = typename at::opmath_type<scalar_t>;
-            if (maca_likely(is_opt)) {
+            if (hpcc_likely(is_opt)) {
               multi_tensor_apply_opt<3>(
                 tensor_lists,
                 TernaryOpListFunctorOpt<scalar_t, /* depth */ 3, /* r_args_depth */ 3, /* res_arg_index */ 0>(),
@@ -96,12 +96,12 @@ std::vector<at::Tensor> foreach_tensor_lerp_list_cuda(TensorList tensors1, Tenso
     vec_res.emplace_back(at::native::empty_like(t));
   }
   std::vector<std::vector<at::Tensor>> tensor_lists {tensors1.vec(), tensors2.vec(), vec_res};
-  bool is_opt = at::maca::get_maca_enable_fast_multitensorapply() && at::cuda::currentStreamCaptureStatus() == at::cuda::CaptureStatus::None;
+  bool is_opt = at::hpcc::get_hpcc_enable_fast_multitensorapply() && at::cuda::currentStreamCaptureStatus() == at::cuda::CaptureStatus::None;
   AT_DISPATCH_FLOATING_AND_COMPLEX_TYPES_AND2(
       at::ScalarType::Half, at::ScalarType::BFloat16, tensors1[0].scalar_type(), "foreach_tensor_lerp_scalar_cuda",
       [&]() {
           using opmath_t = typename at::opmath_type<scalar_t>;
-          if (maca_likely(is_opt)) {
+          if (hpcc_likely(is_opt)) {
             multi_tensor_apply_opt<3>(
               tensor_lists,
               TernaryOpScalarFunctorOpt<scalar_t, /* depth */ 3, /* r_args_depth */ 2, /* res_arg_index */ 2>(),
@@ -127,12 +127,12 @@ void foreach_tensor_lerp_list_cuda_(TensorList tensors1, TensorList tensors2, co
   }
 
   std::vector<std::vector<at::Tensor>> tensor_lists {tensors1.vec(), tensors2.vec()};
-  bool is_opt = at::maca::get_maca_enable_fast_multitensorapply() && at::cuda::currentStreamCaptureStatus() == at::cuda::CaptureStatus::None;
+  bool is_opt = at::hpcc::get_hpcc_enable_fast_multitensorapply() && at::cuda::currentStreamCaptureStatus() == at::cuda::CaptureStatus::None;
   AT_DISPATCH_FLOATING_AND_COMPLEX_TYPES_AND2(
         at::ScalarType::Half, at::ScalarType::BFloat16, tensors1[0].scalar_type(), "foreach_tensor_lerp_scalar_cuda_",
         [&]() {
             using opmath_t = typename at::opmath_type<scalar_t>;
-            if (maca_likely(is_opt)) {
+            if (hpcc_likely(is_opt)) {
               multi_tensor_apply_opt<2>(
                 tensor_lists,
                 TernaryOpScalarFunctorOpt<scalar_t, /* depth */ 2, /* r_args_depth */ 2, /* res_arg_index */ 0>(),

@@ -9,7 +9,7 @@ namespace at {
 namespace cuda {
 
 namespace {
-bool get_maca_graph_destroy_default() {
+bool get_hpcc_graph_destroy_default() {
   static char const* temp = std::getenv("PYTORCH_GRAPH_DESTROY_DEFAULT");
   return temp != nullptr;
 }
@@ -163,7 +163,7 @@ void CUDAGraph::capture_end() {
   // https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__GRAPH.html#group__CUDART__GRAPH_1ga2c652a24ba93e52b99a47bec0888233
 #if (defined(CUDA_VERSION) && CUDA_VERSION >= 11040)
   int version;
-#ifdef USE_MACA
+#ifdef USE_HPCC
   version = ([]()->int{
     const char* env = getenv("PYTORCH_DRIVER_VERSION");
     if(env) return atoi(env);
@@ -211,7 +211,7 @@ void CUDAGraph::capture_end() {
   if (!_cuda_graphs_debug) {
     // Now that we've instantiated graph_ into graph_exec_,
     // we don't need graph_ anymore.
-    if (C10_UNLIKELY(at::cuda::get_maca_graph_destroy_default())) {
+    if (C10_UNLIKELY(at::cuda::get_hpcc_graph_destroy_default())) {
       AT_CUDA_CHECK(cudaGraphDestroy(graph_));
       has_graph_ = false;
     }
@@ -245,7 +245,7 @@ void CUDAGraph::replay() {
   AT_CUDA_CHECK(cudaGraphLaunch(graph_exec_, at::cuda::getCurrentCUDAStream()));
 
   int version;
-#ifdef USE_MACA
+#ifdef USE_HPCC
   version = ([]()->int{
     const char* env = getenv("PYTORCH_DRIVER_VERSION");
     if(env) return atoi(env);

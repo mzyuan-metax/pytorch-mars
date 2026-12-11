@@ -135,8 +135,8 @@ if(NOT USE_ROCM)
   # NB: This must be target_compile_definitions, not target_compile_options,
   # as the latter is not respected by nvcc
   target_compile_definitions(${NVFUSER_CODEGEN} PRIVATE "-DTORCH_CUDA_BUILD_MAIN_LIB")
-  if(USE_MACA)
-    target_compile_definitions(${NVFUSER_CODEGEN} PRIVATE USE_MACA)
+  if(USE_HPCC)
+    target_compile_definitions(${NVFUSER_CODEGEN} PRIVATE USE_HPCC)
     target_compile_definitions(${NVFUSER_CODEGEN} PRIVATE NV_ARCH_A100)
   endif()
 else()
@@ -183,8 +183,8 @@ if(BUILD_PYTHON)
     # as the latter is not respected by nvcc
     target_compile_definitions(${NVFUSER} PRIVATE "-DTORCH_CUDA_BUILD_MAIN_LIB")
     target_link_libraries(${NVFUSER} PRIVATE torch::nvtoolsext)
-    if(USE_MACA)
-      target_compile_definitions(${NVFUSER} PRIVATE USE_MACA)
+    if(USE_HPCC)
+      target_compile_definitions(${NVFUSER} PRIVATE USE_HPCC)
       target_compile_definitions(${NVFUSER} PRIVATE NV_ARCH_A100)
     endif()
     else()
@@ -256,7 +256,7 @@ list(APPEND NVFUSER_RUNTIME_FILES
   ${TORCH_ROOT}/aten/src/ATen/cuda/detail/UnpackRaw.cuh
 )
 
-if(USE_MACA)
+if(USE_HPCC)
 list(APPEND NVFUSER_RUNTIME_FILES
   ${NVFUSER_ROOT}/runtime/array_rocm.cu
   ${NVFUSER_ROOT}/runtime/bf16_support_rocm.cu
@@ -319,8 +319,8 @@ if(BUILD_TEST AND USE_CUDA)
   target_compile_definitions(${NVFUSER_TESTS} PRIVATE USE_GTEST)
   if(NOT USE_ROCM)
     target_compile_definitions(${NVFUSER_TESTS} PRIVATE USE_CUDA)
-    if(USE_MACA)
-      target_compile_definitions(${NVFUSER_TESTS} PRIVATE USE_MACA)
+    if(USE_HPCC)
+      target_compile_definitions(${NVFUSER_TESTS} PRIVATE USE_HPCC)
       target_compile_definitions(${NVFUSER_TESTS} PRIVATE NV_ARCH_A100)
     endif()
   else()

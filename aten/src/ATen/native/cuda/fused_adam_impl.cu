@@ -32,8 +32,8 @@ void _fused_adam_cuda_impl_(
 
   AT_DISPATCH_FLOATING_TYPES_AND2(kHalf, kBFloat16, params[0].scalar_type(),
       "fused_adam_kernel_cuda", [&]() {
-        bool is_opt = at::maca::get_maca_enable_fast_multitensorapply_fused() && at::cuda::currentStreamCaptureStatus() == at::cuda::CaptureStatus::None;
-        if (maca_likely(is_opt)) {
+        bool is_opt = at::hpcc::get_hpcc_enable_fast_multitensorapply_fused() && at::cuda::currentStreamCaptureStatus() == at::cuda::CaptureStatus::None;
+        if (hpcc_likely(is_opt)) {
           multi_tensor_apply_for_fused_optimizer_opt<4>(
             tensor_lists,
             state_steps,

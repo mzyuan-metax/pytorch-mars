@@ -60,7 +60,7 @@ template<typename scalar_t>
 void nonzero_cuda_out_impl(const Tensor& self, Tensor& out){
   Tensor self_ = self.contiguous();
   int N = self_.numel();
-  if(maca_unlikely(at::maca::get_maca_print_cub_info())) {
+  if(hpcc_unlikely(at::hpcc::get_hpcc_print_cub_info())) {
     std::cout << "[cub] nonzero_cuda_out_impl: " << N << std::endl;
   }
   const cudaStream_t stream = at::cuda::getCurrentCUDAStream();

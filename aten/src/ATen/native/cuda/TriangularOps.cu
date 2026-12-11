@@ -17,8 +17,8 @@
 #include <ATen/ops/triu_native.h>
 #endif
 
-#ifdef USE_MACA
-#include <ATen/native/cuda/maca_kernels/TriangularOps.cuh>
+#ifdef USE_HPCC
+#include <ATen/native/cuda/hpcc_kernels/TriangularOps.cuh>
 #else
 static_assert(0);
 #endif
@@ -75,18 +75,18 @@ void triu_tril_cuda_template(const Tensor& result, const Tensor& self, int64_t k
   int64_t N = self.numel();
   dim3 dim_block = cuda::getApplyBlock();
   dim3 dim_grid((N + dim_block.x - 1) / dim_block.x);
-  bool diasble_triu_tril_opt = at::maca::get_maca_disable_triu_tril_opt();
+  bool diasble_triu_tril_opt = at::hpcc::get_hpcc_disable_triu_tril_opt();
   AT_DISPATCH_ALL_TYPES_AND_COMPLEX_AND4(
       at::ScalarType::ComplexHalf,
       at::ScalarType::Half,
       at::ScalarType::BFloat16,
       at::ScalarType::Bool,
       self.scalar_type(), "triu_tril_cuda_template", [&] {
-#ifdef USE_MACA
+#ifdef USE_HPCC
     if (cuda::detail::canUse32BitIndexMath(result) && cuda::detail::canUse32BitIndexMath(self)) {
       auto result_info = cuda::detail::getTensorInfo<scalar_t, int32_t>(result);
       auto self_info = cuda::detail::getTensorInfo<scalar_t, int32_t>(self);
-      if (self_info.dims == 2 && maca_likely(!diasble_triu_tril_opt)) {
+      if (self_info.dims == 2 && hpcc_likely(!diasble_triu_tril_opt)) {
         int32_t self_info_sizes_0 = self_info.sizes[0];
         int32_t self_info_strides_0 = self_info.strides[0];
         int32_t result_info_strides_0 = result_info.strides[0];
@@ -110,7 +110,7 @@ void triu_tril_cuda_template(const Tensor& result, const Tensor& self, int64_t k
     } else {
       auto result_info = cuda::detail::getTensorInfo<scalar_t, int64_t>(result);
       auto self_info = cuda::detail::getTensorInfo<scalar_t, int64_t>(self);
-      if (self_info.dims == 2 && maca_likely(!diasble_triu_tril_opt)) {
+      if (self_info.dims == 2 && hpcc_likely(!diasble_triu_tril_opt)) {
         int64_t self_info_sizes_0 = self_info.sizes[0];
         int64_t self_info_strides_0 = self_info.strides[0];
         int64_t result_info_strides_0 = result_info.strides[0];

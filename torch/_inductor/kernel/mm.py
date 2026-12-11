@@ -10,7 +10,7 @@ from ..select_algorithm import (
 from ..utils import use_triton_template
 from .mm_common import addmm_epilogue, mm_args, mm_configs, mm_grid, mm_options
 
-from ..._utils_internal import USE_MACA
+from ..._utils_internal import USE_HPCC
 
 log = logging.getLogger(__name__)
 aten = torch.ops.aten
@@ -99,7 +99,7 @@ def tuned_mm(mat1, mat2, *, layout=None):
     # options to tune from
     choices = [aten_mm.bind((mat1, mat2), layout)]
     if use_triton_template(layout):
-        if USE_MACA:    # force to use triton in maca
+        if USE_HPCC:    # force to use triton in hpcc
             choices = []
         for config in mm_configs(m, n, k):
             choices.append(
@@ -120,7 +120,7 @@ def tuned_addmm(inp, mat1, mat2, *, alpha=1, beta=1, layout=None):
         choices = [aten_addmm.bind((inp, mat1, mat2), layout, alpha=alpha, beta=beta)]
         return autotune_select_algorithm(choices, [inp, mat1, mat2], layout)
 
-    if USE_MACA:    # force to use triton in maca
+    if USE_HPCC:    # force to use triton in hpcc
         choices = []
     else:
         choices = [

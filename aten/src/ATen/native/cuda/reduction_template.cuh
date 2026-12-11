@@ -2,7 +2,7 @@ namespace at {
 namespace cuda {
 //windows doesn't like large string literals, so split in two
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
 
 const std::string reduction_template_0 = R"ESCAPE(
   #define C10_HOST_DEVICE __host__ __device__
@@ -18,7 +18,7 @@ const std::string reduction_template_0 = R"ESCAPE(
   template <typename T>
   __device__ __forceinline__ T WARP_SHFL_DOWN(T value, unsigned int delta, int width = warpSize, unsigned long long mask = 0xffffffffffffffff)
   {
-  #if defined(__clang__) && defined(__HIP__) && !defined(USE_MACA)
+  #if defined(__clang__) && defined(__HIP__) && !defined(USE_HPCC)
     return __shfl_down(value, delta, width);
   #else
     return __shfl_down_sync(mask, value, delta, width);
@@ -31,7 +31,7 @@ const std::string reduction_template_0 = R"ESCAPE(
   __device__ __forceinline__ std::complex<T> WARP_SHFL_DOWN(std::complex<T> value, unsigned int delta, int width = warpSize, unsigned long long mask = 0xffffffffffffffff)
   {
     return std::complex<T>(
-  #if defined(__clang__) && defined(__HIP__) && !defined(USE_MACA)
+  #if defined(__clang__) && defined(__HIP__) && !defined(USE_HPCC)
         __shfl_down(value.real(), delta, width),
         __shfl_down(value.imag(), delta, width));
   #else
@@ -673,7 +673,7 @@ __global__ void reduction_${name}_kernel(ReduceJitOp r){
 }
 )ESCAPE";
 
-#else  // USE_MACA
+#else  // USE_HPCC
 
 const std::string reduction_template_0 = R"ESCAPE(
   #define C10_HOST_DEVICE __host__ __device__
@@ -1344,7 +1344,7 @@ __global__ void reduction_${name}_kernel(ReduceJitOp r){
 }
 )ESCAPE";
 
-#endif  // USE_MACA
+#endif  // USE_HPCC
 
 const std::string reduction_template = reduction_template_0 + reduction_template_1;
 

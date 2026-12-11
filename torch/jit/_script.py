@@ -71,7 +71,7 @@ else:
     def Attribute(value, type):  # type: ignore[no-redef]
         return value
 
-USE_MACA = True if os.getenv("MACA_PATH") else False
+USE_HPCC = True if os.getenv("HPCC_PATH") else False
 PYTORCH_DISABLE_JIT_CHECK = True if os.getenv("PYTORCH_DISABLE_JIT_CHECK") else False
 
 Attribute.__doc__ = """
@@ -1037,7 +1037,7 @@ def create_script_list(obj, type_hint=None):
     """
     return torch._C.ScriptList(obj)  # type: ignore[attr-defined]
 
-# NOTICE: remove this skip if supported scaled_dot_product_attention in maca torch, not the flash_attn lib
+# NOTICE: remove this skip if supported scaled_dot_product_attention in hpcc torch, not the flash_attn lib
 def skip_jit(obj):
     if isinstance(obj, torch.nn.Module):
         for name, sub_module in obj.__dict__.items():
@@ -1249,7 +1249,7 @@ def script(obj, optimize=None, _frames_up=0, _rcb=None,
             # Run the scripted_model with actual inputs
             print(scripted_model([20]))
     """
-    if USE_MACA and not PYTORCH_DISABLE_JIT_CHECK and skip_jit(obj):
+    if USE_HPCC and not PYTORCH_DISABLE_JIT_CHECK and skip_jit(obj):
         return obj
     global type_trace_db
     if not _enabled:

@@ -448,7 +448,7 @@ struct ConvParams {
     if (detail::getCUDAHooks().supportsDepthwiseConvolutionWithCuDNN()) {
       long cudnn_version = detail::getCUDAHooks().versionCuDNN();
       
-      #if defined(CUDNN_VERSION) && defined(USE_MACA)
+      #if defined(CUDNN_VERSION) && defined(USE_HPCC)
         cudnn_version = 8200;
       #endif
 
@@ -1498,7 +1498,7 @@ at::Tensor _convolution(
     IntArrayRef stride_, IntArrayRef padding_, IntArrayRef dilation_,
     bool transposed_, IntArrayRef output_padding_, int64_t groups_,
     bool benchmark, bool deterministic, bool cudnn_enabled, bool allow_tf32) {
-  bool is_print = at::maca::get_maca_enable_print_conv_info();
+  bool is_print = at::hpcc::get_hpcc_enable_print_conv_info();
   if (C10_UNLIKELY(is_print)) {
     print_conv_forward_info(
       input_r, weight_r, bias_r_opt, stride_, padding_, dilation_, transposed_, 
@@ -1535,7 +1535,7 @@ at::Tensor _convolution(
 
   // Expand 1d -> 2d.
   // This is only done for backends that don't natively support 1d spatial input.
-  auto default_nlc = at::maca::get_maca_default_nlc_memory_format(); 
+  auto default_nlc = at::hpcc::get_hpcc_default_nlc_memory_format(); 
   if (k == 3 && !input.is_mkldnn() && !input.is_xpu()) {
     // avoid accidentally going through NHWC for permuted 3d input.
     if (!default_nlc) {
@@ -1584,7 +1584,7 @@ at::Tensor _convolution(
   ConvBackend backend = _select_conv_backend(input, weight, bias, c10::OptionalIntArrayRef(bias_sizes_opt), need_backward, params);
   at::MemoryFormat backend_memory_format = determine_backend_memory_format(input, weight, backend);
 
-  bool disable_bias_fusion = at::maca::get_maca_disable_mcdnn_bias_fusion();
+  bool disable_bias_fusion = at::hpcc::get_hpcc_disable_hcdnn_bias_fusion();
   // Call the backend.
   Tensor output;
   auto kernel_size = weight.sizes().slice(2);
@@ -2125,7 +2125,7 @@ std::tuple<Tensor, Tensor, Tensor> convolution_backward(
     const at::OptionalIntArrayRef bias_sizes_opt,
     IntArrayRef stride, IntArrayRef padding, IntArrayRef dilation, bool transposed, IntArrayRef output_padding,
     int64_t groups, std::array<bool, 3> output_mask) {
-  bool is_print = at::maca::get_maca_enable_print_conv_info();
+  bool is_print = at::hpcc::get_hpcc_enable_print_conv_info();
   if (C10_UNLIKELY(is_print)) {
     print_conv_backward_info(
       grad_output_, input_, weight_, bias_sizes_opt, stride, padding, dilation,
@@ -2410,8 +2410,8 @@ std::tuple<Tensor, Tensor, Tensor> convolution_backward(
   
   if (output_mask[2]) {
     if (!backend_grad_bias.defined()) {
-      bool push_on_cpu = at::maca::get_maca_push_conv_backend_grad_bias_on_cpu();      
-      if(maca_unlikely(push_on_cpu && input.is_cuda())){
+      bool push_on_cpu = at::hpcc::get_hpcc_push_conv_backend_grad_bias_on_cpu();      
+      if(hpcc_unlikely(push_on_cpu && input.is_cuda())){
          auto grad_output_cpu = grad_output.cpu();
          backend_grad_bias = grad_output_cpu.sum((dim == 3) ? IntArrayRef{0, 2, 3, 4} : IntArrayRef{0, 2, 3});
          backend_grad_bias = backend_grad_bias.cuda();

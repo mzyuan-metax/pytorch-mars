@@ -29,7 +29,7 @@ __inline__ __device__ T WarpReduceSum(T val) {
   return val;
 }
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
 template <typename T>
 __inline__ __device__ T WarpXReduceSum(T val) {
   for (int offset = (blockDim.x >> 1); offset > 0; offset >>= 1) {

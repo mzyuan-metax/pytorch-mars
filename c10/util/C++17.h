@@ -140,7 +140,7 @@ using void_t = typename make_void<Ts...>::type;
 #define CUDA_HOST_DEVICE C10_HOST_DEVICE
 #endif
 
-#if defined(__cpp_lib_apply) && !defined(__CUDA_ARCH__) && !defined(USE_MACA)
+#if defined(__cpp_lib_apply) && !defined(__CUDA_ARCH__) && !defined(USE_HPCC)
 
 static_assert(0, "Unexpected branch");
 

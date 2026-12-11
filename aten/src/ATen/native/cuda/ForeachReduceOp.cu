@@ -199,12 +199,12 @@ std::vector<Tensor> foreach_tensor_norm_cuda(TensorList tensors, const Scalar& o
   auto ret_per_tensor = at::empty({ntensors}, options);
 
   auto tensor_lists = std::vector<std::vector<Tensor>>{tensors.vec()};
-  bool is_opt = at::maca::get_maca_enable_fast_multitensorapply() && at::cuda::currentStreamCaptureStatus() == at::cuda::CaptureStatus::None;
+  bool is_opt = at::hpcc::get_hpcc_enable_fast_multitensorapply() && at::cuda::currentStreamCaptureStatus() == at::cuda::CaptureStatus::None;
   if (p == static_cast<double>(1)) {
     AT_DISPATCH_FLOATING_TYPES_AND2(
       kHalf, kBFloat16, tensor_lists[0][0].scalar_type(), "foreach_tensor_norm_cuda", [&]() {
         using opmath_t = typename at::opmath_type<scalar_t>;
-        if (maca_likely(is_opt)) {
+        if (hpcc_likely(is_opt)) {
           multi_tensor_apply_opt<1>(
             tensor_lists,
             LpNormFunctorOpt<scalar_t, 1>(),

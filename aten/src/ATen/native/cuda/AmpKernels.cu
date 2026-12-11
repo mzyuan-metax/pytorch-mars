@@ -158,8 +158,8 @@ void _amp_foreach_non_finite_check_and_unscale_cuda_(TensorList scaled_grads,
       using opmath_t = at::opmath_type<scalar_t>;
 
       // multi_tensor_apply guards onto tensor_lists[0][0], no need to guard explicitly.
-      bool is_opt = at::maca::get_maca_enable_fast_multitensorapply() && at::cuda::currentStreamCaptureStatus() == at::cuda::CaptureStatus::None;
-      if (maca_likely(is_opt)) {
+      bool is_opt = at::hpcc::get_hpcc_enable_fast_multitensorapply() && at::cuda::currentStreamCaptureStatus() == at::cuda::CaptureStatus::None;
+      if (hpcc_likely(is_opt)) {
         multi_tensor_apply_opt<1>(tensor_lists,
                             UnaryOpFunctorOpt<scalar_t,
                                            /* depth */ 1,

@@ -627,7 +627,7 @@ if (C10_UNLIKELY(maybe_proxy.has_value())) {
                 DispatchKey.MPS,
                 DispatchKey.CompositeExplicitAutogradNonFunctional,
             )
-            USE_MACA = True if os.getenv("MACA_PATH") else False
+            USE_HPCC = True if os.getenv("HPCC_PATH") else False
             if (class_name == "structured_bmm_out_cuda_functional" or class_name == "structured_mm_out_cuda_functional") and name == "raw_strided" and self.backend_index.dispatch_key == DispatchKey.CUDA:
                 add_int8_support = """
 if (typeMetaToScalarType(options.dtype()) == ScalarType::Char){

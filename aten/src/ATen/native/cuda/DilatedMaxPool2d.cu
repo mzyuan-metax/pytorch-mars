@@ -461,7 +461,7 @@ const Tensor& indices) {
           size_t shmem_size = (kernel_size_C * block_x*block_y*block_z) * (sizeof(int) + sizeof(scalar_t));
           AT_ASSERT(shmem_size <= at::cuda::getCurrentDeviceProperties()->sharedMemPerBlock);
 
-          if (nInputPlane <= 512 && (!at::maca::get_maca_disable_max_pool_nhwc_opt())) {
+          if (nInputPlane <= 512 && (!at::hpcc::get_hpcc_disable_max_pool_nhwc_opt())) {
             dim3 grid_(outputWidth, outputHeight, output.size(0));
             dim3 block_(nInputPlane);
             max_pool_forward_nhwc_opt<scalar_t, scalar_t>
@@ -614,7 +614,7 @@ const Tensor& gradInput) {
           // The backward kernel is launched on input instead output.
           // If it is launched on output layer, atomic_add would not provide much benefit on FP16.
           // Please check comments at https://github.com/pytorch/pytorch/pull/34519.
-          if (nInputPlane <= 512 && (!at::maca::get_maca_disable_max_pool_nhwc_opt())) {
+          if (nInputPlane <= 512 && (!at::hpcc::get_hpcc_disable_max_pool_nhwc_opt())) {
             dim3 grid_(inputWidth, inputHeight, gradInput.size(0));
             dim3 block_(nInputPlane);
             max_pool_backward_nhwc_opt<scalar_t, accscalar_t>

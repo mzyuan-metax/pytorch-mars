@@ -10,7 +10,7 @@
 #include <ATen/native/cuda/Loops.cuh>
 #include <ATen/native/Resize.h>
 #include <ATen/cuda/DeviceUtils.cuh>
-#include "maca_kernels/loop_utils.h"
+#include "hpcc_kernels/loop_utils.h"
 
 #ifndef AT_PER_OPERATOR_HEADERS
 #include <ATen/Functions.h>
@@ -503,7 +503,7 @@ void nll_loss_forward_out_cuda_template(
               });
         });
   } else if (n_dims == 2) {
-    bool disable_opt = at::maca::get_maca_disable_nllloss_fwd_2d();
+    bool disable_opt = at::hpcc::get_hpcc_disable_nllloss_fwd_2d();
     if (disable_opt) {
       AT_DISPATCH_FLOATING_TYPES_AND2(
           at::ScalarType::Half,
@@ -882,7 +882,7 @@ void nll_loss_backward_out_cuda_template(
               });
         });
   } else {
-    bool disable_opt = at::maca::get_maca_disable_nllloss_bwd_2d();
+    bool disable_opt = at::hpcc::get_hpcc_disable_nllloss_bwd_2d();
     if (disable_opt) {
       AT_DISPATCH_FLOATING_TYPES_AND2(
           at::ScalarType::Half,
@@ -1023,7 +1023,7 @@ void nll_loss_backward_out_cuda_template(
 } // namespace
 
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
 void print_nullloss_forward(const Tensor& self,
                             const Tensor& target,
                             const Tensor& weight,
@@ -1116,9 +1116,9 @@ TORCH_IMPL_FUNC(nll_loss_forward_out_cuda)
  const Tensor& total_weight) {
   const Tensor& weight = weight_opt.getTensorRef();
 
-  #ifdef USE_MACA
-    bool enable_print = at::maca::get_maca_enable_print_nllloss();
-    if (maca_unlikely(enable_print)) {
+  #ifdef USE_HPCC
+    bool enable_print = at::hpcc::get_hpcc_enable_print_nllloss();
+    if (hpcc_unlikely(enable_print)) {
       print_nullloss_forward(self, target, weight, reduction, ignore_index, output, total_weight);
     }
   #endif
@@ -1138,9 +1138,9 @@ TORCH_IMPL_FUNC(nll_loss_backward_out_cuda)
  const Tensor& grad_input) {
   const Tensor& weight = weight_opt.getTensorRef();
   
-  #ifdef USE_MACA
-    bool enable_print = at::maca::get_maca_enable_print_nllloss();
-    if (maca_unlikely(enable_print)) {
+  #ifdef USE_HPCC
+    bool enable_print = at::hpcc::get_hpcc_enable_print_nllloss();
+    if (hpcc_unlikely(enable_print)) {
       print_nullloss_backward(grad_output, self, target, weight, reduction, ignore_index, total_weight, grad_input);
     }
   #endif

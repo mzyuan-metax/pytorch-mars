@@ -279,7 +279,7 @@ void masked_scale_kernel(at::Tensor& ret, const at::Tensor& src, const at::Tenso
      .add_input(mask)
      .build();
 
-   at::native::gpu_kernel_maca_arity2(
+   at::native::gpu_kernel_hpcc_arity2(
        iter,
        [=]GPU_LAMBDA(const scalar_t src_val, const mask_t mask_val) -> scalar_t {
           return (float)mask_val * src_val * scale;
@@ -293,7 +293,7 @@ int get_vector_size(at::Tensor self, at::Tensor ret, at::Tensor mask) {
   if (!self.is_non_overlapping_and_dense() || !ret.is_non_overlapping_and_dense() || !mask.is_non_overlapping_and_dense()) {
     vec_size = 1;
   } else {
-    if(maca_likely(!at::maca::get_maca_disable_fast_fused_dropout_kernel())){
+    if(hpcc_likely(!at::hpcc::get_hpcc_disable_fast_fused_dropout_kernel())){
       vec_size = memory::can_vectorize_up_to_<scalar_t>((char*)self.data_ptr());
     } else {
       vec_size = memory::can_vectorize_up_to<scalar_t>((char*)self.data_ptr());
@@ -454,7 +454,7 @@ dropout_cuda(CUDAGeneratorImpl* gen, const Tensor& self, double p){
   unsigned int blocks_per_sm = at::cuda::getCurrentDeviceProperties()->maxThreadsPerMultiProcessor/block_size;
   dim3 dim_block(block_size);
   dim3 grid((nelem + block_size -1)/block_size);
-#if USE_MACA
+#if USE_HPCC
   char *env_value = getenv("PYTORCH_ENABLE_SAME_RAND_A100");
   if (env_value != nullptr && std::string(env_value) == "1") {
     // here we simply hardcode A100's situation

@@ -195,13 +195,13 @@ struct AttentionScalingCoefsUpdaterSm80
   CUTLASS_DEVICE static bool reduceSameRow(int lane_id, DT& myValue, F fn) {
     // In each warp, 4 threads will work on the same row
     // - the ones with the same `quad`
-#ifdef USE_MACA
+#ifdef USE_HPCC
     auto otherV = __shfl_xor_sync(UINT64_MAX, myValue, 1);
 #else
     auto otherV = __shfl_xor_sync(0xffffffff, myValue, 1);
 #endif
     myValue = fn(myValue, otherV);
-#ifdef USE_MACA
+#ifdef USE_HPCC
     otherV = __shfl_xor_sync(UINT64_MAX, myValue, 2);
 #else
     otherV = __shfl_xor_sync(0xffffffff, myValue, 2);
@@ -273,14 +273,14 @@ struct AttentionScalingCoefsUpdaterVolta
         "update to support non-float accum");
     // https://docs.nvidia.com/cuda/parallel-thread-execution/index.html#warp-level-matrix-fragment-mma-884-f16
     // T0 & T2 share same line within a quad
-#ifdef USE_MACA
+#ifdef USE_HPCC
     auto otherV = __shfl_xor_sync(UINT64_MAX, myValue, 1 << 1);
 #else
     auto otherV = __shfl_xor_sync(0xffffffff, myValue, 1 << 1);
 #endif
     myValue = fn(myValue, otherV);
     // quad 0 and quad 2 are on the same lines
-#ifdef USE_MACA
+#ifdef USE_HPCC
     otherV = __shfl_xor_sync(UINT64_MAX, myValue, 1 << 3);
 #else
     otherV = __shfl_xor_sync(0xffffffff, myValue, 1 << 3);
@@ -361,7 +361,7 @@ struct AttentionScalingCoefsUpdaterSimt
   CUTLASS_DEVICE static bool reduceSameRow(int lane_id, DT& myValue, F fn) {
     CUTLASS_PRAGMA_UNROLL
     for (int bit = 1; bit < Policy::WarpShape::kColumn; bit *= 2) {
-#ifdef USE_MACA
+#ifdef USE_HPCC
       auto otherV = __shfl_xor_sync(UINT64_MAX, myValue, bit);
 #else
       auto otherV = __shfl_xor_sync(0xffffffff, myValue, bit);

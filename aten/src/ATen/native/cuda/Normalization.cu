@@ -159,7 +159,7 @@ void batch_norm_elementwise(
     AT_DISPATCH_FLOATING_TYPES_AND2(kBFloat16, kHalf, self.scalar_type(),
                                     "batch_norm_elementwise_cuda", [&] {
       using acc_t = at::acc_type<scalar_t, true>;
-      gpu_kernel_maca_arity5(iter, [] GPU_LAMBDA (scalar_t input, acc_t weight, acc_t bias,
+      gpu_kernel_hpcc_arity5(iter, [] GPU_LAMBDA (scalar_t input, acc_t weight, acc_t bias,
                                       acc_t mean, acc_t invstd) -> scalar_t {
         return ((input - mean) * invstd) * weight + bias;
       });
@@ -269,7 +269,7 @@ Tensor batch_norm_elementwise_backward_eval(
     AT_DISPATCH_FLOATING_TYPES_AND2(kHalf, kBFloat16, grad_out.scalar_type(),
                                     "batch_norm_eval_backward", [&]{
       using accscalar_t = at::acc_type<scalar_t, true>;
-      gpu_kernel_maca_arity3(iter, [] GPU_LAMBDA (scalar_t gO, accscalar_t invstd, accscalar_t weight)
+      gpu_kernel_hpcc_arity3(iter, [] GPU_LAMBDA (scalar_t gO, accscalar_t invstd, accscalar_t weight)
                  -> scalar_t {
           return gO * weight * invstd;
       });
@@ -286,7 +286,7 @@ Tensor batch_norm_elementwise_backward_eval(
     AT_DISPATCH_FLOATING_TYPES_AND2(kHalf, kBFloat16, grad_out.scalar_type(),
                                     "batch_norm_eval_backward", [&]{
       using accscalar_t = at::acc_type<scalar_t, true>;
-      gpu_kernel_maca_arity2(iter, [] GPU_LAMBDA (scalar_t gO, accscalar_t invstd) -> scalar_t {
+      gpu_kernel_hpcc_arity2(iter, [] GPU_LAMBDA (scalar_t gO, accscalar_t invstd) -> scalar_t {
           return gO * invstd;
       });
     });
@@ -490,7 +490,7 @@ std::tuple<Tensor&, Tensor&, Tensor&> _batch_norm_legit_no_stats_cuda_out(const 
 }
 
 std::tuple<Tensor, Tensor, Tensor> batch_norm_backward_cuda(const Tensor& grad_out, const Tensor& input, const c10::optional<Tensor>& weight_opt, const c10::optional<Tensor>& running_mean_opt, const c10::optional<Tensor>& running_var_opt, const c10::optional<Tensor>& save_mean_opt, const c10::optional<Tensor>& save_invstd_opt, bool train, double epsilon, std::array<bool,3> grad_input_mask) {
-  bool is_print = at::maca::get_maca_enable_print_batchnorm_info();
+  bool is_print = at::hpcc::get_hpcc_enable_print_batchnorm_info();
   if(C10_UNLIKELY(is_print)){
     printf("batchnorm info: grad_out shape(");
     for (int64_t i = 0; i < grad_out.dim(); ++i)

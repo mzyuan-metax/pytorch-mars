@@ -21,7 +21,7 @@ namespace at::native {
 void GeluCUDAKernelImpl(TensorIteratorBase& it, GeluType approximate) {
   if (approximate == GeluType::Tanh) {
     AT_DISPATCH_FLOATING_TYPES_AND2(at::ScalarType::Half, at::ScalarType::BFloat16, it.dtype(), "GeluCUDAKernelImpl", [&]() {
-      gpu_kernel_maca_arity1(it, [] GPU_LAMBDA(scalar_t x) -> scalar_t {
+      gpu_kernel_hpcc_arity1(it, [] GPU_LAMBDA(scalar_t x) -> scalar_t {
         using opmath_t = at::opmath_type<scalar_t>;
         constexpr opmath_t kBeta = M_SQRT2 * M_2_SQRTPI * opmath_t(0.5);
         constexpr opmath_t kKappa = 0.044715;
@@ -32,7 +32,7 @@ void GeluCUDAKernelImpl(TensorIteratorBase& it, GeluType approximate) {
     });
   } else {
     AT_DISPATCH_FLOATING_TYPES_AND2(at::ScalarType::Half, at::ScalarType::BFloat16, it.dtype(), "GeluCUDAKernelImpl", [&]() {
-      gpu_kernel_maca_arity1(it, [] GPU_LAMBDA(scalar_t x) -> scalar_t {
+      gpu_kernel_hpcc_arity1(it, [] GPU_LAMBDA(scalar_t x) -> scalar_t {
         using opmath_t = at::opmath_type<scalar_t>;
         constexpr opmath_t kAlpha = M_SQRT1_2;
         return static_cast<opmath_t>(x) * opmath_t(0.5) * (opmath_t(1) + ::erf(static_cast<opmath_t>(x) * kAlpha));
@@ -45,7 +45,7 @@ void GeluBackwardCUDAKernelImpl(TensorIteratorBase& it, GeluType approximate) {
   if (approximate == GeluType::Tanh) {
     AT_DISPATCH_FLOATING_TYPES_AND2(at::ScalarType::Half, at::ScalarType::BFloat16,
         it.dtype(), "GeluBackwardCUDAKernelImpl", [&]() {
-          gpu_kernel_maca_arity2(it, [] GPU_LAMBDA(scalar_t dy, scalar_t x) -> scalar_t {
+          gpu_kernel_hpcc_arity2(it, [] GPU_LAMBDA(scalar_t dy, scalar_t x) -> scalar_t {
             using opmath_t = at::opmath_type<scalar_t>;
             constexpr opmath_t kBeta = M_SQRT2 * M_2_SQRTPI * opmath_t(0.5);
             constexpr opmath_t kKappa = 0.044715;
@@ -69,7 +69,7 @@ void GeluBackwardCUDAKernelImpl(TensorIteratorBase& it, GeluType approximate) {
   } else {
     AT_DISPATCH_FLOATING_TYPES_AND2(at::ScalarType::Half, at::ScalarType::BFloat16,
         it.dtype(), "GeluBackwardCUDAKernelImpl", [&]() {
-          gpu_kernel_maca_arity2(it, [] GPU_LAMBDA(scalar_t dy, scalar_t x) -> scalar_t {
+          gpu_kernel_hpcc_arity2(it, [] GPU_LAMBDA(scalar_t dy, scalar_t x) -> scalar_t {
             using opmath_t = at::opmath_type<scalar_t>;
             constexpr opmath_t kBeta = M_2_SQRTPI * M_SQRT1_2 * opmath_t(0.5);
             constexpr opmath_t kAlpha = M_SQRT1_2;

@@ -173,7 +173,7 @@ inline const std::string OverheadActivity::metadataJson() const {
 
 inline bool RuntimeActivity::flowStart() const {
   return activity_.cbid == CUPTI_RUNTIME_TRACE_CBID_cudaLaunchKernel_v7000 ||
-#ifdef USE_MACA
+#ifdef USE_HPCC
       activity_.cbid == CUPTI_DRIVER_TRACE_CBID_cuLaunchKernel ||
 #endif
       (activity_.cbid >= CUPTI_RUNTIME_TRACE_CBID_cudaMemcpy_v3020 &&

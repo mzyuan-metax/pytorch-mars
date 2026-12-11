@@ -24,7 +24,7 @@ from .graphs import CUDAGraph, graph_pool_handle, graph, \
 from .streams import ExternalStream, Stream, Event
 from .. import device as _device
 import torch._C
-from .._utils_internal import USE_MACA
+from .._utils_internal import USE_HPCC
 
 try:
     from torch._C import _cudart  # type: ignore[attr-defined]
@@ -93,7 +93,7 @@ def _nvml_based_avail() -> bool:
 
 def is_available() -> bool:
     r"""Returns a bool indicating if CUDA is currently available."""
-    # add to skip maca api
+    # add to skip hpcc api
     if os.getenv("PYTORCH_CUDA_IS_AVAILABLE_SKIP"):
         return True
     if not _is_compiled():
@@ -114,7 +114,7 @@ def is_bf16_supported():
     r"""Returns a bool indicating if the current CUDA/ROCm device supports dtype bfloat16"""
     # Check for ROCm, if true return true, no ROCM_VERSION check required,
     # since it is supported on AMD GPU archs.
-    if os.getenv("MACA_PATH"):
+    if os.getenv("HPCC_PATH"):
         return True
     
     if torch.version.hip:
@@ -546,17 +546,17 @@ def _raw_device_count_nvml() -> int:
     """Return number of devices as reported by NVML
     or negative value if NVML discovery/initialization failed."""
     from ctypes import CDLL, c_int, byref
-    mxsml_h = CDLL("libmxsml.so")
-    rc = mxsml_h.mxSmlExInit()
+    htsml_h = CDLL("libhtsml.so")
+    rc = htsml_h.htSmlExInit()
     if rc != 0:
-        warnings.warn("Can't initialize MXSML")
+        warnings.warn("Can't initialize HTSML")
         return -1
     dev_count = c_int(-1)
-    rc = mxsml_h.mxSmlExDeviceGetCount(byref(dev_count))
+    rc = htsml_h.htSmlExDeviceGetCount(byref(dev_count))
     if rc != 0:
-        warnings.warn("Can't get mxsml device count")
+        warnings.warn("Can't get htsml device count")
         return -1
-    del mxsml_h
+    del htsml_h
 
     return dev_count.value
 

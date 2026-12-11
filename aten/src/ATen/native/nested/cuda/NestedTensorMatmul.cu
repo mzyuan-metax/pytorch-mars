@@ -17,7 +17,7 @@
 #include <ATen/native/nested/NestedTensorTransformerFunctions.h>
 #include <ATen/native/nested/NestedTensorUtils.h>
 
-#if !defined(USE_ROCM) && !defined(USE_MACA) 
+#if !defined(USE_ROCM) && !defined(USE_HPCC) 
 #ifndef _WIN32
 
 #include <cutlass/gemm/device/default_gemm_configuration.h>
@@ -34,7 +34,7 @@
 namespace at {
 namespace native {
 
-#if !defined(USE_ROCM) && !defined(USE_MACA) 
+#if !defined(USE_ROCM) && !defined(USE_HPCC) 
 #ifndef _WIN32
 namespace {
 
@@ -347,7 +347,7 @@ Tensor bmm_nested_cuda(const Tensor& self, const Tensor& mat2) {
   const std::vector<int64_t>& mat2_offsets = mat2_ptr->get_storage_offsets();
   const std::vector<int64_t>& out_offsets = out_ptr->get_storage_offsets();
 
-#if !defined(USE_ROCM) && !defined(USE_MACA) 
+#if !defined(USE_ROCM) && !defined(USE_HPCC) 
 #ifndef _WIN32
   bool success = false;
   AT_DISPATCH_FLOATING_TYPES_AND_HALF(

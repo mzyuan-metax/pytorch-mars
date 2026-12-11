@@ -37,8 +37,8 @@ _HERE = os.path.abspath(__file__)
 _TORCH_PATH = os.path.dirname(os.path.dirname(_HERE))
 TORCH_LIB_PATH = os.path.join(_TORCH_PATH, 'lib')
 
-MACA_HOME = os.getenv('MACA_PATH')
-IS_MACA_EXTENSION = True if (MACA_HOME is not None) else False
+HPCC_HOME = os.getenv('HPCC_PATH')
+IS_HPCC_EXTENSION = True if (HPCC_HOME is not None) else False
 
 SUBPROCESS_DECODE_ARGS = ('oem',) if IS_WINDOWS else ()
 MINIMUM_GCC_VERSION = (5, 0, 0)
@@ -93,7 +93,7 @@ def _find_cuda_home() -> Optional[str]:
     r'''Finds the CUDA install path.'''
     # Guess #1
     cuda_home = os.environ.get('CUDA_HOME') or os.environ.get('CUDA_PATH')
-    if cuda_home is None and IS_MACA_EXTENSION is None:
+    if cuda_home is None and IS_HPCC_EXTENSION is None:
         # Guess #2
         try:
             which = 'where' if IS_WINDOWS else 'which'
@@ -116,8 +116,8 @@ def _find_cuda_home() -> Optional[str]:
                 cuda_home = None
     # Guess #4 for cu-bridge
     if cuda_home is None:
-        if os.path.exists(MACA_HOME):
-            cuda_home = os.path.join(MACA_HOME, 'tools', 'cu-bridge')
+        if os.path.exists(HPCC_HOME):
+            cuda_home = os.path.join(HPCC_HOME, 'tools', 'cu-bridge')
     if cuda_home and not torch.cuda.is_available():
         print(f"No CUDA runtime is found, using CUDA_HOME='{cuda_home}'",
               file=sys.stderr)
@@ -268,17 +268,17 @@ MSVC_IGNORE_CUDAFE_WARNINGS = [
 ]
 
 COMMON_CC_FLAGS = [
-    '-DUSE_MACA',
+    '-DUSE_HPCC',
     '-DNV_ARCH_A100'
 ]
 
 COMMON_WCUDA_FLAGS = [
-    '-DUSE_MACA'
+    '-DUSE_HPCC'
 ]
 
 COMMON_NVCC_FLAGS = [
     '-D__CUDA_NO_HALF_OPERATORS__',
-    '-D__MACA_NO_HALF_OPERATORS__',
+    '-D__HPCC_NO_HALF_OPERATORS__',
     '-D__CUDA_NO_HALF_CONVERSIONS__',
     '-D__CUDA_NO_BFLOAT16_CONVERSIONS__',
     '-D__CUDA_NO_HALF2_OPERATORS__',
@@ -396,7 +396,7 @@ def get_compiler_abi_compatibility_and_version(compiler) -> Tuple[bool, TorchVer
             platform=sys.platform))
         return (False, TorchVersion('0.0.0'))
 
-    if IS_MACOS or IS_MACA_EXTENSION:
+    if IS_MACOS or IS_HPCC_EXTENSION:
         # There is no particular minimum version we need for clang, so we're good here.
         return (True, TorchVersion('0.0.0'))
     try:
@@ -550,7 +550,7 @@ class BuildExtension(build_ext):
                     break
             extension = next(extension_iter, None)
 
-        if cuda_ext and not IS_HIP_EXTENSION and not IS_MACA_EXTENSION:
+        if cuda_ext and not IS_HIP_EXTENSION and not IS_HPCC_EXTENSION:
             _check_cuda_version(compiler_name, compiler_version)
 
         for extension in self.extensions:
@@ -601,7 +601,7 @@ class BuildExtension(build_ext):
             cflags = (COMMON_NVCC_FLAGS +
                       ['--compiler-options', "'-fPIC'"] +
                       cflags + _get_cuda_arch_flags(cflags))
-            if IS_MACA_EXTENSION:
+            if IS_HPCC_EXTENSION:
                 cflags += COMMON_WCUDA_FLAGS
 
             # NVCC does not allow multiple -ccbin/--compiler-bindir to be passed, so we avoid
@@ -627,7 +627,7 @@ class BuildExtension(build_ext):
             cflags = copy.deepcopy(extra_postargs)
             try:
                 original_compiler = self.compiler.compiler_so
-                if IS_MACA_EXTENSION:
+                if IS_HPCC_EXTENSION:
                     original_compiler[0] = os.environ.get('CXX', 'gcc')
                 if _is_cuda_file(src):
                     nvcc = [_join_rocm_home('bin', 'hipcc') if IS_HIP_EXTENSION else _join_cuda_home('bin', 'nvcc')]
@@ -640,11 +640,11 @@ class BuildExtension(build_ext):
                         cflags = unix_cuda_flags(cflags)
                 elif isinstance(cflags, dict):
                     cflags = cflags['cxx']
-                    if IS_MACA_EXTENSION:
+                    if IS_HPCC_EXTENSION:
                         cflags += COMMON_CC_FLAGS
                 if IS_HIP_EXTENSION:
                     cflags = COMMON_HIP_FLAGS + cflags
-                if IS_MACA_EXTENSION:
+                if IS_HPCC_EXTENSION:
                     cflags += COMMON_CC_FLAGS
                 append_std17_if_no_std_present(cflags)
 
@@ -1124,7 +1124,7 @@ def CUDAExtension(name, sources, *args, **kwargs):
         libraries.append('c10_hip')
         libraries.append('torch_hip')
     else:
-        if not IS_MACA_EXTENSION:
+        if not IS_HPCC_EXTENSION:
             libraries.append('cudart')
         libraries.append('c10_cuda')
         libraries.append('torch_cuda')
@@ -1201,21 +1201,21 @@ def include_paths(cuda: bool = False) -> List[str]:
         os.path.join(lib_include, 'TH'),
         os.path.join(lib_include, 'THC')
     ]
-    if IS_MACA_EXTENSION:
+    if IS_HPCC_EXTENSION:
         # include cu-bridge wrapper headers.
-        paths.append(os.path.join(MACA_HOME, 'include'))
-        paths.append(os.path.join(MACA_HOME, 'include', 'mcr'))
-        paths.append(os.path.join(MACA_HOME, 'include', 'mcblas'))
-        paths.append(os.path.join(MACA_HOME, 'include', 'mcfft'))
-        paths.append(os.path.join(MACA_HOME, 'include', 'mcsolver'))
-        paths.append(os.path.join(MACA_HOME, 'include', 'mcdnn'))
-        paths.append(os.path.join(MACA_HOME, 'include', 'common'))
-        paths.append(os.path.join(MACA_HOME, 'include', 'mcsparse'))
-        paths.append(os.path.join(MACA_HOME, 'include', 'mcrand'))
-        paths.append(os.path.join(MACA_HOME, 'include', 'mckl'))
-        paths.append(os.path.join(MACA_HOME, 'include', 'mcsml'))
-        paths.append(os.path.join(MACA_HOME, 'include', 'mctx'))
-        paths.append(os.path.join(MACA_HOME, 'include', 'thrust', 'detail'))
+        paths.append(os.path.join(HPCC_HOME, 'include'))
+        paths.append(os.path.join(HPCC_HOME, 'include', 'mcr'))
+        paths.append(os.path.join(HPCC_HOME, 'include', 'hcblas'))
+        paths.append(os.path.join(HPCC_HOME, 'include', 'hcfft'))
+        paths.append(os.path.join(HPCC_HOME, 'include', 'hcsolver'))
+        paths.append(os.path.join(HPCC_HOME, 'include', 'hcdnn'))
+        paths.append(os.path.join(HPCC_HOME, 'include', 'common'))
+        paths.append(os.path.join(HPCC_HOME, 'include', 'hcsparse'))
+        paths.append(os.path.join(HPCC_HOME, 'include', 'hcrand'))
+        paths.append(os.path.join(HPCC_HOME, 'include', 'mckl'))
+        paths.append(os.path.join(HPCC_HOME, 'include', 'mcsml'))
+        paths.append(os.path.join(HPCC_HOME, 'include', 'mctx'))
+        paths.append(os.path.join(HPCC_HOME, 'include', 'thrust', 'detail'))
 
     if cuda and IS_HIP_EXTENSION:
         paths.append(os.path.join(lib_include, 'THH'))
@@ -1781,7 +1781,7 @@ def _prepare_ldflags(extra_ldflags, with_cuda, verbose, is_standalone):
                 extra_ldflags.append(f'/LIBPATH:{os.path.join(CUDNN_HOME, "lib", "x64")}')
         elif not IS_HIP_EXTENSION:
             extra_ldflags.append(f'-L{_join_cuda_home("lib64")}')
-            if not IS_MACA_EXTENSION:
+            if not IS_HPCC_EXTENSION:
                 extra_ldflags.append('-lcudart')
             if CUDNN_HOME is not None:
                 extra_ldflags.append(f'-L{os.path.join(CUDNN_HOME, "lib64")}')
@@ -2077,7 +2077,7 @@ def _write_ninja_file_to_build_library(path,
     common_cflags += [f'-isystem {include}' for include in system_includes]
 
     common_cflags += ['-D_GLIBCXX_USE_CXX11_ABI=' + str(int(torch._C._GLIBCXX_USE_CXX11_ABI))]
-    if IS_MACA_EXTENSION:
+    if IS_HPCC_EXTENSION:
         common_cflags += COMMON_CC_FLAGS
 
     if IS_WINDOWS:
@@ -2092,7 +2092,7 @@ def _write_ninja_file_to_build_library(path,
         cuda_flags += _get_rocm_arch_flags(cuda_flags)
     elif with_cuda:
         cuda_flags = common_cflags + COMMON_NVCC_FLAGS + _get_cuda_arch_flags()
-        if IS_MACA_EXTENSION:
+        if IS_HPCC_EXTENSION:
             cuda_flags += COMMON_WCUDA_FLAGS
         if IS_WINDOWS:
             for flag in COMMON_MSVC_FLAGS:

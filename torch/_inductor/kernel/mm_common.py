@@ -9,7 +9,7 @@ import torch
 from torch._inductor.select_algorithm import realize_inputs
 from torch._inductor.virtualized import V
 from ..utils import ceildiv as cdiv, next_power_of_2
-from ..._utils_internal import USE_MACA
+from ..._utils_internal import USE_HPCC
 
 
 log = logging.getLogger(__name__)
@@ -51,7 +51,7 @@ mm_configs = functools.partial(
     configs=(
         # "BLOCK_M", "BLOCK_N", "BLOCK_K", "num_stages", "num_warps"
         (32, 32, 16, 1, 2),
-    ) if USE_MACA else (
+    ) if USE_HPCC else (
         (64, 64, 32, 2, 4),
         (64, 128, 32, 3, 4),
         (128, 64, 32, 3, 4),

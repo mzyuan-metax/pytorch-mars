@@ -16,8 +16,8 @@
 #include <ATen/ops/upsample_bicubic2d_backward_native.h>
 #endif
 
-#ifdef USE_MACA
-#include "maca_kernels/UpSampleBicubic2d_opt.cuh"
+#ifdef USE_HPCC
+#include "hpcc_kernels/UpSampleBicubic2d_opt.cuh"
 #endif
 
 namespace at::native {
@@ -206,9 +206,9 @@ static void upsample_bicubic2d_out_cuda_template(
             input_height, output_height, align_corners, scales_h);
         const accscalar_t rwidth = area_pixel_compute_scale<accscalar_t>(
             input_width, output_width, align_corners, scales_w);
-#ifdef USE_MACA
+#ifdef USE_HPCC
         if (input.size(0) * input.size(1) * num_output_elements > 0 && input.is_contiguous() && output.is_contiguous() &&
-            maca_likely(!at::maca::get_maca_disable_upsample_bicubic2d_opt())){
+            hpcc_likely(!at::hpcc::get_hpcc_disable_upsample_bicubic2d_opt())){
           int batchsize = input.size(0);
           int channels = input.size(1);
           dim3 block(512);

@@ -18,7 +18,7 @@ TEST_MULTIGPU_HINT = "only runs when multiple gpus detected"
 
 # these tests are bases on implementation in PyTorch and the
 # tested behaviour is not guranteed in official document.
-TEST_EMPIRICAL = os.getenv("PYTORCH_MACA_TESTS_ENABLE_EMPIRICAL")
+TEST_EMPIRICAL = os.getenv("PYTORCH_HPCC_TESTS_ENABLE_EMPIRICAL")
 TEST_EMPIRICAL_HINT = "run empirical tests cases"
 
 BASIC_FLOATING_TYPES = [torch.float, torch.double]

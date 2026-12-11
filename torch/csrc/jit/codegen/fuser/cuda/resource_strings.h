@@ -13,7 +13,7 @@ tensor as input. Correct code for this case is generated, however, nvrtc does
 not know how to handle int*_t integer types, so typedefs help it handle those
 cases*/
 
-#if defined(USE_MACA)
+#if defined(USE_HPCC)
 static auto type_declarations_template = at::jit::CodeTemplate(R"(
 ${RuntimeHeader}
 ${HalfHeader}
@@ -38,7 +38,7 @@ struct TensorInfo<T, 0> {
 )");
 #else
 static auto type_declarations_template = at::jit::CodeTemplate(R"(
-#ifndef __MACACC_RTC__
+#ifndef __HPCCCC_RTC__
 typedef unsigned char uint8_t;
 typedef signed char int8_t;
 typedef short int  int16_t;
@@ -214,7 +214,7 @@ void ${kernelName}(IndexType totalElements, ${formals} ${RandParam}) {
 // with __half2float(). All mathematical operations are done on float
 // values, and if needed the intermediate float representation is
 // converted to half with __float2half() when writing to a half tensor.
-#if defined(USE_MACA)
+#if defined(USE_HPCC)
 constexpr auto half_support_literal =
     R"(
 typedef __half half;
@@ -264,7 +264,7 @@ typedef __half half;
 )";
 #endif
 
-#if defined(USE_MACA)
+#if defined(USE_HPCC)
 constexpr auto bfloat16_support_literal =
     R"(
 #ifndef __align__

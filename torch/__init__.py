@@ -164,7 +164,7 @@ def _load_global_deps():
     here = os.path.abspath(__file__)
     lib_path = os.path.join(os.path.dirname(here), 'lib', lib_name)
 
-    if os.environ.get("MACA_PATH") is not None:
+    if os.environ.get("HPCC_PATH") is not None:
         try:
             ctypes.CDLL("libssl.so")
         except Exception as e:
@@ -1361,7 +1361,7 @@ class _TorchCompileInductorWrapper:
 
         elif mode == "max-autotune":
             self.apply_options({
-                # cudagrapy is not supported by maca yet
+                # cudagrapy is not supported by hpcc yet
                 "triton.cudagraphs": False,
                 "epilogue_fusion": True,
                 "max_autotune": True,

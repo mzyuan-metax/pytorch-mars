@@ -315,10 +315,10 @@ constexpr uint32_t CUDA_THREADS_PER_BLOCK_FALLBACK = 256;
 
 #if defined(USE_ROCM)
 #define C10_WARP_SIZE warpSize // = 64 or 32 (Defined in hip_runtime.h)
-#elif defined(USE_MACA)
+#elif defined(USE_HPCC)
 #define C10_WARP_SIZE 64
 #else
-// for MACA check
+// for HPCC check
 static_assert(0, "Unexpected branch");
 #define C10_WARP_SIZE 32
 #endif
@@ -373,7 +373,7 @@ extern SYCL_EXTERNAL void __assert_fail(
 #else // __SYCL_DEVICE_ONLY__
 #if (                                                                       \
     defined(__CUDA_ARCH__) && !(defined(__clang__) && defined(__CUDA__)) && \
-    !defined(TORCH_DISABLE_GPU_ASSERTS) && !defined(__MACA_ARCH__))
+    !defined(TORCH_DISABLE_GPU_ASSERTS) && !defined(__HPCC_ARCH__))
 // CUDA supports __assert_fail function which are common for both device
 // and host side code.
 __host__ __device__
@@ -390,7 +390,7 @@ __host__ __device__
         unsigned int line,
         const char* function) noexcept __attribute__((__noreturn__));
 
-#if (defined(__HIP_ARCH__) || defined(__HIP__) || defined(__MACA_ARCH__)) && \
+#if (defined(__HIP_ARCH__) || defined(__HIP__) || defined(__HPCC_ARCH__)) && \
     !defined(TORCH_DISABLE_GPU_ASSERTS)
 // ROCm supports __assert_fail only as a device side function.
 __device__ __attribute__((noinline)) __attribute__((weak)) void __assert_fail(

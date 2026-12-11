@@ -2,8 +2,8 @@ from typing import List, Optional
 
 import os
 import torch
-USE_MACA = True if os.getenv("MACA_PATH") else False
-if USE_MACA:
+USE_HPCC = True if os.getenv("HPCC_PATH") else False
+if USE_HPCC:
     import platform
 
 from torch import Tensor
@@ -1197,7 +1197,7 @@ class AdaptiveAvgPool2d(_AdaptiveAvgPoolNd):
     """
 
     output_size: _size_2_opt_t
-    run_on_cuda = USE_MACA and (platform.machine() == "ARM64" or platform.machine() == "aarch64") and torch.cuda.device_count() > 0
+    run_on_cuda = USE_HPCC and (platform.machine() == "ARM64" or platform.machine() == "aarch64") and torch.cuda.device_count() > 0
                                              
     def forward(self, input: Tensor) -> Tensor:
         if self.run_on_cuda and input.is_cpu:

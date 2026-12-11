@@ -67,7 +67,7 @@ namespace {
 
 // Number of threads in a block given an input size up to MAX_BLOCK_SIZE
 static int getNumThreads(int nElem) {
-#if defined(USE_ROCM) || defined(USE_MACA)
+#if defined(USE_ROCM) || defined(USE_HPCC)
   int threadSizes[5] = {16, 32, 64, 128, 256};
 #else
   int threadSizes[5] = {32, 64, 128, 256, 512};

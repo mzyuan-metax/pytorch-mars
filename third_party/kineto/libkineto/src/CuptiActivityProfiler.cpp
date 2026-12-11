@@ -160,9 +160,9 @@ void CuptiActivityProfiler::logCudaVersions() {
   // check Nvidia versions
   uint32_t cuptiVersion;
   int cudaRuntimeVersion, cudaDriverVersion;
-#ifndef USE_MACA
+#ifndef USE_HPCC
   CUPTI_CALL(cuptiGetVersion(&cuptiVersion));
-#endif // USE_MACA
+#endif // USE_HPCC
   CUDA_CALL(cudaRuntimeGetVersion(&cudaRuntimeVersion));
   CUDA_CALL(cudaDriverGetVersion(&cudaDriverVersion));
   LOG(INFO) << "CUDA versions. CUPTI: " << cuptiVersion

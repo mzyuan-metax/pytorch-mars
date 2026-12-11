@@ -386,9 +386,9 @@ def use_custom_generated_macros():
     return "-D C10_USING_CUSTOM_GENERATED_MACROS"
 
 
-def use_maca_macro():
-    if os.getenv("MACA_PATH"):
-        return "-D USE_MACA"
+def use_hpcc_macro():
+    if os.getenv("HPCC_PATH"):
+        return "-D USE_HPCC"
     else:
         return ""
 
@@ -461,7 +461,7 @@ def cpp_compile_command(
             {ipaths} {lpaths} {libs} {macros}
             {optimization_flags()}
             {use_custom_generated_macros()}
-            {use_maca_macro()}
+            {use_hpcc_macro()}
             -o{output}
         """,
     ).strip()

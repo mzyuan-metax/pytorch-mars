@@ -509,7 +509,7 @@ C10_DEFINE_TEST(TestRevTrigonometric, Rev) {
     c10::complex<float> cc = std::acos(c);
     c10::complex<float> t = std::tan(x);
 
-    #ifndef _MACA_ARM_PLATFORM_FLAG
+    #ifndef _HPCC_ARM_PLATFORM_FLAG
      c10::complex<float> tt = std::atan(t);
     #endif
 
@@ -518,7 +518,7 @@ C10_DEFINE_TEST(TestRevTrigonometric, Rev) {
     C10_ASSERT_NEAR(x.real(), cc.real(), tol);
     C10_ASSERT_NEAR(x.imag(), cc.imag(), tol);
 
-    #ifndef _MACA_ARM_PLATFORM_FLAG
+    #ifndef _HPCC_ARM_PLATFORM_FLAG
      C10_ASSERT_NEAR(x.real(), tt.real(), tol);
      C10_ASSERT_NEAR(x.imag(), tt.imag(), tol);
     #endif
@@ -532,7 +532,7 @@ C10_DEFINE_TEST(TestRevTrigonometric, Rev) {
     c10::complex<float> cc = ::acos(c);
     c10::complex<float> t = ::tan(x);
 
-    #ifndef _MACA_ARM_PLATFORM_FLAG
+    #ifndef _HPCC_ARM_PLATFORM_FLAG
      c10::complex<float> tt = ::atan(t);
     #endif
 
@@ -541,7 +541,7 @@ C10_DEFINE_TEST(TestRevTrigonometric, Rev) {
     C10_ASSERT_NEAR(x.real(), cc.real(), tol);
     C10_ASSERT_NEAR(x.imag(), cc.imag(), tol);
 
-    #ifndef _MACA_ARM_PLATFORM_FLAG
+    #ifndef _HPCC_ARM_PLATFORM_FLAG
      C10_ASSERT_NEAR(x.real(), tt.real(), tol);
      C10_ASSERT_NEAR(x.imag(), tt.imag(), tol);
     #endif
@@ -554,7 +554,7 @@ C10_DEFINE_TEST(TestRevTrigonometric, Rev) {
     c10::complex<double> cc = std::acos(c);
     c10::complex<double> t = std::tan(x);
 
-    #ifndef _MACA_ARM_PLATFORM_FLAG
+    #ifndef _HPCC_ARM_PLATFORM_FLAG
      c10::complex<double> tt = std::atan(t);
     #endif
 
@@ -563,7 +563,7 @@ C10_DEFINE_TEST(TestRevTrigonometric, Rev) {
     C10_ASSERT_NEAR(x.real(), cc.real(), tol);
     C10_ASSERT_NEAR(x.imag(), cc.imag(), tol);
 
-    #ifndef _MACA_ARM_PLATFORM_FLAG
+    #ifndef _HPCC_ARM_PLATFORM_FLAG
      C10_ASSERT_NEAR(x.real(), tt.real(), tol);
      C10_ASSERT_NEAR(x.imag(), tt.imag(), tol);
     #endif
@@ -576,7 +576,7 @@ C10_DEFINE_TEST(TestRevTrigonometric, Rev) {
     c10::complex<double> cc = ::acos(c);
     c10::complex<double> t = ::tan(x);
 
-    #ifndef _MACA_ARM_PLATFORM_FLAG
+    #ifndef _HPCC_ARM_PLATFORM_FLAG
       c10::complex<double> tt = ::atan(t);
     #endif
 
@@ -585,7 +585,7 @@ C10_DEFINE_TEST(TestRevTrigonometric, Rev) {
     C10_ASSERT_NEAR(x.real(), cc.real(), tol);
     C10_ASSERT_NEAR(x.imag(), cc.imag(), tol);
 
-    #ifndef _MACA_ARM_PLATFORM_FLAG
+    #ifndef _HPCC_ARM_PLATFORM_FLAG
      C10_ASSERT_NEAR(x.real(), tt.real(), tol);
      C10_ASSERT_NEAR(x.imag(), tt.imag(), tol);
     #endif
@@ -606,7 +606,7 @@ C10_DEFINE_TEST(TestRevHyperbolic, Rev) {
     c10::complex<float> cc = std::acosh(c);
     c10::complex<float> t = std::tanh(x);
 
-    #ifndef _MACA_ARM_PLATFORM_FLAG
+    #ifndef _HPCC_ARM_PLATFORM_FLAG
      c10::complex<float> tt = std::atanh(t);
     #endif
 
@@ -615,7 +615,7 @@ C10_DEFINE_TEST(TestRevHyperbolic, Rev) {
     C10_ASSERT_NEAR(x.real(), cc.real(), tol);
     C10_ASSERT_NEAR(x.imag(), cc.imag(), tol);
 
-    #ifndef _MACA_ARM_PLATFORM_FLAG
+    #ifndef _HPCC_ARM_PLATFORM_FLAG
      C10_ASSERT_NEAR(x.real(), tt.real(), tol);
      C10_ASSERT_NEAR(x.imag(), tt.imag(), tol);
     #endif
@@ -628,7 +628,7 @@ C10_DEFINE_TEST(TestRevHyperbolic, Rev) {
     c10::complex<float> cc = ::acosh(c);
     c10::complex<float> t = ::tanh(x);
 
-    #ifndef _MACA_ARM_PLATFORM_FLAG
+    #ifndef _HPCC_ARM_PLATFORM_FLAG
      c10::complex<float> tt = ::atanh(t);
     #endif
 
@@ -637,7 +637,7 @@ C10_DEFINE_TEST(TestRevHyperbolic, Rev) {
     C10_ASSERT_NEAR(x.real(), cc.real(), tol);
     C10_ASSERT_NEAR(x.imag(), cc.imag(), tol);
 
-    #ifndef _MACA_ARM_PLATFORM_FLAG
+    #ifndef _HPCC_ARM_PLATFORM_FLAG
      C10_ASSERT_NEAR(x.real(), tt.real(), tol);
      C10_ASSERT_NEAR(x.imag(), tt.imag(), tol);
     #endif
@@ -650,7 +650,7 @@ C10_DEFINE_TEST(TestRevHyperbolic, Rev) {
     c10::complex<double> cc = std::acosh(c);
     c10::complex<double> t = std::tanh(x);
 
-    #ifndef _MACA_ARM_PLATFORM_FLAG
+    #ifndef _HPCC_ARM_PLATFORM_FLAG
      c10::complex<double> tt = std::atanh(t);
     #endif
 
@@ -659,7 +659,7 @@ C10_DEFINE_TEST(TestRevHyperbolic, Rev) {
     C10_ASSERT_NEAR(x.real(), cc.real(), tol);
     C10_ASSERT_NEAR(x.imag(), cc.imag(), tol);
 
-    #ifndef _MACA_ARM_PLATFORM_FLAG
+    #ifndef _HPCC_ARM_PLATFORM_FLAG
      C10_ASSERT_NEAR(x.real(), tt.real(), tol);
      C10_ASSERT_NEAR(x.imag(), tt.imag(), tol);
     #endif
@@ -673,7 +673,7 @@ C10_DEFINE_TEST(TestRevHyperbolic, Rev) {
     c10::complex<double> cc = ::acosh(c);
     c10::complex<double> t = ::tanh(x);
     
-    #ifndef _MACA_ARM_PLATFORM_FLAG
+    #ifndef _HPCC_ARM_PLATFORM_FLAG
      c10::complex<double> tt = ::atanh(t);
     #endif
 
@@ -682,7 +682,7 @@ C10_DEFINE_TEST(TestRevHyperbolic, Rev) {
     C10_ASSERT_NEAR(x.real(), cc.real(), tol);
     C10_ASSERT_NEAR(x.imag(), cc.imag(), tol);
 
-    #ifndef _MACA_ARM_PLATFORM_FLAG
+    #ifndef _HPCC_ARM_PLATFORM_FLAG
      C10_ASSERT_NEAR(x.real(), tt.real(), tol);
      C10_ASSERT_NEAR(x.imag(), tt.imag(), tol);
     #endif

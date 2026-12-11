@@ -24,8 +24,8 @@ void threshold_kernel_impl(
     TensorIteratorBase& iter,
     scalar_t threshold,
     scalar_t value) {
-  bool disable_threshold_opt = at::maca::get_maca_disable_threshold_opt();
-  if(maca_likely(!disable_threshold_opt)){
+  bool disable_threshold_opt = at::hpcc::get_hpcc_disable_threshold_opt();
+  if(hpcc_likely(!disable_threshold_opt)){
     gpu_kernel_with_scalars_arity2(
         iter, [=] GPU_LAMBDA(scalar_t x, scalar_t other) -> scalar_t {
           return x <= threshold ? value : other;

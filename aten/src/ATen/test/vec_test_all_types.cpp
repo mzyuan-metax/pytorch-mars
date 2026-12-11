@@ -354,7 +354,7 @@ namespace {
             test_case);
     }
 
-    #ifndef _MACA_ARM_PLATFORM_FLAG
+    #ifndef _HPCC_ARM_PLATFORM_FLAG
     TYPED_TEST(InverseTrigonometric, ATan) {
         bool checkRelativeErr = is_complex<ValueType<TypeParam>>();
         using vec = TypeParam;

@@ -10,7 +10,7 @@ from ..utils import ceildiv as cdiv, use_triton_template
 
 from .mm_common import addmm_epilogue, mm_args, mm_configs, mm_options
 
-from ..._utils_internal import USE_MACA
+from ..._utils_internal import USE_HPCC
 
 aten = torch.ops.aten
 
@@ -94,7 +94,7 @@ def tuned_bmm(mat1, mat2, *, layout=None):
     # options to tune from
     choices = [aten_bmm.bind((mat1, mat2), layout)]
     if use_triton_template(layout):
-        if USE_MACA:    # force to use triton in maca
+        if USE_HPCC:    # force to use triton in hpcc
             choices = []
         for config in mm_configs():
             choices.append(
@@ -116,7 +116,7 @@ def tuned_baddbmm(inp, mat1, mat2, *, alpha=1, beta=1, layout=None):
     # options to tune from
     choices = [aten_baddbmm.bind((inp, mat1, mat2), layout, alpha=alpha, beta=beta)]
     if use_triton_template(layout):
-        if USE_MACA:    # force to use triton in maca
+        if USE_HPCC:    # force to use triton in hpcc
             choices = []
         for config in mm_configs():
             choices.append(

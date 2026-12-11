@@ -678,15 +678,15 @@ std::string generateKernel(
   env.s("RuntimeHeader", R"()");
 #endif
 #endif
-#if defined(USE_MACA)
+#if defined(USE_HPCC)
   if (use_cuda && has_half_tensor) {
     env.s("RuntimeHeader", R"(
-#include <mcr/mc_runtime.h>
-#include <maca_fp16.h>
+#include <mcr/hc_runtime.h>
+#include <hpcc_fp16.h>
 )");
   } else if (use_cuda) {
     env.s("RuntimeHeader", R"(
-#include <mcr/mc_runtime.h>
+#include <mcr/hc_runtime.h>
 )");
   }
 #endif

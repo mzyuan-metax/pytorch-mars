@@ -14,5 +14,5 @@ filelock
 networkx
 jinja2
 
-# maca required
+# hpcc required
 cmake

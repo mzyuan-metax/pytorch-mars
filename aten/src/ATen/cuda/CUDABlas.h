@@ -56,7 +56,7 @@ void gemm<double>(CUDABLAS_GEMM_ARGTYPES(double));
 template <>
 void gemm<float>(CUDABLAS_GEMM_ARGTYPES(float));
 
-#if defined(USE_MACA)
+#if defined(USE_HPCC)
 void gemm_int8(char transa, char transb, int64_t m, int64_t n, int64_t k, int32_t alpha, const int8_t *a, int64_t lda, const int8_t *b, int64_t ldb, int32_t beta, int32_t *c, int64_t ldc);
 #endif
 
@@ -73,7 +73,7 @@ void gemm<at::Half>(CUDABLAS_GEMM_ARGTYPES(at::Half));
 template <>
 void gemm<at::BFloat16>(CUDABLAS_GEMM_ARGTYPES(at::BFloat16));
 
-#if !defined(USE_ROCM) && !defined(_MSC_VER) && !defined(USE_MACA) 
+#if !defined(USE_ROCM) && !defined(_MSC_VER) && !defined(USE_HPCC) 
 enum GEMMAndBiasActivationEpilogue {
   None,
   RELU,
@@ -111,7 +111,7 @@ inline void bgemm(CUDABLAS_BGEMM_ARGTYPES(Dtype)) {
   AT_ERROR("at::cuda::blas::bgemm: not implemented for ", typeid(Dtype).name());
 }
 
-#if defined(USE_MACA)
+#if defined(USE_HPCC)
 void bgemm_int8(char transa, char transb, int64_t m, int64_t n, int64_t k, int32_t alpha,    \
       const int8_t *a, int64_t lda, int64_t stridea,                                           \
       const int8_t *b, int64_t ldb, int64_t strideb,                                           \

@@ -51,4 +51,4 @@ USE_GLOBAL_DEPS = True
 # _C.so with RTLD_GLOBAL during the call to dlopen.
 USE_RTLD_GLOBAL_WITH_LIBTORCH = False
 
-USE_MACA = True if os.getenv('MACA_PATH') else False    # here use MACA_PATH as use mxcc label
+USE_HPCC = True if os.getenv('HPCC_PATH') else False    # here use HPCC_PATH as use htcc label

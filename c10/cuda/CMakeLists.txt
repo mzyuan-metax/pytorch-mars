@@ -50,8 +50,8 @@ torch_cuda_based_add_library(c10_cuda ${C10_CUDA_SRCS} ${C10_CUDA_HEADERS})
 set(CUDA_LINK_LIBRARIES_KEYWORD)
 # If building shared library, set dllimport/dllexport proper.
 target_compile_options(c10_cuda PRIVATE "-DC10_CUDA_BUILD_MAIN_LIB")
-if(USE_MACA)
-  target_compile_options(c10_cuda PRIVATE "-DUSE_MACA")
+if(USE_HPCC)
+  target_compile_options(c10_cuda PRIVATE "-DUSE_HPCC")
   target_compile_options(c10_cuda PRIVATE "-DNV_ARCH_A100")
 endif()
 # Enable hidden visibility if compiler supports it.
@@ -86,13 +86,13 @@ if(MSVC AND C10_CUDA_BUILD_SHARED_LIBS)
   install(FILES $<TARGET_PDB_FILE:c10_cuda> DESTINATION lib OPTIONAL)
 endif()
 
-if(MACA_BUILD_MONOLITHIC_TORCH_CUDA_LIB)
+if(HPCC_BUILD_MONOLITHIC_TORCH_CUDA_LIB)
   torch_cuda_based_add_library(c10_cuda_static STATIC ${C10_CUDA_SRCS} ${C10_CUDA_HEADERS})
   set(CUDA_LINK_LIBRARIES_KEYWORD)
   # If building shared library, set dllimport/dllexport proper.
   target_compile_options(c10_cuda_static PRIVATE "-DC10_CUDA_BUILD_MAIN_LIB")
-  if(USE_MACA)
-    target_compile_options(c10_cuda_static PRIVATE "-DUSE_MACA")
+  if(USE_HPCC)
+    target_compile_options(c10_cuda_static PRIVATE "-DUSE_HPCC")
     target_compile_options(c10_cuda_static PRIVATE "-DNV_ARCH_A100")
   endif()
   # Enable hidden visibility if compiler supports it.

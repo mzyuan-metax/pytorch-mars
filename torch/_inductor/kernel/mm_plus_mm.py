@@ -11,7 +11,7 @@ from ..utils import use_triton_template
 from ..virtualized import V
 from .mm_common import mm_args, mm_grid, mm_options
 
-from ..._utils_internal import USE_MACA
+from ..._utils_internal import USE_HPCC
 
 aten = torch.ops.aten
 
@@ -112,7 +112,7 @@ mm_plus_mm_template = TritonTemplate(
 def mm_configs():
     import triton
 
-    if USE_MACA:    # reduce the number of configs to speed up test
+    if USE_HPCC:    # reduce the number of configs to speed up test
         return [
             triton.Config(
                 {"BLOCK_M": 32, "BLOCK_N": 32, "BLOCK_K": 16}, num_stages=1, num_warps=2
@@ -171,7 +171,7 @@ def tuned_mm_plus_mm(mat1, mat2, mat3, mat4, *, layout=None):
     # options to tune from
     choices = [aten_mm_plus_mm.bind((mat1, mat2, mat3, mat4), layout)]
     if use_triton_template(layout):
-        if USE_MACA:    # force to use triton in maca
+        if USE_HPCC:    # force to use triton in hpcc
             choices = []
         for config in mm_configs():
             choices.append(

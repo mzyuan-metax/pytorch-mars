@@ -34,8 +34,8 @@ std::vector<Tensor> foreach_binary_op(TensorList tensors, const Scalar& scalar) 
     tensor_lists.emplace_back(std::move(vec_res));
 
     using opmath_t = at::opmath_type<T>;
-    bool is_opt = at::maca::get_maca_enable_fast_multitensorapply() && at::cuda::currentStreamCaptureStatus() == at::cuda::CaptureStatus::None;
-    if (maca_likely(is_opt)) {
+    bool is_opt = at::hpcc::get_hpcc_enable_fast_multitensorapply() && at::cuda::currentStreamCaptureStatus() == at::cuda::CaptureStatus::None;
+    if (hpcc_likely(is_opt)) {
        multi_tensor_apply_opt<2>(tensor_lists,
                           BinaryOpScalarFunctorOpt<T,
                                                 /* depth */ 2,
@@ -61,8 +61,8 @@ void foreach_binary_op_(TensorList tensors, const Scalar& scalar) {
     tensor_lists.emplace_back(tensors.vec());
 
     using opmath_t = at::opmath_type<T>;
-    bool is_opt = at::maca::get_maca_enable_fast_multitensorapply() && at::cuda::currentStreamCaptureStatus() == at::cuda::CaptureStatus::None;
-    if (maca_likely(is_opt)) {
+    bool is_opt = at::hpcc::get_hpcc_enable_fast_multitensorapply() && at::cuda::currentStreamCaptureStatus() == at::cuda::CaptureStatus::None;
+    if (hpcc_likely(is_opt)) {
       multi_tensor_apply_opt<1>(tensor_lists,
                           BinaryOpScalarFunctorOpt<T,
                                                 /* depth */ 1,

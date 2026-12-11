@@ -36,7 +36,7 @@ from torch.multiprocessing import current_process, get_context
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 
-USE_MACA = True if os.getenv("MACA_PATH") else False
+USE_HPCC = True if os.getenv("HPCC_PATH") else False
 
 try:
     # using tools/ to optimize test run.
@@ -361,7 +361,7 @@ SLOW_TEST_THRESHOLD = 300
 
 DISTRIBUTED_TESTS_CONFIG = {}
 
-if USE_MACA:
+if USE_HPCC:
     # the path to save the report
     EXPORT_REPORT_FILE = None
 
@@ -441,7 +441,7 @@ def print_to_stderr(message):
     print(message, file=sys.stderr)
 
 
-if USE_MACA:
+if USE_HPCC:
     # Dictionary matching test modules (in TESTS) to lists of test cases (within that test_module) that would be run when
     # options.run_specified_test_cases is enabled.
     # For example:
@@ -480,7 +480,7 @@ def get_executable_command(options, allow_pytest, disable_coverage=False):
     if options.coverage and not disable_coverage:
         executable = ["coverage", "run", "--parallel-mode", "--source=torch"]
     else:
-        if USE_MACA:
+        if USE_HPCC:
             executable = [sys.executable]
         else:
             executable = [sys.executable, "-bb"]
@@ -503,7 +503,7 @@ def run_test(
     env=None,
 ) -> int:
     maybe_set_hip_visible_devies()
-    if USE_MACA:
+    if USE_HPCC:
         extra_unittest_args = None
     unittest_args = options.additional_unittest_args.copy()
     if options.verbose:
@@ -531,7 +531,7 @@ def run_test(
         options, allow_pytest=not extra_unittest_args
     )
 
-    if USE_MACA:
+    if USE_HPCC:
         if options.run_specified_test_cases:
             unittest_args.extend(get_test_case_args(test_module, "pytest" in executable))
 
@@ -539,10 +539,10 @@ def run_test(
     # in `if __name__ == '__main__': `. So call `python test_*.py` instead.
     argv = [test_module + ".py"] + unittest_args
 
-    if USE_MACA:
+    if USE_HPCC:
         if options.pytest and options.export_report_path:
             global EXPORT_REPORT_FILE
-            xml_name = f"maca_test_{datetime.now().strftime('%Y-%m-%d-%H-%M-%S')}.xml"
+            xml_name = f"hpcc_test_{datetime.now().strftime('%Y-%m-%d-%H-%M-%S')}.xml"
             EXPORT_REPORT_FILE = os.path.join(os.getcwd(), options.export_report_path, xml_name)
             argv.extend(["--junit-xml", EXPORT_REPORT_FILE])
 
@@ -1134,7 +1134,7 @@ def parse_args():
             "Use 'all' to execute all doctests or specify a specific "
             "doctest to run")
     )
-    if USE_MACA:
+    if USE_HPCC:
         parser.add_argument(
             "--run-specified-test-cases",
             nargs="?",
@@ -1231,7 +1231,7 @@ def must_serial(file: str) -> bool:
 
 
 def get_selected_tests(options):
-    if USE_MACA:
+    if USE_HPCC:
         if options.run_specified_test_cases:
             if options.use_specified_test_cases_by == "include":
                 options.include = list(SPECIFIED_TEST_CASES_DICT.keys())
@@ -1443,7 +1443,7 @@ def parse_xml_report():
 def main():
     options = parse_args()
 
-    if USE_MACA:
+    if USE_HPCC:
         # test_times_filename = options.export_past_test_times
         # if test_times_filename:
         #     print(
@@ -1463,7 +1463,7 @@ def main():
             )
 
     selected_tests = get_selected_tests(options)
-    test_directory = os.getenv("PYTORCH_MACA_TEST_DIRECTORY") if os.getenv("PYTORCH_MACA_TEST_DIRECTORY") else str(REPO_ROOT / "test")
+    test_directory = os.getenv("PYTORCH_HPCC_TEST_DIRECTORY") if os.getenv("PYTORCH_HPCC_TEST_DIRECTORY") else str(REPO_ROOT / "test")
 
     if options.verbose:
         print_to_stderr("Selected tests:\n {}".format("\n ".join(selected_tests)))
@@ -1480,7 +1480,7 @@ def main():
         get_test_case_configs(dirpath=test_directory)
 
     failure_messages = []
-    if not USE_MACA:
+    if not USE_HPCC:
         # parallel = in parallel with other files
         # serial = this file on it's own.  The file might still be run in parallel with itself (ex test_ops)
         selected_tests_parallel = [x for x in selected_tests if not must_serial(x)]
@@ -1502,7 +1502,7 @@ def main():
             return False
 
     try:
-        if not USE_MACA:
+        if not USE_HPCC:
             os.environ['PARALLEL_TESTING'] = '1'
             for test in selected_tests_parallel:
                 options_clone = copy.deepcopy(options)
@@ -1536,7 +1536,7 @@ def main():
                 raise RuntimeError(err_message)
             print_to_stderr(err_message)
     finally:
-        if not USE_MACA:
+        if not USE_HPCC:
             pool.terminate()
             pool.join()
 
@@ -1552,7 +1552,7 @@ def main():
                 if not PYTORCH_COLLECT_COVERAGE:
                     cov.html_report()
 
-        if USE_MACA:
+        if USE_HPCC:
             # save report to csv
             if EXPORT_REPORT_FILE is not None and os.path.exists(EXPORT_REPORT_FILE):
                 parse_xml_report()

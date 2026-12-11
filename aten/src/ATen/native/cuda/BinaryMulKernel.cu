@@ -51,10 +51,10 @@ void opmath_symmetric_gpu_kernel_with_scalars_arity3(TensorIteratorBase& iter, c
   }
 
   if (iter.ninputs() == 2) {
-    gpu_kernel_maca_arity2(iter, BinaryFunctor<scalar_t, scalar_t, return_t, func_t>(f));
+    gpu_kernel_hpcc_arity2(iter, BinaryFunctor<scalar_t, scalar_t, return_t, func_t>(f));
   } else {
     AUnaryFunctor<scalar_t, scalar_t, return_t, func_t> unary_f(f, scalar_val);
-    gpu_kernel_maca_arity1(iter, unary_f);
+    gpu_kernel_hpcc_arity1(iter, unary_f);
   }
 }
 

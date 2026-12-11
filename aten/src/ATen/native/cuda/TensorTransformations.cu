@@ -166,7 +166,7 @@ Tensor roll_cuda(const Tensor& self, IntArrayRef shifts, IntArrayRef dims) {
   if( start < 0 ) start = start + size;
   auto total_dims = in_tensor.dim();
   
-  bool env = at::maca::get_maca_disable_opt_roll();
+  bool env = at::hpcc::get_hpcc_disable_opt_roll();
   int64_t pos_dim = dim;
   if (pos_dim < 0) pos_dim += total_dims;
   int64_t last_dim = in_tensor.size(total_dims-1);
@@ -175,7 +175,7 @@ Tensor roll_cuda(const Tensor& self, IntArrayRef shifts, IntArrayRef dims) {
                 && N >= 12845056;
   bool opt_cond1 = in_tensor.scalar_type() == at::kHalf ||
                    in_tensor.scalar_type() == at::kBFloat16;
-  if (maca_likely(!env) && opt_cond0 && opt_cond1) {
+  if (hpcc_likely(!env) && opt_cond0 && opt_cond1) {
     const int vec_size = 8;
     const int MAX_BLOCK_SIZE = 512;
     const int grid0 = ((N / vec_size) + MAX_BLOCK_SIZE -1) / MAX_BLOCK_SIZE;

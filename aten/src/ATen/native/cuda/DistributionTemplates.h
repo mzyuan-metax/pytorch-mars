@@ -34,8 +34,8 @@ const uint32_t grid_size_bound = 4;
 // used in calculating philox offset.
 const uint32_t curand4_engine_calls = 4;
 
-#ifdef USE_MACA
-  #include "maca_kernels/DistributionTemplates_opt.cuh"
+#ifdef USE_HPCC
+  #include "hpcc_kernels/DistributionTemplates_opt.cuh"
 #endif
 
 // utility function that calculates proper philox_offset
@@ -136,9 +136,9 @@ void distribution_nullary_kernel(at::TensorIteratorBase& iter,
     return;
   }
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
   char *a100_value = getenv("PYTORCH_ENABLE_SAME_RAND_A100");
-  bool disable_exponsional_opt = at::maca::get_maca_disable_expontial_opt();
+  bool disable_exponsional_opt = at::hpcc::get_hpcc_disable_expontial_opt();
   bool opt_expon = a100_value == nullptr && !disable_exponsional_opt &&
                    iter.is_trivial_1d() && iter.is_contiguous() &&
                    (sizeof(scalar_t) == 4 || sizeof(scalar_t) == 2) &&
@@ -189,7 +189,7 @@ void distribution_nullary_kernel(at::TensorIteratorBase& iter,
   char* out_data = (char*)iter.data_ptr(0);
   auto stream = at::cuda::getCurrentCUDAStream();
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
   if (opt_expon) {
     distribution_elementwise_grid_stride_kernel_opt<scalar_t, accscalar_t, 4><<<grid, block, 0, stream>>>(
         (scalar_t*)out_data,

@@ -20,9 +20,9 @@ namespace {
 // Global stream state and constants
 static c10::once_flag init_flag;
 static DeviceIndex num_gpus = -1;
-// maca max streams size per process is 256, set streams per pool to 16 
+// hpcc max streams size per process is 256, set streams per pool to 16 
 // to make sure the whole streams num lower than 256
-#ifdef USE_MACA
+#ifdef USE_HPCC
 static constexpr int kStreamsPerPoolBits = 4;
 #else
 static constexpr int kStreamsPerPoolBits = 5;

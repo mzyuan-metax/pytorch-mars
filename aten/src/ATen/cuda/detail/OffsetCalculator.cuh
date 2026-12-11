@@ -13,7 +13,7 @@
 // Operands that share the same shape, but may have different strides.
 // OffsetCalculator iterates the tensor in a column-major order
 
-#if defined(USE_ROCM) || defined(USE_MACA)
+#if defined(USE_ROCM) || defined(USE_HPCC)
 constexpr int MAX_DIMS = 8;
 #else
 constexpr int MAX_DIMS = 25;

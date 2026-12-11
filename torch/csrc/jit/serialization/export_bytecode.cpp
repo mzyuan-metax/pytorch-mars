@@ -394,7 +394,7 @@ mobile::Module jitModuleToMobile(
   debug_handle_cs_ptr_map.insert(
       backend_debug_info_map.begin(), backend_debug_info_map.end());
   
-  #ifndef _MACA_ARM_PLATFORM_FLAG
+  #ifndef _HPCC_ARM_PLATFORM_FLAG
     m.setDebugTable(MobileDebugTable(
         debug_handle_cs_ptr_map.begin(), debug_handle_cs_ptr_map.end()));
   #endif

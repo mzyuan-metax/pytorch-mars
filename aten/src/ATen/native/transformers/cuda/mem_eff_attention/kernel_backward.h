@@ -191,7 +191,7 @@ struct AttentionBackwardKernel {
       ArchTag::kMinComputeCapability >= 80 ||
       (ArchTag::kMinComputeCapability >= 70 &&
        cutlass::sizeof_bits<scalar_t>::value <= 16);
-#ifdef USE_MACA
+#ifdef USE_HPCC
   static constexpr int64_t kWarpSize = 64;
 #else
   static constexpr int64_t kWarpSize = 32;
@@ -1500,7 +1500,7 @@ struct AttentionBackwardKernel {
         "");
     CUTLASS_PRAGMA_UNROLL
     for (int i = 1; i < kNumThreadsPerLine; i *= 2) {
-#ifdef USE_MACA
+#ifdef USE_HPCC
       delta_value = delta_value + __shfl_xor_sync(UINT64_MAX, delta_value, i);
 #else
       delta_value = delta_value + __shfl_xor_sync(0xffffffff, delta_value, i);

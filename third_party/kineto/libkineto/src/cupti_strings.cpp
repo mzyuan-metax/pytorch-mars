@@ -497,7 +497,7 @@ static const char* runtimeCbidNames[] = {
 };
 
 const char* runtimeCbidName(CUpti_CallbackId cbid) {
-#ifdef USE_MACA
+#ifdef USE_HPCC
   char const *mcruntimeCbidNames;
   mcptiActivityGetApiName(CUPTI_ACTIVITY_KIND_RUNTIME, cbid, &mcruntimeCbidNames);
   return mcruntimeCbidNames;

@@ -85,7 +85,7 @@ struct AttentionKernel {
   static_assert(kKeysPerBlock % 32 == 0, "");
   static constexpr int64_t kNumWarpsPerBlock =
       kQueriesPerBlock * kKeysPerBlock / (32 * 32);
-#ifdef USE_MACA
+#ifdef USE_HPCC
   static constexpr int64_t kWarpSize = 64;
 #else
   static constexpr int64_t kWarpSize = 32;

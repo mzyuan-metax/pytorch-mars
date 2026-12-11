@@ -35,11 +35,11 @@ std::vector<Tensor> foreach_pointwise_op(TensorList input, TensorList tensors1, 
     tensor_lists.emplace_back(tensors1.vec());
     tensor_lists.emplace_back(tensors2.vec());
     tensor_lists.emplace_back(std::move(vec_res));
-    bool is_opt = at::maca::get_maca_enable_fast_multitensorapply() && at::cuda::currentStreamCaptureStatus() == at::cuda::CaptureStatus::None;
+    bool is_opt = at::hpcc::get_hpcc_enable_fast_multitensorapply() && at::cuda::currentStreamCaptureStatus() == at::cuda::CaptureStatus::None;
 
     AT_DISPATCH_ALL_TYPES_AND_COMPLEX_AND2(kHalf, kBFloat16, input[0].scalar_type(), "foreach_pointwise_op_cuda", [&]() {
         using opmath_t = at::opmath_type<scalar_t>;
-    if (maca_likely(is_opt)) {
+    if (hpcc_likely(is_opt)) {
             multi_tensor_apply_opt<4>(tensor_lists,
                               PointwiseOpScalarFunctorOpt<scalar_t,
                                                        /* depth */ 4,
@@ -67,11 +67,11 @@ void foreach_pointwise_op_(TensorList input, TensorList tensors1, TensorList ten
     tensor_lists.emplace_back(input.vec());
     tensor_lists.emplace_back(tensors1.vec());
     tensor_lists.emplace_back(tensors2.vec());
-    bool is_opt = at::maca::get_maca_enable_fast_multitensorapply() && at::cuda::currentStreamCaptureStatus() == at::cuda::CaptureStatus::None;
+    bool is_opt = at::hpcc::get_hpcc_enable_fast_multitensorapply() && at::cuda::currentStreamCaptureStatus() == at::cuda::CaptureStatus::None;
 
     AT_DISPATCH_ALL_TYPES_AND_COMPLEX_AND2(kHalf, kBFloat16, input[0].scalar_type(), "foreach_pointwise_op__cuda", [&]() {
         using opmath_t = at::opmath_type<scalar_t>;
-        if (maca_likely(is_opt)) {
+        if (hpcc_likely(is_opt)) {
             multi_tensor_apply_opt<3>(tensor_lists,
                               PointwiseOpScalarFunctorOpt<scalar_t,
                                                        /* depth */ 3,
@@ -98,11 +98,11 @@ void foreach_pointwise_op_(TensorList input, TensorList tensors1, TensorList ten
     tensor_lists.emplace_back(input.vec());
     tensor_lists.emplace_back(tensors1.vec());
     tensor_lists.emplace_back(tensors2.vec());
-    bool is_opt = at::maca::get_maca_enable_fast_multitensorapply() && at::cuda::currentStreamCaptureStatus() == at::cuda::CaptureStatus::None;
+    bool is_opt = at::hpcc::get_hpcc_enable_fast_multitensorapply() && at::cuda::currentStreamCaptureStatus() == at::cuda::CaptureStatus::None;
 
     AT_DISPATCH_ALL_TYPES_AND_COMPLEX_AND2(kHalf, kBFloat16, input[0].scalar_type(), "foreach_pointwise_op__cuda", [&]() {
         using opmath_t = at::opmath_type<scalar_t>;
-        if (maca_likely(is_opt)) {
+        if (hpcc_likely(is_opt)) {
             multi_tensor_apply_opt<3, opmath_t>(tensor_lists,
                                         scalars,
                                         PointwiseOpScalarListFunctorOpt<scalar_t,
@@ -136,11 +136,11 @@ std::vector<Tensor> foreach_pointwise_op(TensorList input, TensorList tensors1, 
     tensor_lists.emplace_back(tensors1.vec());
     tensor_lists.emplace_back(tensors2.vec());
     tensor_lists.emplace_back(std::move(vec_res));
-    bool is_opt = at::maca::get_maca_enable_fast_multitensorapply() && at::cuda::currentStreamCaptureStatus() == at::cuda::CaptureStatus::None;
+    bool is_opt = at::hpcc::get_hpcc_enable_fast_multitensorapply() && at::cuda::currentStreamCaptureStatus() == at::cuda::CaptureStatus::None;
 
     AT_DISPATCH_ALL_TYPES_AND_COMPLEX_AND2(kHalf, kBFloat16, input[0].scalar_type(), "foreach_pointwise_op_cuda", [&]() {
         using opmath_t = at::opmath_type<scalar_t>;
-        if (maca_likely(is_opt)) {
+        if (hpcc_likely(is_opt)) {
             multi_tensor_apply_opt<4, opmath_t>(tensor_lists,
                                         scalars,
                                         PointwiseOpScalarListFunctorOpt<scalar_t,

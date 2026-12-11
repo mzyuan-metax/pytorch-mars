@@ -18,8 +18,8 @@
 #include <ATen/ops/avg_pool2d_backward_native.h>
 #endif
 
-#ifdef USE_MACA
-#include "maca_kernels/AveragePool2d_opt.cuh"
+#ifdef USE_HPCC
+#include "hpcc_kernels/AveragePool2d_opt.cuh"
 #endif
 
 namespace at::native {
@@ -386,7 +386,7 @@ TORCH_IMPL_FUNC(avg_pool2d_backward_out_cuda) (
   const int padH = safe_downcast<int, int64_t>(padding[0]);
   const int padW = padding.size() == 1 ? padH : safe_downcast<int, int64_t>(padding[1]);
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
   const auto memory_format = MemoryFormat::Contiguous;
 #else
   const auto memory_format = input_.suggest_memory_format();
@@ -413,8 +413,8 @@ TORCH_IMPL_FUNC(avg_pool2d_backward_out_cuda) (
   bool use_divisor = divisor_override.has_value();
   const auto divisor_override_value = use_divisor ? divisor_override.value() : 0;
 
-#ifdef USE_MACA
-  if(maca_unlikely(at::maca::get_maca_enable_avgpool_backward_info())){
+#ifdef USE_HPCC
+  if(hpcc_unlikely(at::hpcc::get_hpcc_enable_avgpool_backward_info())){
     printf("Avgpool Backward: Channels:%ld, Input H:%ld W:%ld, PooledOut H:%ld W:%ld, Kernel kH:%d kW:%d, Stride dH:%d dW:%d, Pad pH:%d pW:%d\n",
           nInputPlane, inputHeight, inputWidth, outputHeight, outputWidth, kH, kW, dH, dW, padH, padW);
   }
@@ -448,10 +448,10 @@ TORCH_IMPL_FUNC(avg_pool2d_backward_out_cuda) (
           break;
         }
         case MemoryFormat::Contiguous: {
-#ifdef USE_MACA
+#ifdef USE_HPCC
           gradInput.unsafeGetTensorImpl()->empty_tensor_restride(MemoryFormat::Contiguous);
-          bool get_maca_disable_avgpool_backward_opt = at::maca::get_maca_disable_avgpool_backward_opt();
-          if ( maca_likely(!get_maca_disable_avgpool_backward_opt) && 
+          bool get_hpcc_disable_avgpool_backward_opt = at::hpcc::get_hpcc_disable_avgpool_backward_opt();
+          if ( hpcc_likely(!get_hpcc_disable_avgpool_backward_opt) && 
               (sizeof(scalar_t)==2 || sizeof(scalar_t)==4) && 
               kH == dH && kW == dW && padH == 0 && padW == 0 && inputHeight % kH == 0 && inputWidth % kW == 0 &&
               (reinterpret_cast<uintptr_t>(gradInput_data) % 4 == 0) &&

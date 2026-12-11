@@ -130,7 +130,7 @@ struct MediumRadixSort {
       case 1024:
       case 512:
       case 256:
-#ifdef USE_MACA
+#ifdef USE_HPCC
       HANDLE_CASE(1024, 16);
 #else
       HANDLE_CASE(1024, 32);
@@ -138,7 +138,7 @@ struct MediumRadixSort {
         break;
       case 128:
       case 64:
-#ifdef USE_MACA
+#ifdef USE_HPCC
       HANDLE_CASE(128, 2);
 #else
       HANDLE_CASE(128, 4);

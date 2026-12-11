@@ -21,8 +21,8 @@ version_tuple getCompileVersion() {
 }
 
 version_tuple getRuntimeVersion() {
-// mcPyTorch always uses the compiled cudnn version
-#if !defined(USE_STATIC_CUDNN) && !defined(USE_MACA)
+// hcPyTorch always uses the compiled cudnn version
+#if !defined(USE_STATIC_CUDNN) && !defined(USE_HPCC)
   auto version = cudnnGetVersion();
   auto major = version / 1000;
   auto minor = (version % 1000) / 100;
@@ -34,7 +34,7 @@ version_tuple getRuntimeVersion() {
 }
 
 size_t getVersionInt() {
-#if !defined(USE_STATIC_CUDNN) && !defined(USE_MACA)
+#if !defined(USE_STATIC_CUDNN) && !defined(USE_HPCC)
   return cudnnGetVersion();
 #else
   return CUDNN_VERSION;

@@ -15,7 +15,7 @@
 #include <ATen/cuda/detail/IndexUtils.cuh>
 #include <ATen/native/cuda/Loops.cuh>
 #include <ATen/native/cuda/block_reduce.cuh>
-#include <ATen/native/cuda/maca_kernels/group_norm_kernel_opt.cuh>
+#include <ATen/native/cuda/hpcc_kernels/group_norm_kernel_opt.cuh>
 
 #ifndef AT_PER_OPERATOR_HEADERS
 #include <ATen/Functions.h>
@@ -448,7 +448,7 @@ __global__ void GammaBetaBackwardCUDAKernel2(
   T_ACC sum1 = g_shared[threadIdx.x][threadIdx.y];
   T_ACC sum2 = b_shared[threadIdx.x][threadIdx.y];
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
   // blockDim.x < C10_WARP_SIZE
   sum1 = cuda_utils::WarpXReduceSum<T_ACC>(sum1);
   sum2 = cuda_utils::WarpXReduceSum<T_ACC>(sum2);
@@ -473,7 +473,7 @@ __global__ void GammaBetaBackwardCUDAKernel2(
   sum1 = g_shared[threadIdx.x][threadIdx.y + blockDim.y];
   sum2 = b_shared[threadIdx.x][threadIdx.y + blockDim.y];
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
   // blockDim.x < C10_WARP_SIZE
   sum1 = cuda_utils::WarpXReduceSum<T_ACC>(sum1);
   sum2 = cuda_utils::WarpXReduceSum<T_ACC>(sum2);
@@ -575,7 +575,7 @@ bool y_can_vectorized(int64_t HxW,
     uint64_t addr = reinterpret_cast<uint64_t>(ptr);
     return addr % alignment == 0;
   }; 
-#ifdef USE_MACA
+#ifdef USE_HPCC
   int alignment = sizeof(T) < 4 ? 4 : sizeof(T);
 #else
   int alignment = vec_size * sizeof(T);
@@ -600,7 +600,7 @@ void GroupNormKernelImplInternal(
   TORCH_CHECK(X.numel() == N * C * HxW);
   TORCH_CHECK(!gamma.defined() || gamma.numel() == C);
   TORCH_CHECK(!beta.defined() || beta.numel() == C);
-  if (maca_unlikely(at::maca::get_maca_print_group_norm_shape())) {
+  if (hpcc_unlikely(at::hpcc::get_hpcc_print_group_norm_shape())) {
     print_group_norm_info<T>(N, C, HxW, group, "forward");
   }
   if (N == 0) {
@@ -671,7 +671,7 @@ void GroupNormKernelImplInternal(
                     .add_owned_input(a.view({N * C, 1}))
                     .add_owned_input(b.view({N * C, 1}))
                     .build();
-    gpu_kernel_maca_arity3(iter, [] GPU_LAMBDA(T x, T_ACC a, T_ACC b) -> T {
+    gpu_kernel_hpcc_arity3(iter, [] GPU_LAMBDA(T x, T_ACC a, T_ACC b) -> T {
       return a * static_cast<T_ACC>(x) + b;
     });
   }
@@ -860,7 +860,7 @@ void GroupNormBackwardKernelImplInternal(
   TORCH_CHECK(rstd.numel() == N * G);
   TORCH_CHECK(!gamma.defined() || gamma.numel() == C);
   cudaStream_t cuda_stream = at::cuda::getCurrentCUDAStream();
-  if (maca_unlikely(at::maca::get_maca_print_group_norm_shape())) {
+  if (hpcc_unlikely(at::hpcc::get_hpcc_print_group_norm_shape())) {
     print_group_norm_info<T>(N, C, HxW, group, "backward");
   }
   if (N == 0) {
@@ -919,7 +919,7 @@ void GroupNormBackwardKernelImplInternal(
                         .add_owned_input(rstd.view({N, G, 1}))
                         .add_owned_input(gamma.view({1, G, D}))
                         .build();
-        gpu_kernel_maca_arity2(iter, [] GPU_LAMBDA(T rstd, T gamma) -> T_ACC {
+        gpu_kernel_hpcc_arity2(iter, [] GPU_LAMBDA(T rstd, T gamma) -> T_ACC {
           return static_cast<T_ACC>(rstd) * static_cast<T_ACC>(gamma);
         });
       }
@@ -952,7 +952,7 @@ void GroupNormBackwardKernelImplInternal(
                         .add_owned_input(c2.view({N * G, 1, 1}))
                         .add_owned_input(c3.view({N * G, 1, 1}))
                         .build();
-        gpu_kernel_maca_arity5(
+        gpu_kernel_hpcc_arity5(
             iter, [] GPU_LAMBDA(T dy, T x, T_ACC c1, T_ACC c2, T_ACC c3) -> T {
               return c1 * static_cast<T_ACC>(dy) + c2 * static_cast<T_ACC>(x) +
                   c3;

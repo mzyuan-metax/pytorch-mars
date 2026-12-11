@@ -11,7 +11,7 @@
 
 // cublasLT was introduced in CUDA 10.1 but we enable only for 11.1 that also
 // added bf16 support
-#if !defined(USE_ROCM) && !defined(_MSC_VER) && !defined(USE_MACA)
+#if !defined(USE_ROCM) && !defined(_MSC_VER) && !defined(USE_HPCC)
 #include <cublasLt.h>
 #endif
 
@@ -183,7 +183,7 @@ cublasStatus_t cublasGemmStridedBatchedExFix(cublasHandle_t &handle,
     CUDABLAS_NONNEGINT_CHECK(bgemm<Dtype>, num_batches);  \
   } while (0)
 
-#if defined(USE_MACA)
+#if defined(USE_HPCC)
 void bgemm_int8(char transa, char transb, int64_t m, int64_t n, int64_t k, int32_t alpha,    \
       const int8_t *a, int64_t lda, int64_t stridea,                                           \
       const int8_t *b, int64_t ldb, int64_t strideb,                                           \
@@ -195,7 +195,7 @@ void bgemm_int8(char transa, char transb, int64_t m, int64_t n, int64_t k, int32
   cublasOperation_t opb = _cublasOpFromChar(transb);
   _cublasAdjustLdLevel3(transa, transb, m, n, k, &lda, &ldb, &ldc);
 
-  if (maca_unlikely(at::maca::get_maca_enable_gemm_api_info())) {
+  if (hpcc_unlikely(at::hpcc::get_hpcc_enable_gemm_api_info())) {
     printf("[cublasGemmStridedBatchedExFix] opa: %d, opa: %d, m: %ld, n: %ld, k: %ld, alpha: %f, Atype: %d, lda: %ld, stridea: %ld, Btype: %d, ldb: %ld, strideb: %ld, beta: %f, Ctype: %d, ldc: %ld, stridec: %ld, batchCount: %ld, computeType: %d, algo: %d\n",
             opa, opb, m, n, k, alpha, CUDA_R_8I, lda, stridea, CUDA_R_8I, ldb, strideb, beta, CUDA_R_32I, ldc, stridec, num_batches, CUDA_R_32I, CUBLAS_GEMM_DEFAULT_TENSOR_OP);
   }
@@ -217,7 +217,7 @@ void bgemm<double>(CUDABLAS_BGEMM_ARGTYPES(double)) {
   cublasOperation_t opb = _cublasOpFromChar(transb);
   _cublasAdjustLdLevel3(transa, transb, m, n, k, &lda, &ldb, &ldc);
   BGEMM_CHECK_ARGVALUES(double);
-  if (maca_unlikely(at::maca::get_maca_enable_gemm_api_info())) {
+  if (hpcc_unlikely(at::hpcc::get_hpcc_enable_gemm_api_info())) {
     printf("[cublasDgemmStridedBatched] opa: %d, opa: %d, m: %ld, n: %ld, k: %ld, alpha: %f, lda: %ld, stridea: %ld, ldb: %ld, strideb: %ld, beta: %f, ldc: %ld, stridec: %ld, num_batches: %ld\n",
             opa, opb, m, n, k, alpha, lda, stridea, ldb, strideb, beta, ldc, stridec, num_batches);
   }
@@ -234,7 +234,7 @@ void bgemm<float>(CUDABLAS_BGEMM_ARGTYPES(float)) {
   cublasOperation_t opb = _cublasOpFromChar(transb);
   _cublasAdjustLdLevel3(transa, transb, m, n, k, &lda, &ldb, &ldc);
   BGEMM_CHECK_ARGVALUES(float);
-  if (maca_unlikely(at::maca::get_maca_enable_gemm_api_info())) {
+  if (hpcc_unlikely(at::hpcc::get_hpcc_enable_gemm_api_info())) {
     printf("[cublasSgemmStridedBatched] opa: %d, opa: %d, m: %ld, n: %ld, k: %ld, alpha: %f, lda: %ld, stridea: %ld, ldb: %ld, strideb: %ld, beta: %f, ldc: %ld, stridec: %ld, num_batches: %ld\n",
             opa, opb, m, n, k, alpha, lda, stridea, ldb, strideb, beta, ldc, stridec, num_batches);
   }
@@ -298,7 +298,7 @@ void bgemm<at::Half>(CUDABLAS_BGEMM_ARGTYPES(at::Half)) {
 #else
   cudaDeviceProp* prop = at::cuda::getCurrentDeviceProperties();
   if (prop->major >= 5){
-    if (maca_unlikely(at::maca::get_maca_enable_gemm_api_info())) {
+    if (hpcc_unlikely(at::hpcc::get_hpcc_enable_gemm_api_info())) {
       printf("[cublasGemmStridedBatchedExFix] opa: %d, opa: %d, m: %ld, n: %ld, k: %ld, alpha: %f, Atype: %d, lda: %ld, stridea: %ld, Btype: %d, ldb: %ld, strideb: %ld, beta: %f, Ctype: %d, ldc: %ld, stridec: %ld, batchCount: %ld, computeType: %d, algo: %d\n",
               opa, opb, m, n, k, falpha, CUDA_R_16F, lda, stridea, CUDA_R_16F, ldb, strideb, fbeta, CUDA_R_16F, ldc, stridec, num_batches, CUDA_R_32F, CUBLAS_GEMM_DEFAULT_TENSOR_OP);
     }
@@ -310,7 +310,7 @@ void bgemm<at::Half>(CUDABLAS_BGEMM_ARGTYPES(at::Half)) {
       num_batches, CUDA_R_32F, CUBLAS_GEMM_DEFAULT_TENSOR_OP));
   } else {
     for (const auto i : c10::irange(num_batches)) {
-      if (maca_unlikely(at::maca::get_maca_enable_gemm_api_info())) {
+      if (hpcc_unlikely(at::hpcc::get_hpcc_enable_gemm_api_info())) {
         printf("[at::cuda::blas::gemm<at::Half>] transa: %d, transb: %d, m: %ld, n: %ld, k: %ld, alpha: %f, lda: %ld, stridea: %ld, ldb: %ld, strideb: %ld, beta: %f, ldc: %ld, stridec: %ld, num_batches: %ld\n",
                 transa, transb, m, n, k, alpha, lda, stridea, ldb, strideb, beta, ldc, stridec, num_batches);
       }
@@ -338,7 +338,7 @@ void bgemm<at::BFloat16>(CUDABLAS_BGEMM_ARGTYPES(at::BFloat16)) {
   _cublasAdjustLdLevel3(transa, transb, m, n, k, &lda, &ldb, &ldc);
 
   #if !defined(USE_ROCM)
-    if (maca_unlikely(at::maca::get_maca_enable_gemm_api_info())) {
+    if (hpcc_unlikely(at::hpcc::get_hpcc_enable_gemm_api_info())) {
       printf("[cublasGemmStridedBatchedExFix] opa: %d, opa: %d, m: %ld, n: %ld, k: %ld, alpha: %f, Atype: %d, lda: %ld, stridea: %ld, Btype: %d, ldb: %ld, strideb: %ld, beta: %f, Ctype: %d, ldc: %ld, stridec: %ld, batchCount: %ld, computeType: %d, algo: %d\n",
               opa, opb, m, n, k, falpha, CUDA_R_16BF, lda, stridea, CUDA_R_16BF, ldb, strideb, fbeta, CUDA_R_16BF, ldc, stridec, num_batches, CUDA_R_32F, CUBLAS_GEMM_DEFAULT_TENSOR_OP);
     }
@@ -368,7 +368,7 @@ void gemm<double>(CUDABLAS_GEMM_ARGTYPES(double)) {
   cublasOperation_t opb = _cublasOpFromChar(transb);
   _cublasAdjustLdLevel3(transa, transb, m, n, k, &lda, &ldb, &ldc);
   GEMM_CHECK_ARGVALUES(double);
-  if (maca_unlikely(at::maca::get_maca_enable_gemm_api_info())) {
+  if (hpcc_unlikely(at::hpcc::get_hpcc_enable_gemm_api_info())) {
     printf("[cublasDgemm] opa: %d, opa: %d, m: %ld, n: %ld, k: %ld, alpha: %f, lda: %ld, ldb: %ld, beta: %f, ldc: %ld\n",
             opa, opb, m, n, k, alpha, lda, ldb, beta, ldc);
   }
@@ -385,7 +385,7 @@ void gemm<float>(CUDABLAS_GEMM_ARGTYPES(float)) {
   cublasOperation_t opb = _cublasOpFromChar(transb);
   _cublasAdjustLdLevel3(transa, transb, m, n, k, &lda, &ldb, &ldc);
   GEMM_CHECK_ARGVALUES(float);
-  if (maca_unlikely(at::maca::get_maca_enable_gemm_api_info())) {
+  if (hpcc_unlikely(at::hpcc::get_hpcc_enable_gemm_api_info())) {
     printf("[cublasSgemm] opa: %d, opb: %d, m: %ld, n: %ld, k: %ld, alpha: %f, lda: %ld, ldb: %ld, beta: %f, ldc: %ld\n",
               opa, opb, m, n, k, alpha, lda, ldb, beta, ldc);
   }
@@ -393,7 +393,7 @@ void gemm<float>(CUDABLAS_GEMM_ARGTYPES(float)) {
       handle, opa, opb, m, n, k, &alpha, a, lda, b, ldb, &beta, c, ldc));
 }
 
-#if defined(USE_MACA)
+#if defined(USE_HPCC)
 void gemm_int8(char transa, char transb, int64_t m, int64_t n, int64_t k, int32_t alpha, const int8_t *a, int64_t lda, const int8_t *b, int64_t ldb, int32_t beta, int32_t *c, int64_t ldc) {
   // See Note [Writing Nondeterministic Operations]
   globalContext().alertCuBLASConfigNotDeterministic();
@@ -402,7 +402,7 @@ void gemm_int8(char transa, char transb, int64_t m, int64_t n, int64_t k, int32_
   cublasOperation_t opb = _cublasOpFromChar(transb);
   _cublasAdjustLdLevel3(transa, transb, m, n, k, &lda, &ldb, &ldc);
   GEMM_CHECK_ARGVALUES(int8_t);
-  if (maca_unlikely(at::maca::get_maca_enable_gemm_api_info())) {
+  if (hpcc_unlikely(at::hpcc::get_hpcc_enable_gemm_api_info())) {
    printf("[cublasGemmEx int8_t] opa: %d, opb: %d, m: %ld, n: %ld, k: %ld, alpha: %d, Atype: %d, lda: %ld, Btype: %d, ldb: %ld, beta: %d, Ctype: %d, ldc: %ld, computeType: %d, algo: %d\n",
               opa, opb, m, n, k, alpha, CUDA_R_8I, lda, CUDA_R_8I, ldb, beta, CUDA_R_32I, ldc, CUDA_R_32I, CUBLAS_GEMM_DFALT_TENSOR_OP);
   }
@@ -513,7 +513,7 @@ void gemm<at::Half>(CUDABLAS_GEMM_ARGTYPES(at::Half)) {
     }
     // Disallow fp16 reductions that could lead to unexpected overflow issues.
     TORCH_CUDABLAS_CHECK(cublasSetMathMode(handle, cublas_flags));
-    if (maca_unlikely(at::maca::get_maca_enable_gemm_api_info())) {
+    if (hpcc_unlikely(at::hpcc::get_hpcc_enable_gemm_api_info())) {
       printf("[cublasGemmEx] opa: %d, opa: %d, m: %ld, n: %ld, k: %ld, alpha: %f, Atype: %d, lda: %ld, Btype: %d, ldb: %ld, beta: %f, Ctype: %d, ldc: %ld, computeType: %d, algo: %d\n",
               opa, opb, m, n, k, falpha, CUDA_R_16F, lda, CUDA_R_16F, ldb, fbeta, CUDA_R_16F, ldc, CUDA_R_32F, CUBLAS_GEMM_DFALT_TENSOR_OP);
     }
@@ -539,7 +539,7 @@ void gemm<at::Half>(CUDABLAS_GEMM_ARGTYPES(at::Half)) {
         CUBLAS_GEMM_DFALT_TENSOR_OP));
     TORCH_CUDABLAS_CHECK(cublasSetMathMode(handle, CUBLAS_DEFAULT_MATH));
   } else {
-    if (maca_unlikely(at::maca::get_maca_enable_gemm_api_info())) {
+    if (hpcc_unlikely(at::hpcc::get_hpcc_enable_gemm_api_info())) {
       printf("[cublasSgemmEx] opa: %d, opa: %d, m: %ld, n: %ld, k: %ld, alpha: %f, Atype: %d, lda: %ld, Btype: %d, ldb: %ld, beta: %f, Ctype: %d, ldc: %ld\n",
               opa, opb, m, n, k, falpha, CUDA_R_16F, lda, CUDA_R_16F, ldb, fbeta, CUDA_R_16F, ldc);
     }
@@ -619,7 +619,7 @@ void gemm<at::BFloat16>(CUDABLAS_GEMM_ARGTYPES(at::BFloat16)) {
     cublas_flags = static_cast<cublasMath_t>(cublas_flags | CUBLAS_MATH_DISALLOW_REDUCED_PRECISION_REDUCTION);
   }
   TORCH_CUDABLAS_CHECK(cublasSetMathMode(handle, cublas_flags));
-  if (maca_unlikely(at::maca::get_maca_enable_gemm_api_info())) {
+  if (hpcc_unlikely(at::hpcc::get_hpcc_enable_gemm_api_info())) {
     printf("[cublasGemmEx] opa: %d, opb: %d, m: %ld, n: %ld, k: %ld, alpha: %f, Atype: %d, lda: %ld, Btype: %d, ldb: %ld, beta: %f, Ctype: %d, ldc: %ld, computeType: %d, algo: %d\n",
             opa, opb, m, n, k, falpha, CUDA_R_16BF, lda, CUDA_R_16BF, ldb, fbeta, CUDA_R_16BF, ldc, CUDA_R_32F, CUBLAS_GEMM_DFALT_TENSOR_OP);
   }
@@ -647,7 +647,7 @@ void gemm<at::BFloat16>(CUDABLAS_GEMM_ARGTYPES(at::BFloat16)) {
 }
 #endif // !defined(USE_ROCM)
 
-#if !defined(USE_ROCM) && !defined(_MSC_VER) && !defined(USE_MACA) 
+#if !defined(USE_ROCM) && !defined(_MSC_VER) && !defined(USE_HPCC) 
 
 namespace {
 // Following the pattern of CuSparseDescriptor

@@ -46,7 +46,7 @@ void topk_impl_loop(
     }
 
     // we want nan to be sorted as top for numpy compatibility
-    bool enable_cpu_topk_stable_sort = at::maca::get_maca_enable_cpu_topk_stable_sort();
+    bool enable_cpu_topk_stable_sort = at::hpcc::get_hpcc_enable_cpu_topk_stable_sort();
     if (enable_cpu_topk_stable_sort) {
       if (use_partial_sort) {
         if (largest) {

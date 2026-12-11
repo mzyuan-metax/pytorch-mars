@@ -325,13 +325,13 @@ static inline at::MemoryFormat cudnn_conv_suggest_memory_format(const at::Tensor
   auto weight_memory_format = weight.suggest_memory_format();
   auto weight_ndim = weight.ndimension();
   
-  bool enable_conv2d_nhwc = at::maca::get_maca_enable_conv2d_nhwc();
-  if (maca_unlikely(enable_conv2d_nhwc) && weight_ndim == 4) {
+  bool enable_conv2d_nhwc = at::hpcc::get_hpcc_enable_conv2d_nhwc();
+  if (hpcc_unlikely(enable_conv2d_nhwc) && weight_ndim == 4) {
     return at::MemoryFormat::ChannelsLast;
   }
 
-  bool enable_conv_nhwc_c_1 = at::maca::get_maca_enable_conv_nhwc_c_1();
-  if (maca_unlikely(enable_conv_nhwc_c_1) && weight_ndim == 4 && input.size(1)==1 && weight.size(1)==1) {
+  bool enable_conv_nhwc_c_1 = at::hpcc::get_hpcc_enable_conv_nhwc_c_1();
+  if (hpcc_unlikely(enable_conv_nhwc_c_1) && weight_ndim == 4 && input.size(1)==1 && weight.size(1)==1) {
     return at::MemoryFormat::ChannelsLast;
   }
   

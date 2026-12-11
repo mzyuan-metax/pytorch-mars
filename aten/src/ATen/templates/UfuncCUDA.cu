@@ -161,7 +161,7 @@ else if (iter.is_cpu_scalar(1)) {
 else {
   // gpu_kernel(iter, CUDAFunctor_add<scalar_t>((alpha).to<opmath_t>()));
   if (iter.ninputs() == 2) {
-    gpu_kernel_maca_arity2(iter, CUDAFunctor_add<scalar_t>((alpha).to<opmath_t>()));
+    gpu_kernel_hpcc_arity2(iter, CUDAFunctor_add<scalar_t>((alpha).to<opmath_t>()));
   } else {
     gpu_kernel(iter, CUDAFunctor_add<scalar_t>((alpha).to<opmath_t>()));
   }
@@ -206,7 +206,7 @@ else if (iter.is_cpu_scalar(1)) {
 else {
   // gpu_kernel(iter, CUDAFunctor_add<scalar_t>((alpha).to<opmath_t>()));
   if (iter.ninputs() == 2) {
-    gpu_kernel_maca_arity2(iter, CUDAFunctor_add<scalar_t>((alpha).to<opmath_t>()));
+    gpu_kernel_hpcc_arity2(iter, CUDAFunctor_add<scalar_t>((alpha).to<opmath_t>()));
   } else {
     gpu_kernel(iter, CUDAFunctor_add<scalar_t>((alpha).to<opmath_t>()));
   }
@@ -231,7 +231,7 @@ else if (iter.is_cpu_scalar(1)) {
 else {
   // gpu_kernel(iter, CUDAFunctor_add<scalar_t>((alpha).to<opmath_t>()));
   if (iter.ninputs() == 2) {
-    gpu_kernel_maca_arity2(iter, CUDAFunctor_add<scalar_t>((alpha).to<opmath_t>()));
+    gpu_kernel_hpcc_arity2(iter, CUDAFunctor_add<scalar_t>((alpha).to<opmath_t>()));
   } else {
     gpu_kernel(iter, CUDAFunctor_add<scalar_t>((alpha).to<opmath_t>()));
   }
@@ -296,7 +296,7 @@ else if (iter.is_cpu_scalar(1)) {
 else {
   // gpu_kernel(iter, CUDAFunctor_add<scalar_t>((alpha).to<opmath_t>()));
   if (iter.ninputs() == 2) {
-    gpu_kernel_maca_arity2(iter, CUDAFunctor_add<scalar_t>((alpha).to<opmath_t>()));
+    gpu_kernel_hpcc_arity2(iter, CUDAFunctor_add<scalar_t>((alpha).to<opmath_t>()));
   } else {
     gpu_kernel(iter, CUDAFunctor_add<scalar_t>((alpha).to<opmath_t>()));
   }
@@ -321,7 +321,7 @@ else if (iter.is_cpu_scalar(1)) {
 else {
   // gpu_kernel(iter, CUDAFunctor_add<scalar_t>((alpha).to<opmath_t>()));
   if (iter.ninputs() == 2) {
-    gpu_kernel_maca_arity2(iter, CUDAFunctor_add<scalar_t>((alpha).to<opmath_t>()));
+    gpu_kernel_hpcc_arity2(iter, CUDAFunctor_add<scalar_t>((alpha).to<opmath_t>()));
   } else {
     gpu_kernel(iter, CUDAFunctor_add<scalar_t>((alpha).to<opmath_t>()));
   }

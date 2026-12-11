@@ -1749,7 +1749,7 @@ class TestCudaFuser(JitTestCase):
     def test_norm(self):
         output_elements = 10000
         # channel_sizes = [67, 457, 1024, 4096]
-        # 67 will fail in maca
+        # 67 will fail in hpcc
         channel_sizes = [457, 1024, 4096]
 
         with torch.backends.cudnn.flags(enabled=False):
@@ -1762,7 +1762,7 @@ class TestCudaFuser(JitTestCase):
                         self._norm_helper(x, torch.float32, "cuda", 1e-4, is_batch_norm_else_instance_norm)
 
     @skipIfRocm
-    @unittest.skip("out of memory in maca")
+    @unittest.skip("out of memory in hpcc")
     @unittest.skipIf(is_pre_volta(), "reduction not supported in pre volta device")
     @unittest.skipIf(not RUN_NVFUSER, "requires CUDA")
     @unittest.skipIf(GRAPH_EXECUTOR != ProfilingMode.PROFILING,
@@ -1786,7 +1786,7 @@ class TestCudaFuser(JitTestCase):
     def test_norm_half(self):
         output_elements = 10000
         # channel_sizes = [67, 457, 1024, 4096]
-        # 67 will fail in maca
+        # 67 will fail in hpcc
         channel_sizes = [457, 1024, 4096]
 
         with torch.backends.cudnn.flags(enabled=False):
@@ -1807,7 +1807,7 @@ class TestCudaFuser(JitTestCase):
     def test_norm_bfloat(self):
         output_elements = 10000
         # channel_sizes = [67, 457, 1024, 4096]
-        # 67 will fail in maca
+        # 67 will fail in hpcc
         channel_sizes = [457, 1024, 4096]
 
         with torch.backends.cudnn.flags(enabled=False):

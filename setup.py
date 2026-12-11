@@ -1102,8 +1102,8 @@ def main():
         'include/ATen/native/cpu/*.h',
         'include/ATen/native/cuda/*.h',
         'include/ATen/native/cuda/*.cuh',
-        'include/ATen/native/cuda/maca_kernels/*.h',
-        'include/ATen/native/cuda/maca_kernels/*.cuh',
+        'include/ATen/native/cuda/hpcc_kernels/*.h',
+        'include/ATen/native/cuda/hpcc_kernels/*.cuh',
         'include/ATen/native/hip/*.h',
         'include/ATen/native/hip/*.cuh',
         'include/ATen/native/quantized/*.h',
@@ -1242,7 +1242,7 @@ def main():
         'packaged/ATen/native/*',
         'packaged/ATen/templates/*',
     ]
-    macatools_package_data = [
+    hpcctools_package_data = [
         'accuracy/*'
     ]
     setup(
@@ -1261,12 +1261,12 @@ def main():
         package_data={
             'torch': torch_package_data,
             'torchgen': torchgen_package_data,
-            'maca_tools': macatools_package_data,
+            'hpcc_tools': hpcctools_package_data,
             'caffe2': [
                 'python/serialized_test/data/operator_test/*.zip',
             ],
         },
-        author='Metax PyTorch Team',
+        author='Mars PyTorch Team',
         author_email='',
         python_requires='>={}'.format(python_min_version_str),
         # PyPI package information.

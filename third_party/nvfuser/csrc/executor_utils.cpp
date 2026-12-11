@@ -40,14 +40,14 @@
 #include <nvfuser_resources/warp.h>
 #include <nvfuser_resources/welford.h>
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
 #include <nvfuser_resources/array_rocm.h>
 #include <nvfuser_resources/bf16_support_rocm.h>
 #include <nvfuser_resources/block_sync_default_rocm.h>
 #include <nvfuser_resources/warp_rocm.h>
 #endif
 
-#ifndef USE_MACA
+#ifndef USE_HPCC
 #include <cuda_occupancy.h>
 #endif
 
@@ -62,7 +62,7 @@ namespace executor_utils {
 std::string kernelPreamble() {
   std::stringstream ss;
 
-#ifndef USE_MACA
+#ifndef USE_HPCC
   ss << nvfuser_resources::fp16_support_cu;
   ss << nvfuser_resources::bf16_support_cu;
 #else
@@ -87,7 +87,7 @@ std::string kernelPreamble() {
   // Base classes and helpers
   ss << nvfuser_resources::tensor_cu;
   ss << nvfuser_resources::type_traits_cu;
-#ifndef USE_MACA
+#ifndef USE_HPCC
   ss << nvfuser_resources::array_cu;
 #else
   ss << nvfuser_resources::array_rocm_cu;
@@ -101,7 +101,7 @@ std::string kernelPreamble() {
   if (std::getenv("PYTORCH_NVFUSER_USE_BLOCK_SYNC_ATOMIC")) {
     ss << nvfuser_resources::block_sync_atomic_cu;
   } else {
-#ifndef USE_MACA
+#ifndef USE_HPCC
     ss << nvfuser_resources::block_sync_default_cu;
 #else
     ss << nvfuser_resources::block_sync_default_rocm_cu;
@@ -115,7 +115,7 @@ std::string kernelPreamble() {
   ss << nvfuser_resources::grid_broadcast_cu;
   ss << nvfuser_resources::broadcast_cu;
   ss << nvfuser_resources::welford_cu;
-#ifndef USE_MACA
+#ifndef USE_HPCC
   ss << nvfuser_resources::warp_cu;
   ss << nvfuser_resources::tensorcore_cu;
   ss << nvfuser_resources::memory_cu;
@@ -995,7 +995,7 @@ std::pair<NvrtcFunction, std::string> nvrtcCompile(
         at::globalContext().getNVRTC().nvrtcDestroyProgram(&program));
   });
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
   std::vector<const char*> args = {"--std=c++17"};
 #if ROCM_VERSION >= 40200
   args.push_back("-hip-pch");
@@ -1027,7 +1027,7 @@ std::pair<NvrtcFunction, std::string> nvrtcCompile(
 #endif
 
   const bool disable_fma = isOptionDisabled(DisableOption::Fma);
-#ifdef USE_MACA
+#ifdef USE_HPCC
   if (disable_fma) {
     TORCH_WARN_ONCE(
         "PYTORCH_CUDA_FUSER_DISABLE_FMA is not supported on ROCm, ignoring");
@@ -1106,7 +1106,7 @@ std::pair<NvrtcFunction, std::string> nvrtcCompile(
     }
   }
 
-#ifndef USE_MACA
+#ifndef USE_HPCC
   // keeping the string outside the loop for lifetime
   std::string max_register_usage = "--maxrregcount=";
   uint32_t max_register = 0;
@@ -1205,7 +1205,7 @@ std::pair<NvrtcFunction, std::string> nvrtcCompile(
 
   NvrtcFunction compiled_kernel_;
 
-#ifndef USE_MACA
+#ifndef USE_HPCC
 
 #if CUDA_VERSION >= 11010
   if (isDebugDumpEnabled(DebugDumpOption::Ptx)) {

@@ -54,8 +54,8 @@ template <typename scalar_t, template<class> class Op> std::vector<Tensor> forea
     tensor_lists.emplace_back(std::move(vec_res));
 
     using opmath_t = typename at::opmath_type<scalar_t>;
-    bool is_opt = at::maca::get_maca_enable_fast_multitensorapply() && at::cuda::currentStreamCaptureStatus() == at::cuda::CaptureStatus::None;
-    if (maca_likely(is_opt)) {
+    bool is_opt = at::hpcc::get_hpcc_enable_fast_multitensorapply() && at::cuda::currentStreamCaptureStatus() == at::cuda::CaptureStatus::None;
+    if (hpcc_likely(is_opt)) {
         multi_tensor_apply_opt<2>(tensor_lists,
                           UnaryOpFunctorOpt<scalar_t,
                                          /* depth */ 2,
@@ -78,8 +78,8 @@ template <typename scalar_t, template<class> class Op> void foreach_unary_op_(Te
     std::vector<std::vector<at::Tensor>> tensor_lists;
     tensor_lists.emplace_back(tensors.vec());
     using opmath_t = typename at::opmath_type<scalar_t>;
-    bool is_opt = at::maca::get_maca_enable_fast_multitensorapply() && at::cuda::currentStreamCaptureStatus() == at::cuda::CaptureStatus::None;
-    if (maca_likely(is_opt)) {
+    bool is_opt = at::hpcc::get_hpcc_enable_fast_multitensorapply() && at::cuda::currentStreamCaptureStatus() == at::cuda::CaptureStatus::None;
+    if (hpcc_likely(is_opt)) {
         multi_tensor_apply_opt<1>(tensor_lists,
                           UnaryOpFunctorOpt<scalar_t,
                                          /* depth */ 1,
@@ -338,10 +338,10 @@ void foreach_tensor_zero_cuda_(TensorList tensors) {
 
     std::vector<std::vector<at::Tensor>> tensor_lists;
     tensor_lists.emplace_back(tensors.vec());
-    bool is_opt = at::maca::get_maca_enable_fast_multitensorapply() && at::cuda::currentStreamCaptureStatus() == at::cuda::CaptureStatus::None;
+    bool is_opt = at::hpcc::get_hpcc_enable_fast_multitensorapply() && at::cuda::currentStreamCaptureStatus() == at::cuda::CaptureStatus::None;
 
     AT_DISPATCH_FLOATING_AND_COMPLEX_TYPES_AND2(ScalarType::Half, ScalarType::BFloat16, tensors[0].scalar_type(), "foreach_zero_cuda_", [&]() {
-        if (maca_likely(is_opt)) {
+        if (hpcc_likely(is_opt)) {
             multi_tensor_apply_opt<1>(tensor_lists,
                               ZeroFunctorOpt<scalar_t,
                                           /* depth */ 1,

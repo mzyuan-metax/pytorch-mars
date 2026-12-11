@@ -122,7 +122,7 @@ C10_HOST_DEVICE inline double cauchy(double val, double median, double sigma) {
  * Transforms uniformly distributed `val` between 0.0 and 1.0 to
  * exponentialy distributed with `lambda` parameter of the distribution.
  */
-#ifdef USE_MACA
+#ifdef USE_HPCC
 template <typename T,
 typename std::enable_if<std::is_same<T, float>::value, int>::type = 0>
 C10_HOST_DEVICE inline T exponential(T val, T lambda) {
@@ -136,7 +136,7 @@ C10_HOST_DEVICE inline T exponential(T val, T lambda) {
 }
 #endif
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
 template <typename T,
 typename std::enable_if<!std::is_same<T, float>::value, int>::type = 0>
 #else

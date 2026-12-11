@@ -26,7 +26,7 @@ void glu_kernel(TensorIteratorBase& iter) {
     kHalf, kBFloat16, iter.dtype(), "glu_cuda", 
     [&]() {
       using opmath_t = at::opmath_type<scalar_t>;
-      gpu_kernel_maca_arity2(iter, [] GPU_LAMBDA(scalar_t a_, scalar_t b_) -> scalar_t {
+      gpu_kernel_hpcc_arity2(iter, [] GPU_LAMBDA(scalar_t a_, scalar_t b_) -> scalar_t {
         const opmath_t a = a_;
         const opmath_t b = b_;
         const opmath_t one = opmath_t(1);
@@ -36,7 +36,7 @@ void glu_kernel(TensorIteratorBase& iter) {
     },
     [&]() {
       using opmath_t = at::opmath_type<scalar_t>;
-      gpu_kernel_maca_arity2(iter, [] GPU_LAMBDA(scalar_t a_, scalar_t b_) -> scalar_t {
+      gpu_kernel_hpcc_arity2(iter, [] GPU_LAMBDA(scalar_t a_, scalar_t b_) -> scalar_t {
         const opmath_t a = a_;
         const opmath_t b = b_;
         const opmath_t one = opmath_t(1);

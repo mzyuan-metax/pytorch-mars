@@ -88,16 +88,16 @@ static const std::string& defineComplexTypes() {
 std::string FusionExecutor::getStructuredCode(const std::string& kernel) {
   // generating cuda code;
   std::string code = "";
-#ifdef USE_MACA
-  code += std::string("#include <mcr/mc_runtime.h>\n") +
-      std::string("#include <maca_bfloat16.h>\n") +
-      std::string("#include <maca_fp16.h>\n");
+#ifdef USE_HPCC
+  code += std::string("#include <mcr/hc_runtime.h>\n") +
+      std::string("#include <hpcc_bfloat16.h>\n") +
+      std::string("#include <hpcc_fp16.h>\n");
   code += std::string("#pragma clang force_cuda_host_device begin\n");
 #endif
   code += std::string("namespace ") + FusionExecutor::kernelNamespace() +
       " {\n" + defineIntegerTypes() + defineIndexMode(options_.index_mode) +
       defineComplexTypes() + executor_utils::kernelPreamble() + kernel + "}\n";
-#ifdef USE_MACA
+#ifdef USE_HPCC
   code += std::string("#pragma clang force_cuda_host_device end\n");
 #endif
 
@@ -234,7 +234,7 @@ void FusionExecutor::compileFusion(
       options_.device.is_cuda(), "Provided device to CUDA fuser is the CPU.");
   auto properties = at::cuda::getDeviceProperties(options_.device.index());
   configured_device_smem_ = properties->sharedMemPerBlock;
-#ifndef USE_MACA
+#ifndef USE_HPCC
   device_smem_limit_ = properties->sharedMemPerBlockOptin;
 #else
   // don't know if rocm supports opt-in shared memory reconfiguration
@@ -333,7 +333,7 @@ void FusionExecutor::compileFusion(
   TORCH_INTERNAL_ASSERT(
       fusion_id_ > 0, "failed to assign a fusion_id_ after compilation.");
 
-#ifndef USE_MACA
+#ifndef USE_HPCC
   // The driver API call requires an int argument.
   int max_dynamic_smem = 0;
   AT_CUDA_DRIVER_CHECK(at::globalContext().getNVRTC().cuFuncGetAttribute(
@@ -503,10 +503,10 @@ uint64_t FusionExecutor::computeSharedMemory(
         const uint64_t data_size = dataTypeSize(smem_alloc->buffer()->dtype());
         // Add padding to align dynamic shared memory
         if (align_padding) {
-#ifndef USE_MACA
+#ifndef USE_HPCC
           const int align_size = 16; // always align to 16B/128b.
 #else
-          const int align_size = 8; // see codegen.cpp for MACA
+          const int align_size = 8; // see codegen.cpp for HPCC
 #endif
           total = ceilDiv(total, align_size) * align_size;
         }
@@ -1086,7 +1086,7 @@ std::vector<at::Tensor> FusionExecutor::runFusion(
     }
 
     if (kernel()->summary().has_cooperative_grid_reduction) {
-#ifndef USE_MACA
+#ifndef USE_HPCC
       int num_blocks_per_SM = -1;
       at::globalContext().getNVRTC().cuOccupancyMaxActiveBlocksPerMultiprocessor(
           &num_blocks_per_SM,
@@ -1117,7 +1117,7 @@ std::vector<at::Tensor> FusionExecutor::runFusion(
               ->multiProcessorCount);
 #else
       TORCH_INTERNAL_ASSERT(
-          false, "Cross grid communication not supported with MACA.");
+          false, "Cross grid communication not supported with HPCC.");
 #endif
     }
 
@@ -1258,7 +1258,7 @@ std::vector<at::Tensor> FusionExecutor::runFusion(
   if (execute_kernel_) {
     if (maybe_available_dynamic_smem_.has_value() &&
         size_t(launch_params_.smem()) > maybe_available_dynamic_smem_.value()) {
-#ifndef USE_MACA
+#ifndef USE_HPCC
       // Increase limit of dynamic shared memory if needed.
       AT_CUDA_DRIVER_CHECK(at::globalContext().getNVRTC().cuFuncSetAttribute(
           compiled_kernel_.function,
@@ -1266,7 +1266,7 @@ std::vector<at::Tensor> FusionExecutor::runFusion(
           launch_params_.smem()));
 #else
       TORCH_INTERNAL_ASSERT(
-          false, "cuFuncSetAttribute not supported with MACA.");
+          false, "cuFuncSetAttribute not supported with HPCC.");
 #endif
     }
     if (!kernel()->summary().has_cooperative_grid_reduction) {
@@ -1284,7 +1284,7 @@ std::vector<at::Tensor> FusionExecutor::runFusion(
           args.getBuffer(),
           nullptr));
     } else {
-#ifndef USE_MACA
+#ifndef USE_HPCC
       FUSER_PERF_SCOPE("ExecutorRunFusion::cuLaunchCooperativeKernel");
       AT_CUDA_DRIVER_CHECK(
           at::globalContext().getNVRTC().cuLaunchCooperativeKernel(
@@ -1300,7 +1300,7 @@ std::vector<at::Tensor> FusionExecutor::runFusion(
               args.getBuffer()));
 #else
       TORCH_INTERNAL_ASSERT(
-          false, "Cross grid communication not supported with MACA.");
+          false, "Cross grid communication not supported with HPCC.");
 #endif
     }
   }

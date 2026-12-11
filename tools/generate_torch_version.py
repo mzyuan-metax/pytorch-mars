@@ -43,8 +43,8 @@ def get_torch_version(sha: Optional[str] = None) -> str:
     pytorch_root = Path(__file__).parent.parent
     version = open(pytorch_root / "version.txt", "r").read().strip()
 
-    if os.getenv("PYTORCH_MACA_VERSION"):
-        version += "+metax" + os.getenv("PYTORCH_MACA_VERSION")
+    if os.getenv("PYTORCH_HPCC_VERSION"):
+        version += "+mars" + os.getenv("PYTORCH_HPCC_VERSION")
     elif os.getenv("PYTORCH_BUILD_VERSION"):
         assert os.getenv("PYTORCH_BUILD_NUMBER") is not None
         build_number = int(os.getenv("PYTORCH_BUILD_NUMBER", ""))

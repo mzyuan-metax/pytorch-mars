@@ -41,7 +41,7 @@ class LoadingNvfuserLibrary {
 #else
     library_name += "libnvfuser_codegen.so";
 #endif
-#ifndef MACA_BUILD_MONOLITHIC_TORCH_CUDA_LIB
+#ifndef HPCC_BUILD_MONOLITHIC_TORCH_CUDA_LIB
     try {
       nvfuserLib_ = std::make_shared<at::DynamicLibrary>(library_name.c_str());
     } catch (const c10::DynamicLibraryError& e) {

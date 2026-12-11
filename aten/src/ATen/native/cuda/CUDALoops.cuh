@@ -41,24 +41,24 @@
 #include <c10/core/ScalarType.h>
 #include <c10/util/TypeCast.h>
 #include <c10/util/C++17.h>
-#ifdef USE_MACA
-#include "maca_kernels/loop_utils.h"
+#ifdef USE_HPCC
+#include "hpcc_kernels/loop_utils.h"
 #endif
 
 
 #ifdef __NVCC__
 #define ASSERT_HOST_DEVICE_LAMBDA(type)
-#if defined(TORCH_MACA_LAMBDA)
+#if defined(TORCH_HPCC_LAMBDA)
   static_assert(__nv_is_extended_host_device_lambda_closure_type(type), \
                 #type " must be a __host__ __device__ lambda")
-#endif  // TORCH_MACA_LAMBDA
+#endif  // TORCH_HPCC_LAMBDA
 #else
 #define ASSERT_HOST_DEVICE_LAMBDA(type)
 #endif
 
-#ifdef USE_MACA
-#define kTileDimMacaT 64
-#define kBlockRowsMacaT 8
+#ifdef USE_HPCC
+#define kTileDimHpccT 64
+#define kBlockRowsHpccT 8
 
 namespace at { namespace native {
 
@@ -103,7 +103,7 @@ __global__ void vectorized_elementwise_kernel(int N, func_t f, array_t data) {
   }
 }
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
 template<int nt, int vt, typename return_t, typename func_t, typename array_t, int narity,
 typename std::enable_if<narity!=0, int>::type = 0>
 C10_LAUNCH_BOUNDS_1(nt)
@@ -194,17 +194,17 @@ __global__ void unrolled_elementwise_kernel(int N, func_t f, array_t data,
   elementwise_kernel_helper(f, policy);
 }
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
 template<typename func_t, typename array_t>
 static inline void launch_vectorized_kernel(int64_t N, const func_t& f, array_t data) {
   TORCH_INTERNAL_ASSERT(N > 0 && N <= std::numeric_limits<int32_t>::max());
   using traits = function_traits<func_t>;
   using res_t = typename traits::result_type;
   constexpr int narity = traits::arity;
-  bool disable_nullary_opt = at::maca::get_maca_disable_vectorized_elementwise_nullary_opt();
+  bool disable_nullary_opt = at::hpcc::get_hpcc_disable_vectorized_elementwise_nullary_opt();
 
   // when arity == 0 and type is half or float
-  if (narity == 0 && (sizeof(res_t) == 2 || sizeof(res_t) == 4) && maca_likely(!disable_nullary_opt) && N>=1024*64) {
+  if (narity == 0 && (sizeof(res_t) == 2 || sizeof(res_t) == 4) && hpcc_likely(!disable_nullary_opt) && N>=1024*64) {
     // fixed block size here
     constexpr int block_size = 1024;
     int vec_size = sizeof(res_t) > 2 ? 4 : 8;
@@ -276,10 +276,10 @@ static inline void launch_vectorized_kernel_arity1(int64_t N, const func_t& f, a
   using res_t = typename traits::result_type;
   using arg0 = typename traits::template arg<0>::type;
 
-  bool disable_onenary_opt = at::maca::get_maca_disable_vectorized_elementwise_unary_opt();
+  bool disable_onenary_opt = at::hpcc::get_hpcc_disable_vectorized_elementwise_unary_opt();
 
   if (sizeof(res_t) == sizeof(arg0) && (sizeof(res_t) == 2 || sizeof(res_t) == 4) && 
-      N == 64 * 1024 * 1024 && maca_likely(!disable_onenary_opt)) {
+      N == 64 * 1024 * 1024 && hpcc_likely(!disable_onenary_opt)) {
     constexpr int block_size = 512;
     int vec_size = sizeof(res_t) > 2 ? 4 : 8;
     while (N % vec_size != 0){
@@ -377,7 +377,7 @@ __global__ void elementwise_kernel(int N, func_t f) {
   }
 }
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
 template<int nt, int vt, typename res_t , typename arg0_t, typename func_t, typename index_t, typename stride_t>
 C10_LAUNCH_BOUNDS_2(nt, 4)
 __global__ void elementwise_kernel_1_1(
@@ -658,11 +658,11 @@ __global__ void elementwise_kernel_4_1(
   }
 }
 
-#define MACA_FETCH_AND_CAST_CASE_ARITY1(type, scalartype)                             \
+#define HPCC_FETCH_AND_CAST_CASE_ARITY1(type, scalartype)                             \
   case ScalarType::scalartype:                                                        \
     result = f(c10::convert<arg0_t>(*reinterpret_cast<type*>(data1 + offsets[1])));
 
-#define MACA_CAST_AND_STORE(type, scalartype)                             \
+#define HPCC_CAST_AND_STORE(type, scalartype)                             \
   case ScalarType::scalartype:                                                        \
     *(type*)out = c10::convert<type>(result);
 
@@ -866,9 +866,9 @@ void gpu_kernel_impl(TensorIteratorBase& iter, const func_t& f) {
   }
 }
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
 template<int nt, int vt, typename res_t , typename arg0_t, typename func_t, typename index_t, typename stride_t>
-static void launch_legacy_kernel_maca_1_1(
+static void launch_legacy_kernel_hpcc_1_1(
     int64_t N,
     char* data0, char* data1,
     index_t size0,
@@ -888,7 +888,7 @@ static void launch_legacy_kernel_maca_1_1(
 }
 
 template<int nt, int vt, typename res_t , typename arg0_t, typename func_t, typename index_t, typename stride_t>
-static void launch_legacy_kernel_maca_1_1_cast(
+static void launch_legacy_kernel_hpcc_1_1_cast(
     int64_t N,
     char* data0, char* data1,
     ScalarType st0, ScalarType st1,
@@ -909,7 +909,7 @@ static void launch_legacy_kernel_maca_1_1_cast(
 }
 
 template<int nt, int vt, typename res_t , typename arg0_t, typename func_t, typename index_t, typename stride_t>
-static void launch_legacy_kernel_maca_2_1(
+static void launch_legacy_kernel_hpcc_2_1(
     int64_t N,
     char* data0, char* data1,
     index_t size0, index_t size1,
@@ -931,7 +931,7 @@ static void launch_legacy_kernel_maca_2_1(
 }
 
 template<int nt, int vt, typename res_t , typename arg0_t, typename func_t, typename index_t, typename stride_t>
-static void launch_legacy_kernel_maca_2_1_merge_half(
+static void launch_legacy_kernel_hpcc_2_1_merge_half(
     int64_t N,
     char* data0, char* data1,
     index_t size0, index_t size1,
@@ -964,7 +964,7 @@ static void launch_legacy_kernel_maca_2_1_merge_half(
 
 
 template<int nt, int vt, typename res_t , typename arg0_t, typename func_t, typename index_t, typename stride_t>
-static void launch_legacy_kernel_maca_2_1_input_lowdim_contiuous(
+static void launch_legacy_kernel_hpcc_2_1_input_lowdim_contiuous(
     int64_t N,
     char* data0, char* data1,
     index_t size0, index_t size1,
@@ -992,7 +992,7 @@ static void launch_legacy_kernel_maca_2_1_input_lowdim_contiuous(
 }
 
 template<int nt, int vt, typename res_t , typename arg0_t, typename func_t, typename index_t, typename stride_t>
-static void launch_legacy_kernel_maca_3_1(
+static void launch_legacy_kernel_hpcc_3_1(
     int64_t N,
     char* data0, char* data1,
     index_t size0, index_t size1, index_t size2,
@@ -1014,7 +1014,7 @@ static void launch_legacy_kernel_maca_3_1(
 }
 
 template<int nt, int vt, typename res_t , typename arg0_t, typename func_t, typename index_t, typename stride_t>
-static void launch_legacy_kernel_maca_4_1(
+static void launch_legacy_kernel_hpcc_4_1(
     int64_t N,
     char* data0, char* data1,
     index_t size0, index_t size1, index_t size2, index_t size3,
@@ -1046,32 +1046,32 @@ __global__ void elementwise_kernel_transpose_half(
    TData* Y = reinterpret_cast<TData*>(out);
    arg0_t* X = reinterpret_cast<arg0_t*>(in);
  
-   __shared__ TData tile[kTileDimMacaT][kTileDimMacaT + 2];
+   __shared__ TData tile[kTileDimHpccT][kTileDimHpccT + 2];
    const TIndex n = blockIdx.x / (dh * dw);
    const TIndex k = blockIdx.x % (dh * dw);
    const TIndex r = k / dw;
    const TIndex c = k % dw;
    const int64_t offset = n * H * W;
-   int x = c * kTileDimMacaT + threadIdx.x;
-   int y = r * kTileDimMacaT + threadIdx.y;
+   int x = c * kTileDimHpccT + threadIdx.x;
+   int y = r * kTileDimHpccT + threadIdx.y;
    if (x < W) {
-     for (int i = 0; threadIdx.y + i < kTileDimMacaT && y + i < H; i += kBlockRowsMacaT) {
+     for (int i = 0; threadIdx.y + i < kTileDimHpccT && y + i < H; i += kBlockRowsHpccT) {
         res_t tmp = f(X[offset + (y + i) * W + x]);
         tile[threadIdx.y + i][threadIdx.x] = *reinterpret_cast<TData*>(&tmp);
      }
    }
    __syncthreads();
-   x = r * kTileDimMacaT + threadIdx.x;
-   y = c * kTileDimMacaT + threadIdx.y;
+   x = r * kTileDimHpccT + threadIdx.x;
+   y = c * kTileDimHpccT + threadIdx.y;
    if (x < H) {
-     for (int i = 0; threadIdx.y + i < kTileDimMacaT && y + i < W; i += kBlockRowsMacaT) {
+     for (int i = 0; threadIdx.y + i < kTileDimHpccT && y + i < W; i += kBlockRowsHpccT) {
        Y[offset + (y + i) * H + x] = tile[threadIdx.x][threadIdx.y + i];
      }
    }
 }
 
 template<typename res_t, typename arg0_t, typename func_t, typename index_t>
-static void launch_legacy_kernel_maca_3_1_transpose(
+static void launch_legacy_kernel_hpcc_3_1_transpose(
     int64_t N,
     char* out, char* in,
     index_t batch, index_t H, index_t W,
@@ -1079,16 +1079,16 @@ static void launch_legacy_kernel_maca_3_1_transpose(
   // ndim = 3, arity = 1
   TORCH_INTERNAL_ASSERT(N >= 0 && N <= std::numeric_limits<int32_t>::max());
   if (N == 0) return;
-  const uint32_t dh = (H + kTileDimMacaT - 1) / kTileDimMacaT;
-  const uint32_t dw = (W + kTileDimMacaT - 1) / kTileDimMacaT;
+  const uint32_t dh = (H + kTileDimHpccT - 1) / kTileDimHpccT;
+  const uint32_t dw = (W + kTileDimHpccT - 1) / kTileDimHpccT;
   auto stream = at::cuda::getCurrentCUDAStream();
-  elementwise_kernel_transpose_half<res_t, arg0_t, uint32_t, func_t><<<batch * dh * dw, dim3(kTileDimMacaT, kBlockRowsMacaT), 0, stream>>>(
+  elementwise_kernel_transpose_half<res_t, arg0_t, uint32_t, func_t><<<batch * dh * dw, dim3(kTileDimHpccT, kBlockRowsHpccT), 0, stream>>>(
       out, in, (uint32_t)H, (uint32_t)W, (uint32_t)dh, (uint32_t)dw, f);
   C10_CUDA_KERNEL_LAUNCH_CHECK();
 }
 
 template <typename func_t>
-void gpu_kernel_impl_maca_arity1(TensorIteratorBase& iter, const func_t& f) {
+void gpu_kernel_impl_hpcc_arity1(TensorIteratorBase& iter, const func_t& f) {
   using traits = function_traits<func_t>;
   using arg0_t = typename traits::result_type;
   constexpr int ntensors = traits::arity + 1;
@@ -1117,8 +1117,8 @@ void gpu_kernel_impl_maca_arity1(TensorIteratorBase& iter, const func_t& f) {
         int ndim = iter.ndim();
         assert(narity == 1);
         if (ndim == 1) {
-          get_elementwise_info<narity + 1>(ndim, narity, offset_calc, "p_e_launch_legacy_kernel_maca_1_1", f);
-          launch_legacy_kernel_maca_1_1<128, unroll_factor, arg0_t, typename traits::template arg<0>::type>(
+          get_elementwise_info<narity + 1>(ndim, narity, offset_calc, "p_e_launch_legacy_kernel_hpcc_1_1", f);
+          launch_legacy_kernel_hpcc_1_1<128, unroll_factor, arg0_t, typename traits::template arg<0>::type>(
             numel,
             data[0], data[1],  // data
             offset_calc.sizes_[0].divisor,
@@ -1130,7 +1130,7 @@ void gpu_kernel_impl_maca_arity1(TensorIteratorBase& iter, const func_t& f) {
             dtypes[i] = iter.dtype(i);
           }
 
-          bool disable_2_1_input_lowdim_contiuous = at::maca::get_maca_disable_elementwise_kernel_2_1_input_lowdim_contiuous();
+          bool disable_2_1_input_lowdim_contiuous = at::hpcc::get_hpcc_disable_elementwise_kernel_2_1_input_lowdim_contiuous();
           if (dtypes[0] == ScalarType::Half && dtypes[1] == ScalarType::Half &&
               offset_calc.strides_[0][0] == 2 && offset_calc.strides_[0][1] == 2 &&
               (offset_calc.sizes_[0].divisor == 1280 || offset_calc.sizes_[0].divisor == 2560 || offset_calc.sizes_[0].divisor == 5120) &&
@@ -1139,8 +1139,8 @@ void gpu_kernel_impl_maca_arity1(TensorIteratorBase& iter, const func_t& f) {
               reinterpret_cast<uintptr_t>(data[0]) % 4 == 0 &&
               reinterpret_cast<uintptr_t>(data[1]) % 4 == 0 &&
               is_pow2(offset_calc.sizes_[1].divisor)) {
-            get_elementwise_info<narity + 1>(ndim, narity, offset_calc, "p_e_launch_legacy_kernel_maca_2_1_merge_half", f);
-            launch_legacy_kernel_maca_2_1_merge_half<128, 8, arg0_t, typename traits::template arg<0>::type>(
+            get_elementwise_info<narity + 1>(ndim, narity, offset_calc, "p_e_launch_legacy_kernel_hpcc_2_1_merge_half", f);
+            launch_legacy_kernel_hpcc_2_1_merge_half<128, 8, arg0_t, typename traits::template arg<0>::type>(
               numel,
               data[0], data[1],  // data
               offset_calc.sizes_[0].divisor, offset_calc.sizes_[1].divisor, 
@@ -1153,10 +1153,10 @@ void gpu_kernel_impl_maca_arity1(TensorIteratorBase& iter, const func_t& f) {
                     offset_calc.strides_[1][1] % 4 == 0 && offset_calc.sizes_[0].divisor % 8 == 0 &&
                     reinterpret_cast<uintptr_t>(data[0]) % 4 == 0 &&
                     reinterpret_cast<uintptr_t>(data[1]) % 4 == 0 &&
-                    maca_likely(!disable_2_1_input_lowdim_contiuous)
+                    hpcc_likely(!disable_2_1_input_lowdim_contiuous)
           ) {
-            get_elementwise_info<narity + 1>(ndim, narity, offset_calc, "p_e_launch_legacy_kernel_maca_2_1_input_lowdim_contiuous", f);
-            launch_legacy_kernel_maca_2_1_input_lowdim_contiuous<128, 8, arg0_t, typename traits::template arg<0>::type>(
+            get_elementwise_info<narity + 1>(ndim, narity, offset_calc, "p_e_launch_legacy_kernel_hpcc_2_1_input_lowdim_contiuous", f);
+            launch_legacy_kernel_hpcc_2_1_input_lowdim_contiuous<128, 8, arg0_t, typename traits::template arg<0>::type>(
               numel,
               data[0], data[1],  // data
               offset_calc.sizes_[0].divisor, offset_calc.sizes_[1].divisor,
@@ -1164,8 +1164,8 @@ void gpu_kernel_impl_maca_arity1(TensorIteratorBase& iter, const func_t& f) {
               offset_calc.strides_[1][0], offset_calc.strides_[1][1],
               f);
           } else {
-            get_elementwise_info<narity + 1>(ndim, narity, offset_calc, "p_e_launch_legacy_kernel_maca_2_1", f);
-            launch_legacy_kernel_maca_2_1<128, unroll_factor, arg0_t, typename traits::template arg<0>::type>(
+            get_elementwise_info<narity + 1>(ndim, narity, offset_calc, "p_e_launch_legacy_kernel_hpcc_2_1", f);
+            launch_legacy_kernel_hpcc_2_1<128, unroll_factor, arg0_t, typename traits::template arg<0>::type>(
               numel,
               data[0], data[1],  // data
               offset_calc.sizes_[0].divisor, offset_calc.sizes_[1].divisor, 
@@ -1186,15 +1186,15 @@ void gpu_kernel_impl_maca_arity1(TensorIteratorBase& iter, const func_t& f) {
               offset_calc.strides_[2][0] == 2 * offset_calc.sizes_[0].divisor * offset_calc.sizes_[1].divisor &&
               offset_calc.strides_[0][1] == 2 * offset_calc.sizes_[1].divisor && offset_calc.strides_[1][1] == 2 &&
               offset_calc.strides_[2][1] == offset_calc.strides_[2][0]) {
-            get_elementwise_info<narity + 1>(ndim, narity, offset_calc, "p_e_launch_legacy_kernel_maca_3_1_transpose", f);
-            launch_legacy_kernel_maca_3_1_transpose<arg0_t, typename traits::template arg<0>::type>(
+            get_elementwise_info<narity + 1>(ndim, narity, offset_calc, "p_e_launch_legacy_kernel_hpcc_3_1_transpose", f);
+            launch_legacy_kernel_hpcc_3_1_transpose<arg0_t, typename traits::template arg<0>::type>(
               numel,
               data[0], data[1],  // data
               offset_calc.sizes_[2].divisor, offset_calc.sizes_[0].divisor, offset_calc.sizes_[1].divisor,
               f);
           } else {
-            get_elementwise_info<narity + 1>(ndim, narity, offset_calc, "p_e_launch_legacy_kernel_maca_3_1", f);
-            launch_legacy_kernel_maca_3_1<128, unroll_factor, arg0_t, typename traits::template arg<0>::type>(
+            get_elementwise_info<narity + 1>(ndim, narity, offset_calc, "p_e_launch_legacy_kernel_hpcc_3_1", f);
+            launch_legacy_kernel_hpcc_3_1<128, unroll_factor, arg0_t, typename traits::template arg<0>::type>(
               numel,
               data[0], data[1],  // data
               offset_calc.sizes_[0].divisor, offset_calc.sizes_[1].divisor, offset_calc.sizes_[2].divisor,
@@ -1204,8 +1204,8 @@ void gpu_kernel_impl_maca_arity1(TensorIteratorBase& iter, const func_t& f) {
               f);
           }
         } else if (ndim == 4) {
-          get_elementwise_info<narity + 1>(ndim, narity, offset_calc, "p_e_launch_legacy_kernel_maca_4_1", f);
-          launch_legacy_kernel_maca_4_1<128, unroll_factor, arg0_t, typename traits::template arg<0>::type>(
+          get_elementwise_info<narity + 1>(ndim, narity, offset_calc, "p_e_launch_legacy_kernel_hpcc_4_1", f);
+          launch_legacy_kernel_hpcc_4_1<128, unroll_factor, arg0_t, typename traits::template arg<0>::type>(
             numel,
             data[0], data[1],  // data
             offset_calc.sizes_[0].divisor, offset_calc.sizes_[1].divisor, offset_calc.sizes_[2].divisor, offset_calc.sizes_[3].divisor,
@@ -1240,8 +1240,8 @@ void gpu_kernel_impl_maca_arity1(TensorIteratorBase& iter, const func_t& f) {
       int ndim = iter.ndim();
       assert(narity == 1);
       if (ndim == 1) {
-        get_elementwise_info<narity + 1>(ndim, narity, offset_calc, "p_e_launch_legacy_kernel_maca_1_1_cast", f);
-        launch_legacy_kernel_maca_1_1_cast<128, 4, arg0_t, typename traits::template arg<0>::type>(
+        get_elementwise_info<narity + 1>(ndim, narity, offset_calc, "p_e_launch_legacy_kernel_hpcc_1_1_cast", f);
+        launch_legacy_kernel_hpcc_1_1_cast<128, 4, arg0_t, typename traits::template arg<0>::type>(
           numel,
           data[0], data[1],  // data
           dtypes[0], dtypes[1], 
@@ -1261,10 +1261,10 @@ void gpu_kernel_impl_maca_arity1(TensorIteratorBase& iter, const func_t& f) {
   }
 }
 
-#include <ATen/native/cuda/maca_kernels/CUDALoops_maca_arity2.cuh>
-#include <ATen/native/cuda/maca_kernels/CUDALoops_maca_arity3.cuh>
-#include <ATen/native/cuda/maca_kernels/CUDALoops_maca_arity5.cuh>
-#include <ATen/native/cuda/maca_kernels/CUDALoops_multiout.cuh>
+#include <ATen/native/cuda/hpcc_kernels/CUDALoops_hpcc_arity2.cuh>
+#include <ATen/native/cuda/hpcc_kernels/CUDALoops_hpcc_arity3.cuh>
+#include <ATen/native/cuda/hpcc_kernels/CUDALoops_hpcc_arity5.cuh>
+#include <ATen/native/cuda/hpcc_kernels/CUDALoops_multiout.cuh>
 #endif
 
 }} // namespace at::native

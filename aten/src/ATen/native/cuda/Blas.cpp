@@ -122,7 +122,7 @@ enum class Activation {
   GELU,
 };
 
-#if !defined(USE_ROCM) && !defined(_MSC_VER) && !defined(USE_MACA) 
+#if !defined(USE_ROCM) && !defined(_MSC_VER) && !defined(USE_HPCC) 
 cuda::blas::GEMMAndBiasActivationEpilogue activation_to_gemm_and_blas_arg(Activation a) {
   switch (a) {
     case Activation::None:
@@ -139,7 +139,7 @@ cuda::blas::GEMMAndBiasActivationEpilogue activation_to_gemm_and_blas_arg(Activa
 #endif
 
 static bool getDisableAddmmCudaLt() {
-#ifdef USE_MACA
+#ifdef USE_HPCC
     return true;
 #else
     static const char* env_value = std::getenv("DISABLE_ADDMM_CUDA_LT");
@@ -177,7 +177,7 @@ Tensor& addmm_out_cuda_impl(Tensor& result, const Tensor& self, const Tensor& ma
   bool useLtInterface = false;
   static bool disable_addmm_cuda_lt = getDisableAddmmCudaLt();
   at::ScalarType scalar_type = self.scalar_type();
-  #if defined(USE_MACA)
+  #if defined(USE_HPCC)
   if (scalar_type == at::ScalarType::Int){
     scalar_type = at::ScalarType::Char;
   }
@@ -295,7 +295,7 @@ Tensor& addmm_out_cuda_impl(Tensor& result, const Tensor& self, const Tensor& ma
 
   TORCH_INTERNAL_ASSERT_DEBUG_ONLY(!result_->is_conj());
 
-#if !defined(USE_ROCM) && !defined(_MSC_VER) && !defined(USE_MACA) 
+#if !defined(USE_ROCM) && !defined(_MSC_VER) && !defined(USE_HPCC) 
   if (useLtInterface) {
     AT_DISPATCH_FLOATING_TYPES_AND2(
         at::ScalarType::Half,
@@ -333,7 +333,7 @@ Tensor& addmm_out_cuda_impl(Tensor& result, const Tensor& self, const Tensor& ma
   } else
 #endif
   {
-    #if defined(USE_MACA)
+    #if defined(USE_HPCC)
     if (scalar_type == at::ScalarType::Char){
         int8_t alpha_val = alpha.to<int8_t>();
         int8_t beta_val = beta.to<int8_t>();
@@ -384,7 +384,7 @@ Tensor& addmm_out_cuda_impl(Tensor& result, const Tensor& self, const Tensor& ma
           result_ld);
           }
         );
-    #if defined(USE_MACA)
+    #if defined(USE_HPCC)
     }
     #endif
     
@@ -460,7 +460,7 @@ const Tensor& baddbmm_out_cuda_impl(const Tensor& result, const Tensor& self, co
   int64_t num_batches = result_->sizes()[0];
 
   TORCH_INTERNAL_ASSERT_DEBUG_ONLY(!result_->is_conj());
-  #if defined(USE_MACA)
+  #if defined(USE_HPCC)
   at::ScalarType scalar_type = self.scalar_type();
   if (scalar_type == at::ScalarType::Int){
     scalar_type = at::ScalarType::Char;
@@ -503,7 +503,7 @@ const Tensor& baddbmm_out_cuda_impl(const Tensor& result, const Tensor& self, co
           num_batches
         );
       });
-  #if defined(USE_MACA)
+  #if defined(USE_HPCC)
   };
   #endif
   if (!result.is_same(*result_)) {

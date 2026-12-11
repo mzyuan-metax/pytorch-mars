@@ -42,11 +42,11 @@
 
 #include <c10/macros/Macros.h>
 
-#include <ATen/native/cuda/maca_kernels/Indexing_maca.cuh>
-#include <ATen/native/cuda/maca_kernels/loop_utils.h>
+#include <ATen/native/cuda/hpcc_kernels/Indexing_hpcc.cuh>
+#include <ATen/native/cuda/hpcc_kernels/loop_utils.h>
 
-#ifdef USE_MACA
-  #include "maca_kernels/indexing_opt.cuh"
+#ifdef USE_HPCC
+  #include "hpcc_kernels/indexing_opt.cuh"
 #else
   static_assert(0)
 #endif
@@ -395,8 +395,8 @@ void index_put_with_sort_kernel(Tensor & self, const c10::List<c10::optional<Ten
         num_indices, false, 0, nbits);
       }
 
-      #ifdef USE_MACA
-        if(maca_unlikely(at::maca::get_maca_enable_print_indexing_backward_kernel())){
+      #ifdef USE_HPCC
+        if(hpcc_unlikely(at::hpcc::get_hpcc_enable_print_indexing_backward_kernel())){
           print_indexing_backward_kernel(src_, expandedValue, num_indices, sliceSize, strideBefore, nElemBefore, accumulate);
         }
       #endif
@@ -406,12 +406,12 @@ void index_put_with_sort_kernel(Tensor & self, const c10::List<c10::optional<Ten
           "number of flattened indices did not match number of elements in the value tensor: ",
           linearIndex.numel()*sliceSize*nElemBefore, " vs ", expandedValue.numel());
 
-      bool is_opt = at::maca::get_maca_enable_indexing_backward_kernel_opt() &&
+      bool is_opt = at::hpcc::get_hpcc_enable_indexing_backward_kernel_opt() &&
                     src_.dim() == 2 && src_.sizes()[1] == sliceSize &&
                     (expandedValue.scalar_type()==ScalarType::BFloat16 || expandedValue.scalar_type()==ScalarType::Half) &&
                     sliceSize % 4 == 0;
 
-      bool is_opt1 = (!at::maca::get_maca_disable_indexing_backward_kernel_opt1()) &&
+      bool is_opt1 = (!at::hpcc::get_hpcc_disable_indexing_backward_kernel_opt1()) &&
                      src_.dim() == 2 && src_.sizes()[1] == sliceSize &&
                      sliceSize % 4 == 0 && sliceSize >= 96 &&
                      num_indices >= 3328;
@@ -1021,7 +1021,7 @@ void index_add_cuda_impl(const Tensor& self, int64_t dim, const Tensor& index, c
   const dim3 largeIndexGrid(std::min(ceil_div(sourceTotalSize, (ptrdiff_t)128), (ptrdiff_t)(mpc * 8 * 4 * 2)));
   const dim3 largeIndexBlock(std::min(sourceTotalSize, (ptrdiff_t)128));
 
-  bool enable_indexing_with_assert = at::maca::get_maca_enable_indexing_assert_kernel();
+  bool enable_indexing_with_assert = at::hpcc::get_hpcc_enable_indexing_assert_kernel();
   if (cuda::detail::canUse32BitIndexMath(result) &&
       cuda::detail::canUse32BitIndexMath(source) &&
       cuda::detail::canUse32BitIndexMath(index)) {
@@ -1043,29 +1043,29 @@ void index_add_cuda_impl(const Tensor& self, int64_t dim, const Tensor& index, c
 
         // A reasonable choice for when to have each thread iterate over
         // index to choose
-#ifdef USE_MACA
-        bool disable_opt_indexing = at::maca::get_maca_disable_opt_indexing();
+#ifdef USE_HPCC
+        bool disable_opt_indexing = at::hpcc::get_hpcc_disable_opt_indexing();
         if (numIndex <= 16) {
           if (selfInfo.dims == 1 && sourceInfo.dims == 1 && indContig) {
-            if (maca_unlikely(enable_indexing_with_assert)) {
+            if (hpcc_unlikely(enable_indexing_with_assert)) {
               SMALL_INDEX(scalar_t, index_t, unsigned int, 1, 1, -2);
             } else {
               SMALL_INDEX_WITHOUT_ASSERT(scalar_t, index_t, unsigned int, 1, 1, -2);
             }
           } else if (selfInfo.dims == 2 && sourceInfo.dims == 2 && indContig) {
-            if (maca_unlikely(enable_indexing_with_assert)) {
+            if (hpcc_unlikely(enable_indexing_with_assert)) {
               SMALL_INDEX(scalar_t, index_t, unsigned int, 2, 2, -2);
             } else {
               SMALL_INDEX_WITHOUT_ASSERT(scalar_t, index_t, unsigned int, 2, 2, -2);
             }
           } else if (selfInfo.dims == 3 && sourceInfo.dims == 3 && indContig) {
-            if (maca_unlikely(enable_indexing_with_assert)) {
+            if (hpcc_unlikely(enable_indexing_with_assert)) {
               SMALL_INDEX(scalar_t, index_t, unsigned int, 3, 3, -2);
             } else {
               SMALL_INDEX_WITHOUT_ASSERT(scalar_t, index_t, unsigned int, 3, 3, -2);
             }
           } else {
-            if (maca_unlikely(enable_indexing_with_assert)) {
+            if (hpcc_unlikely(enable_indexing_with_assert)) {
               SMALL_INDEX(scalar_t, index_t, unsigned int, -1, -1, -1);
             } else {
               SMALL_INDEX_WITHOUT_ASSERT(scalar_t, index_t, unsigned int, -1, -1, -1);
@@ -1082,7 +1082,7 @@ void index_add_cuda_impl(const Tensor& self, int64_t dim, const Tensor& index, c
                              selfInfo.sizes[0] == sourceInfo.sizes[0] && selfInfo.strides[0] == sourceInfo.strides[0] &&
                              selfInfo.sizes[1] == sourceInfo.sizes[1] && selfInfo.strides[1] == sourceInfo.strides[1] &&
                              selfInfo.sizes[2] == sourceInfo.sizes[2] && selfInfo.strides[2] == sourceInfo.strides[2];
-          if (maca_likely(!disable_opt_indexing) && opt_large) {
+          if (hpcc_likely(!disable_opt_indexing) && opt_large) {
               dim3 grid(std::min(ceil_div(sourceTotalSize, (ptrdiff_t)128), (ptrdiff_t)(mpc * 8 * 4 * 2)));
               dim3 block(std::min(sourceTotalSize, (ptrdiff_t)128));
               index::indexFuncLargeIndex_3_3_true_half<
@@ -1104,20 +1104,20 @@ void index_add_cuda_impl(const Tensor& self, int64_t dim, const Tensor& index, c
                 reduce_add,      
                 alpha_value);
           } else if (selfInfo.dims == 1 && sourceInfo.dims == 1 && indContig) {
-            if (maca_unlikely(enable_indexing_with_assert)) {
+            if (hpcc_unlikely(enable_indexing_with_assert)) {
               LARGE_INDEX(scalar_t, index_t, unsigned int, 1, 1, -2, true);
             } else {
               LARGE_INDEX_WITHOUT_ASSERT(scalar_t, index_t, unsigned int, 1, 1, -2, true);
             }
           } else if (selfInfo.dims == 2 && sourceInfo.dims == 2 && indContig) {
             if (indexIsMajor) {
-              if (maca_unlikely(enable_indexing_with_assert)) {
+              if (hpcc_unlikely(enable_indexing_with_assert)) {
                 LARGE_INDEX(scalar_t, index_t, unsigned int, 2, 2, -2, true);
               } else {
                 LARGE_INDEX_WITHOUT_ASSERT(scalar_t, index_t, unsigned int, 2, 2, -2, true);
               }
             } else {
-              if (maca_unlikely(enable_indexing_with_assert)) {
+              if (hpcc_unlikely(enable_indexing_with_assert)) {
                 LARGE_INDEX(scalar_t, index_t, unsigned int, 2, 2, -2, false);
               } else {
                 LARGE_INDEX_WITHOUT_ASSERT(scalar_t, index_t, unsigned int, 2, 2, -2, false);
@@ -1125,20 +1125,20 @@ void index_add_cuda_impl(const Tensor& self, int64_t dim, const Tensor& index, c
             }
           } else if (selfInfo.dims == 3 && sourceInfo.dims == 3 && indContig) {
             if (indexIsMajor) {
-              if (maca_unlikely(enable_indexing_with_assert)) {
+              if (hpcc_unlikely(enable_indexing_with_assert)) {
                 LARGE_INDEX(scalar_t, index_t, unsigned int, 3, 3, -2, true);
               } else {
                 LARGE_INDEX_WITHOUT_ASSERT(scalar_t, index_t, unsigned int, 3, 3, -2, true);
               }
             } else {
-              if (maca_unlikely(enable_indexing_with_assert)) {
+              if (hpcc_unlikely(enable_indexing_with_assert)) {
                 LARGE_INDEX(scalar_t, index_t, unsigned int, 3, 3, -2, false);
               } else {
                 LARGE_INDEX_WITHOUT_ASSERT(scalar_t, index_t, unsigned int, 3, 3, -2, false);
               }
             }
           } else {
-            if (maca_unlikely(enable_indexing_with_assert)) {
+            if (hpcc_unlikely(enable_indexing_with_assert)) {
               LARGE_INDEX(scalar_t, index_t, unsigned int, -1, -1, -1, true);
             } else {
               LARGE_INDEX_WITHOUT_ASSERT(scalar_t, index_t, unsigned int, -1, -1, -1, true);
@@ -1167,7 +1167,7 @@ void index_add_cuda_impl(const Tensor& self, int64_t dim, const Tensor& index, c
         cuda::detail::TensorInfo<index_t, uint64_t> indexInfo =
           cuda::detail::getTensorInfo<index_t, uint64_t>(index);
         indexInfo.collapseDims();
-        if (maca_unlikely(enable_indexing_with_assert)) {
+        if (hpcc_unlikely(enable_indexing_with_assert)) {
           LARGE_INDEX(scalar_t, index_t, uint64_t, -1, -1, -1, true);
         } else {
           LARGE_INDEX_WITHOUT_ASSERT(scalar_t, index_t, uint64_t, -1, -1, -1, true);
@@ -1293,7 +1293,7 @@ void index_reduce_func_cuda_impl(
   dim3 largeIndexGrid(std::min(ceil_div(sourceTotalSize, (ptrdiff_t)128), (ptrdiff_t)(mpc * 8 * 4 * 2)));
   dim3 largeIndexBlock(std::min(sourceTotalSize, (ptrdiff_t)128));
 
-  bool enable_indexing_with_assert = at::maca::get_maca_enable_indexing_assert_kernel();
+  bool enable_indexing_with_assert = at::hpcc::get_hpcc_enable_indexing_assert_kernel();
   if (cuda::detail::canUse32BitIndexMath(result) &&
       cuda::detail::canUse32BitIndexMath(source) &&
       cuda::detail::canUse32BitIndexMath(index)) {
@@ -1317,25 +1317,25 @@ void index_reduce_func_cuda_impl(
         // index to choose
         if (numIndex <= 16) {
           if (selfInfo.dims == 1 && sourceInfo.dims == 1 && indContig) {
-            if (maca_unlikely(enable_indexing_with_assert)) {
+            if (hpcc_unlikely(enable_indexing_with_assert)) {
               SMALL_INDEX(scalar_t, index_t, unsigned int, 1, 1, -2);
             } else {
               SMALL_INDEX_WITHOUT_ASSERT(scalar_t, index_t, unsigned int, 1, 1, -2);
             }
           } else if (selfInfo.dims == 2 && sourceInfo.dims == 2 && indContig) {
-            if (maca_unlikely(enable_indexing_with_assert)) {
+            if (hpcc_unlikely(enable_indexing_with_assert)) {
               SMALL_INDEX(scalar_t, index_t, unsigned int, 2, 2, -2);
             } else {
               SMALL_INDEX_WITHOUT_ASSERT(scalar_t, index_t, unsigned int, 2, 2, -2);
             }
           } else if (selfInfo.dims == 3 && sourceInfo.dims == 3 && indContig) {
-            if (maca_unlikely(enable_indexing_with_assert)) {
+            if (hpcc_unlikely(enable_indexing_with_assert)) {
               SMALL_INDEX(scalar_t, index_t, unsigned int, 3, 3, -2);
             } else {
               SMALL_INDEX_WITHOUT_ASSERT(scalar_t, index_t, unsigned int, 3, 3, -2);
             }
           } else {
-            if (maca_unlikely(enable_indexing_with_assert)) {
+            if (hpcc_unlikely(enable_indexing_with_assert)) {
               SMALL_INDEX(scalar_t, index_t, unsigned int, -1, -1, -1);
             } else {
               SMALL_INDEX_WITHOUT_ASSERT(scalar_t, index_t, unsigned int, -1, -1, -1);
@@ -1345,20 +1345,20 @@ void index_reduce_func_cuda_impl(
           bool indexIsMajor = indexShouldBeMajor(selfInfo, selfReduceDim);
 
           if (selfInfo.dims == 1 && sourceInfo.dims == 1 && indContig) {
-            if (maca_unlikely(enable_indexing_with_assert)) {
+            if (hpcc_unlikely(enable_indexing_with_assert)) {
               LARGE_INDEX(scalar_t, index_t, unsigned int, 1, 1, -2, true);
             } else {
               LARGE_INDEX_WITHOUT_ASSERT(scalar_t, index_t, unsigned int, 1, 1, -2, true);
             }
           } else if (selfInfo.dims == 2 && sourceInfo.dims == 2 && indContig) {
             if (indexIsMajor) {
-              if (maca_unlikely(enable_indexing_with_assert)) {
+              if (hpcc_unlikely(enable_indexing_with_assert)) {
                 LARGE_INDEX(scalar_t, index_t, unsigned int, 2, 2, -2, true);
               } else {
                 LARGE_INDEX_WITHOUT_ASSERT(scalar_t, index_t, unsigned int, 2, 2, -2, true);
               }
             } else {
-              if (maca_unlikely(enable_indexing_with_assert)) {
+              if (hpcc_unlikely(enable_indexing_with_assert)) {
                 LARGE_INDEX(scalar_t, index_t, unsigned int, 2, 2, -2, false);
               } else {
                 LARGE_INDEX_WITHOUT_ASSERT(scalar_t, index_t, unsigned int, 2, 2, -2, false);
@@ -1366,20 +1366,20 @@ void index_reduce_func_cuda_impl(
             }
           } else if (selfInfo.dims == 3 && sourceInfo.dims == 3 && indContig) {
             if (indexIsMajor) {
-              if (maca_unlikely(enable_indexing_with_assert)) {
+              if (hpcc_unlikely(enable_indexing_with_assert)) {
                 LARGE_INDEX(scalar_t, index_t, unsigned int, 3, 3, -2, true);
               } else {
                 LARGE_INDEX_WITHOUT_ASSERT(scalar_t, index_t, unsigned int, 3, 3, -2, true);
               }
             } else {
-              if (maca_unlikely(enable_indexing_with_assert)) {
+              if (hpcc_unlikely(enable_indexing_with_assert)) {
                 LARGE_INDEX(scalar_t, index_t, unsigned int, 3, 3, -2, false);
               } else {
                 LARGE_INDEX_WITHOUT_ASSERT(scalar_t, index_t, unsigned int, 3, 3, -2, false);
               }
             }
           } else {
-            if (maca_unlikely(enable_indexing_with_assert)) {
+            if (hpcc_unlikely(enable_indexing_with_assert)) {
               LARGE_INDEX(scalar_t, index_t, unsigned int, -1, -1, -1, true);
             } else {
               LARGE_INDEX_WITHOUT_ASSERT(scalar_t, index_t, unsigned int, -1, -1, -1, true);
@@ -1406,7 +1406,7 @@ void index_reduce_func_cuda_impl(
           cuda::detail::getTensorInfo<index_t, uint64_t>(index);
         indexInfo.collapseDims();
 
-        if (maca_unlikely(enable_indexing_with_assert)) {
+        if (hpcc_unlikely(enable_indexing_with_assert)) {
           LARGE_INDEX(scalar_t, index_t, uint64_t, -1, -1, -1, true);
         } else {
           LARGE_INDEX_WITHOUT_ASSERT(scalar_t, index_t, uint64_t, -1, -1, -1, true);

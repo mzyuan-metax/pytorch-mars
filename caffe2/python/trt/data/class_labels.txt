@@ -86,7 +86,7 @@ peacock
 quail
 partridge
 African grey
-macaw
+hpccw
 sulphur-crested cockatoo
 lorikeet
 coucal
@@ -371,7 +371,7 @@ siamang
 guenon
 patas
 baboon
-macaque
+hpccque
 langur
 colobus
 proboscis monkey

@@ -13,7 +13,7 @@ NUM_PROCS = 1 if IS_MEM_LEAK_CHECK else 2
 # Special logic for ROCm GHA runners to query number of GPUs available.
 # torch.version.hip was not available to check if this was a ROCm self-hosted runner.
 # Must check for ROCm runner in another way. We look for /opt/rocm directory.
-if os.path.exists("/opt/rocm") and not IS_MEM_LEAK_CHECK and os.environ.get("MACA_PATH") is None:
+if os.path.exists("/opt/rocm") and not IS_MEM_LEAK_CHECK and os.environ.get("HPCC_PATH") is None:
     try:
         # This is the same logic used in GHA health check, see .github/templates/common.yml.j2
         lines = (
@@ -139,7 +139,7 @@ def get_test_case_configs(dirpath: str) -> None:
     get_disabled_tests(dirpath=dirpath)
 
 
-###################################### maca ######################################
+###################################### hpcc ######################################
 try:
     import boto3  # type: ignore[import]
     import botocore  # type: ignore[import]
@@ -372,4 +372,4 @@ def get_specified_test_cases(filename: str, tests: List[str]) -> Dict[str, List[
             specified_test_case_dict[test_filename].append(test_case_name)
         print(f'Processed {line_count} test cases.')
         return specified_test_case_dict
-###################################### maca ######################################
+###################################### hpcc ######################################

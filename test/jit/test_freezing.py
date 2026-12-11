@@ -2690,7 +2690,7 @@ class TestFrozenOptimizations(JitTestCase):
             inp = torch.rand([4, 3, 4, 4])
             self.assertEqual(frozen(inp), mod(inp))
 
-    @unittest.skip("skipped for the modify of conv2d nchw to nhwc in maca")
+    @unittest.skip("skipped for the modify of conv2d nchw to nhwc in hpcc")
     @unittest.skipIf(not (TEST_CUDNN or TEST_WITH_ROCM), "requires CUDNN")
     def test_freeze_conv_relu_fusion(self):
         with set_default_dtype(torch.float):

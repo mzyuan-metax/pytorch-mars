@@ -1016,7 +1016,7 @@ void Engine::evaluate_function(
            << "th output.";
         throw std::runtime_error(ss.str());
       }
-      if (at::maca::get_maca_check_anomaly_inf() && output.defined() && isinf(output)._is_any_true().item<bool>()) {
+      if (at::hpcc::get_hpcc_check_anomaly_inf() && output.defined() && isinf(output)._is_any_true().item<bool>()) {
         std::stringstream ss;
         ss << "Function '" << fn.name() << "' returned inf values in its " << i
            << "th output.";
@@ -1479,7 +1479,7 @@ void GraphTask::stash_current_streams() {
   if (num_gpus > 0) {
     for (c10::DeviceIndex idx = 0; idx < num_gpus; idx++) {
 // TODO(mingwei.zhang):
-// #if (defined(USE_ROCM) && (ROCM_VERSION < 50000)) || defined(USE_MACA)
+// #if (defined(USE_ROCM) && (ROCM_VERSION < 50000)) || defined(USE_HPCC)
 #if 1
       // If the build targets ROCM, stash streams for all visible devices
       // unconditionally, to work around

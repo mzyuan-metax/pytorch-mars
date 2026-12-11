@@ -772,7 +772,7 @@ Tensor scaled_dot_product_attention(
     const c10::optional<Tensor>& attn_mask_,
     double dropout_p,
     bool is_causal) {
-  bool print_mha_shape = at::maca::get_maca_print_mha_shape();
+  bool print_mha_shape = at::hpcc::get_hpcc_print_mha_shape();
   if (print_mha_shape){
       printf("query_ info: shape(");
       for (int64_t i = 0; i < query_.dim(); ++i)
@@ -803,7 +803,7 @@ Tensor scaled_dot_product_attention(
   if (query_.device().type() == DeviceType::CUDA){
     choice_int = _fused_sdp_choice_stub(query_.device().type(),
       query_, key, value, attn_mask_, dropout_p, is_causal);
-    bool enable_mha_fusion = at::maca::get_maca_enable_mha_fusion();
+    bool enable_mha_fusion = at::hpcc::get_hpcc_enable_mha_fusion();
     if (enable_mha_fusion && dropout_p == 0.0 && is_causal == false && query_.dim() == 4 && key.dim() == 4 && value.dim() == 4 \
         && query_.dtype() == c10::kHalf && key.dtype() == c10::kHalf && value.dtype() == c10::kHalf \
         && query_.size(3) == 64 && key.size(3) == 64 && value.size(3) == 64 \

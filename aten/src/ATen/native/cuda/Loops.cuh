@@ -105,9 +105,9 @@ void gpu_kernel(TensorIteratorBase& iter, const func_t& f) {
   gpu_kernel_impl(iter, f);
 }
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
 template <typename func_t>
-void gpu_kernel_maca_arity1(TensorIteratorBase& iter, const func_t& f) {
+void gpu_kernel_hpcc_arity1(TensorIteratorBase& iter, const func_t& f) {
 
   for (int arg = 0; arg < iter.ntensors(); arg++) {
     TORCH_INTERNAL_ASSERT(
@@ -121,16 +121,16 @@ void gpu_kernel_maca_arity1(TensorIteratorBase& iter, const func_t& f) {
 
   if (!iter.can_use_32bit_indexing()) {
     for (auto& sub_iter : iter.with_32bit_indexing()) {
-      gpu_kernel_maca_arity1(sub_iter, f);
+      gpu_kernel_hpcc_arity1(sub_iter, f);
     }
     return;
   }
 
-  gpu_kernel_impl_maca_arity1(iter, f);
+  gpu_kernel_impl_hpcc_arity1(iter, f);
 }
 
 template <typename func_t>
-void gpu_kernel_maca_arity2(TensorIteratorBase& iter, const func_t& f) {
+void gpu_kernel_hpcc_arity2(TensorIteratorBase& iter, const func_t& f) {
 
   for (int arg = 0; arg < iter.ntensors(); arg++) {
     TORCH_INTERNAL_ASSERT(
@@ -144,16 +144,16 @@ void gpu_kernel_maca_arity2(TensorIteratorBase& iter, const func_t& f) {
 
   if (!iter.can_use_32bit_indexing()) {
     for (auto& sub_iter : iter.with_32bit_indexing()) {
-      gpu_kernel_maca_arity2(sub_iter, f);
+      gpu_kernel_hpcc_arity2(sub_iter, f);
     }
     return;
   }
 
-  gpu_kernel_impl_maca_arity2(iter, f);
+  gpu_kernel_impl_hpcc_arity2(iter, f);
 }
 
 template <typename func_t>
-void gpu_kernel_maca_arity3(TensorIteratorBase& iter, const func_t& f) {
+void gpu_kernel_hpcc_arity3(TensorIteratorBase& iter, const func_t& f) {
 
   for (int arg = 0; arg < iter.ntensors(); arg++) {
     TORCH_INTERNAL_ASSERT(
@@ -167,16 +167,16 @@ void gpu_kernel_maca_arity3(TensorIteratorBase& iter, const func_t& f) {
 
   if (!iter.can_use_32bit_indexing()) {
     for (auto& sub_iter : iter.with_32bit_indexing()) {
-      gpu_kernel_maca_arity3(sub_iter, f);
+      gpu_kernel_hpcc_arity3(sub_iter, f);
     }
     return;
   }
 
-  gpu_kernel_impl_maca_arity3(iter, f);
+  gpu_kernel_impl_hpcc_arity3(iter, f);
 }
 
 template <typename func_t>
-void gpu_kernel_maca_arity5(TensorIteratorBase& iter, const func_t& f) {
+void gpu_kernel_hpcc_arity5(TensorIteratorBase& iter, const func_t& f) {
 
   for (int arg = 0; arg < iter.ntensors(); arg++) {
     TORCH_INTERNAL_ASSERT(
@@ -190,12 +190,12 @@ void gpu_kernel_maca_arity5(TensorIteratorBase& iter, const func_t& f) {
 
   if (!iter.can_use_32bit_indexing()) {
     for (auto& sub_iter : iter.with_32bit_indexing()) {
-      gpu_kernel_maca_arity5(sub_iter, f);
+      gpu_kernel_hpcc_arity5(sub_iter, f);
     }
     return;
   }
 
-  gpu_kernel_impl_maca_arity5(iter, f);
+  gpu_kernel_impl_hpcc_arity5(iter, f);
 }
 #else
 static_assert(0);
@@ -276,7 +276,7 @@ void opmath_gpu_kernel_with_scalars(TensorIteratorBase& iter, const func_t& f) {
   }
 }
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
 template <typename arg1_t, typename arg2_t = arg1_t, typename return_t = arg1_t, typename func_t>
 void opmath_gpu_kernel_with_scalars_arity2(TensorIteratorBase& iter, const func_t& f) {
   TORCH_INTERNAL_ASSERT(iter.ntensors() == 3);
@@ -297,13 +297,13 @@ void opmath_gpu_kernel_with_scalars_arity2(TensorIteratorBase& iter, const func_
     // kernels device guards, but structured kernels do it right and
     // we can assume the device is already set correctly
     const OptionalDeviceGuard device_guard(iter.device(1));
-    gpu_kernel_maca_arity1(iter, af);
+    gpu_kernel_hpcc_arity1(iter, af);
   } else if (iter.is_cpu_scalar(2)) {
     BUnaryFunctor<arg1_t, arg2_t, return_t, func_t> bf(f, iter.scalar_value<opmath_arg2_t>(2));
     iter.remove_operand(2);
-    gpu_kernel_maca_arity1(iter, bf);
+    gpu_kernel_hpcc_arity1(iter, bf);
   } else {
-    gpu_kernel_maca_arity2(iter, BinaryFunctor<arg1_t, arg2_t, return_t, func_t>(f));
+    gpu_kernel_hpcc_arity2(iter, BinaryFunctor<arg1_t, arg2_t, return_t, func_t>(f));
   }
 }
 #endif
@@ -348,7 +348,7 @@ void opmath_symmetric_gpu_kernel_with_scalars(TensorIteratorBase& iter, const fu
   }
 }
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
 template <typename scalar_t, typename return_t = scalar_t, typename func_t>
 void opmath_symmetric_gpu_kernel_with_scalars_arity2(TensorIteratorBase& iter, const func_t& f) {
   // Use symmetric property of the functor to reduce number of kernels,
@@ -382,10 +382,10 @@ void opmath_symmetric_gpu_kernel_with_scalars_arity2(TensorIteratorBase& iter, c
   }
 
   if (iter.ninputs() == 2) {
-    gpu_kernel_maca_arity2(iter, BinaryFunctor<scalar_t, scalar_t, return_t, func_t>(f));
+    gpu_kernel_hpcc_arity2(iter, BinaryFunctor<scalar_t, scalar_t, return_t, func_t>(f));
   } else {
     AUnaryFunctor<scalar_t, scalar_t, return_t, func_t> unary_f(f, scalar_val);
-    gpu_kernel_maca_arity1(iter, unary_f);
+    gpu_kernel_hpcc_arity1(iter, unary_f);
   }
 }
 #endif
@@ -403,7 +403,7 @@ void gpu_kernel_with_scalars(TensorIteratorBase& iter, const func_t& f) {
   opmath_gpu_kernel_with_scalars<arg1_t, arg2_t, return_t, func_t>(iter, f);
 }
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
 template <typename func_t>
 void gpu_kernel_with_scalars_arity2(TensorIteratorBase& iter, const func_t& f) {
   using traits = function_traits<func_t>;
@@ -440,7 +440,7 @@ static inline void launch_unrolled_kernel_for_multi_outputs(int64_t N, const fun
   C10_CUDA_KERNEL_LAUNCH_CHECK();
 }
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
 template <typename func_t>
 void gpu_kernel_multiple_outputs_impl(TensorIteratorBase& iter, const func_t& f) {
   using traits = function_traits<func_t>;
@@ -461,8 +461,8 @@ void gpu_kernel_multiple_outputs_impl(TensorIteratorBase& iter, const func_t& f)
   int64_t numel = iter.numel();
   int64_t ndim = iter.ndim();
   
-  bool disable_elementwise_multi_outputs = at::maca::get_maca_disable_elementwise_multi_outputs();
-  bool get_elementwise_multi_outputs_shape = at::maca::get_maca_elementwise_multi_outputs_shape();
+  bool disable_elementwise_multi_outputs = at::hpcc::get_hpcc_disable_elementwise_multi_outputs();
+  bool get_elementwise_multi_outputs_shape = at::hpcc::get_hpcc_elementwise_multi_outputs_shape();
   
 
   if (iter.is_contiguous()) {

@@ -24,7 +24,7 @@
 #include <utility>
 #include <vector>
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
 #include <c10/util/CallOnce.h>
 #else
 static_assert(0)
@@ -38,17 +38,17 @@ namespace cuda {
 
 namespace {
 
-bool get_maca_enable_cuda_malloc_info() {
+bool get_hpcc_enable_cuda_malloc_info() {
   static char const* temp = std::getenv("PYTORCH_ENABLE_CUDA_MALLOC_INFO");
   return temp != nullptr;
 }
 
-bool get_maca_enable_memory_tool_size() {
+bool get_hpcc_enable_memory_tool_size() {
   static char const* temp = std::getenv("PYTORCH_ENABLE_MEMORY_TOOL_SIZE_BYTE");
   return temp != nullptr;
 }
 
-bool get_maca_graph_mem_policy_default() {
+bool get_hpcc_graph_mem_policy_default() {
   static char const* temp = std::getenv("PYTORCH_GRAPH_MEM_POLICY_DEFAULT");
   return temp != nullptr;
 }
@@ -163,14 +163,14 @@ constexpr size_t kLargeBuffer =
     20971520; // "large" allocations may be packed in 20 MiB blocks
 constexpr size_t kMinLargeAlloc =
     10485760; // allocations between 1 and 10 MiB may use kLargeBuffer
-#ifdef USE_MACA
+#ifdef USE_HPCC
 static size_t kRoundLarge = 2097152; // round up large allocations to 2 MiB
 #else
 constexpr size_t kRoundLarge = 2097152; // round up large allocations to 2 MiB
 #endif
 constexpr size_t kRoundUpPowerOfTwoIntervals = 16;
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
 // init buffer size flag
 static c10::once_flag init_flag;
 
@@ -444,7 +444,7 @@ cudaError_t cudaMallocMaybeCapturing(void** p, size_t size) {
       at::cuda::CaptureStatus::None) {
 #endif
     auto status = C10_CUDA_ERROR_HANDLED(cudaMalloc(p, size));
-    if (C10_UNLIKELY(c10::cuda::get_maca_enable_cuda_malloc_info())) {
+    if (C10_UNLIKELY(c10::cuda::get_hpcc_enable_cuda_malloc_info())) {
       printf("PyTorch cudaMalloc %p %zu Byte, %d, mallocStatus: %s\n", *p, size, __LINE__, cudaGetErrorString(status));
     }
     return status;
@@ -456,7 +456,7 @@ cudaError_t cudaMallocMaybeCapturing(void** p, size_t size) {
     // but is ignored (won't leakily allocate new memory) in replays.
     at::cuda::CUDAStreamCaptureModeGuard g{cudaStreamCaptureModeRelaxed};
     auto status = C10_CUDA_ERROR_HANDLED(cudaMalloc(p, size));
-    if (C10_UNLIKELY(c10::cuda::get_maca_enable_cuda_malloc_info())) {
+    if (C10_UNLIKELY(c10::cuda::get_hpcc_enable_cuda_malloc_info())) {
       printf("PyTorch cudaMalloc %p %zu Byte, %d, mallocStatus: %s\n", *p, size, __LINE__, cudaGetErrorString(status));
     }
     return status;
@@ -921,7 +921,7 @@ class DeviceCachingAllocator {
         garbage_collect_cached_blocks();
       }
       // Attempt allocate
-      if (C10_UNLIKELY(c10::cuda::get_maca_graph_mem_policy_default())) {
+      if (C10_UNLIKELY(c10::cuda::get_hpcc_graph_mem_policy_default())) {
         block_found = alloc_block(params, false)
             // Free enough available cached blocks to satisfy alloc and retry
             // alloc.
@@ -1886,7 +1886,7 @@ class DeviceCachingAllocator {
   void release_block(Block* block) {
     C10_CUDA_CHECK(cudaFree((void*)block->ptr));
 
-    if (C10_UNLIKELY(c10::cuda::get_maca_enable_cuda_malloc_info())) {
+    if (C10_UNLIKELY(c10::cuda::get_hpcc_enable_cuda_malloc_info())) {
       printf("PyTorch cudaFree %p, %d\n", block->ptr, __LINE__);
     }
 
@@ -2086,7 +2086,7 @@ static std::map<void*, size_t> memory_tool_map_ptr_mask_size_after;
 
 static void uncached_delete(void* ptr) {
   size_t size_0 = 0;
-  if (C10_UNLIKELY(c10::cuda::get_maca_enable_memory_tool_size())) {
+  if (C10_UNLIKELY(c10::cuda::get_hpcc_enable_memory_tool_size())) {
     auto it_0 = memory_tool_map_ptr_mask_size_before.find(ptr);
     auto it = memory_tool_map_ptr_real_tensor_size.find(ptr);
     auto it_1 = memory_tool_map_ptr_mask_size_after.find(ptr);
@@ -2108,12 +2108,12 @@ static void uncached_delete(void* ptr) {
   if (C10_UNLIKELY(interp)) {
     (*interp)->trace_gpu_memory_deallocation(reinterpret_cast<uintptr_t>(ptr));
   }
-  if (C10_UNLIKELY(c10::cuda::get_maca_enable_memory_tool_size())) {
+  if (C10_UNLIKELY(c10::cuda::get_hpcc_enable_memory_tool_size())) {
     C10_CUDA_CHECK(cudaFree((char*)ptr-size_0));
   } else {
     C10_CUDA_CHECK(cudaFree(ptr));
   }
-  if (C10_UNLIKELY(c10::cuda::get_maca_enable_cuda_malloc_info())) {
+  if (C10_UNLIKELY(c10::cuda::get_hpcc_enable_cuda_malloc_info())) {
     printf("PyTorch cudaFree %p, %d\n", ptr, __LINE__);
   }
 }
@@ -2164,7 +2164,7 @@ class NativeCachingAllocator : public CUDAAllocator {
 
   /** allocates a block which is safe to use from the provided stream */
   void malloc(void** devPtr, int device, size_t size, cudaStream_t stream) {
-#ifdef USE_MACA
+#ifdef USE_HPCC
     c10::call_once(init_flag, initAllocationBufferSize);
 #endif
     TORCH_INTERNAL_ASSERT(
@@ -2290,7 +2290,7 @@ class NativeCachingAllocator : public CUDAAllocator {
     C10_CUDA_CHECK(cudaGetDevice(&device));
     void* r = nullptr;
     if (forceUncachedAllocator()) {
-      if (C10_UNLIKELY(c10::cuda::get_maca_enable_memory_tool_size())) {
+      if (C10_UNLIKELY(c10::cuda::get_hpcc_enable_memory_tool_size())) {
         size_t kGranularity = c10::cuda::getGranularitySize();
         void* r_mask_0 = nullptr;
         void* r_mask_1 = nullptr;
@@ -2326,7 +2326,7 @@ class NativeCachingAllocator : public CUDAAllocator {
         // Deliberately don't use cudaMallocMaybeCapturing here, to force an error
         // if someone tries to use forceUncachedAllocator while capturing.
         C10_CUDA_CHECK(cudaMalloc(&r, size));
-        if (C10_UNLIKELY(c10::cuda::get_maca_enable_cuda_malloc_info())) {
+        if (C10_UNLIKELY(c10::cuda::get_hpcc_enable_cuda_malloc_info())) {
           printf("PyTorch cudaMalloc %p %zu Byte, %d\n", r, size, __LINE__);
         }
         const c10::impl::PyInterpreter* interp = c10::impl::GPUTrace::get_trace();
@@ -2520,7 +2520,7 @@ inline std::string format_size(uint64_t size) {
   return os.str();
 }
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
 // The reduce_async_memcpy_src_size is set to 256 for reduce.
 constexpr int reduce_async_memcpy_src_size = 256;
 constexpr int reduceAsyncMemcpySrc[reduce_async_memcpy_src_size] = {0};

@@ -24,7 +24,7 @@ declare -A test_map=(
 
 PYTORCH_ROOT="$(cd $(dirname $0);pwd)/.."
 cd "$(dirname $0)/.."
-source ${PYTORCH_ROOT}/maca_tools/env/env_run_fast.sh
+source ${PYTORCH_ROOT}/hpcc_tools/env/env_run_fast.sh
 
 set_cmodel_env
 startTime=`date +%Y%m%d-%H:%M:%S`

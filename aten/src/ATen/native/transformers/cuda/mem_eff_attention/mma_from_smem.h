@@ -1058,7 +1058,7 @@ struct DefaultWarpIteratorAFromSharedMemory<
     RegularWarpIterator,
     Policy> {
   using InstructionShape = cutlass::gemm::GemmShape<16, 8, 8>;
-#ifdef USE_MACA
+#ifdef USE_HPCC
   static constexpr auto kWarpSize = 64;
 #else
   static constexpr auto kWarpSize = 32;
@@ -1084,7 +1084,7 @@ struct DefaultWarpIteratorAFromSharedMemory<
     RegularWarpIterator,
     Policy> {
   using InstructionShape = cutlass::gemm::GemmShape<16, 16, 4>;
-#ifdef USE_MACA
+#ifdef USE_HPCC
   static constexpr auto kWarpSize = 64;
 #else
   static constexpr auto kWarpSize = 32;
@@ -1111,7 +1111,7 @@ struct DefaultWarpIteratorAFromSharedMemory<
     RegularWarpIterator,
     Policy> {
   using InstructionShape = cutlass::gemm::GemmShape<1, 1, 1>;
-#ifdef USE_MACA
+#ifdef USE_HPCC
   static constexpr auto kWarpSize = 64;
 #else
   static constexpr auto kWarpSize = 32;
@@ -1168,7 +1168,7 @@ struct DefaultMmaFromSharedMemory<
         TransformA_,
         TransformB_>,
     AccumulatorSharedStorage_> {
-#ifdef USE_MACA
+#ifdef USE_HPCC
   static constexpr int kWarpSize = 64;
 #else
   static constexpr int kWarpSize = 32;
@@ -1258,7 +1258,7 @@ struct DefaultMmaFromSharedMemory<
         Stages,
         SharedMemoryClear>,
     AccumulatorSharedStorage_> {
-#ifdef USE_MACA
+#ifdef USE_HPCC
   static constexpr int kWarpSize = 64;
 #else
   static constexpr int kWarpSize = 32;

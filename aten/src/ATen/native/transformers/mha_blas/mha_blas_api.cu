@@ -1,15 +1,15 @@
-#include <mcblas/mcblas.h>
+#include <hcblas/hcblas.h>
 #include <ATen/cuda/CUDAContext.h>
-#include <common/maca_fp16.hpp>
+#include <common/hpcc_fp16.hpp>
 #include <ATen/TensorIndexing.h>
 #include <ATen/ATen.h>
 #include <ATen/core/TensorBody.h>
 #include <ATen/core/TensorBase.h>
-typedef enum { MCBLAS_COL_MAJOR = 0, MCBLAS_ROW_MAJOR = 1 } mcblasLayOut_t;
-MCBLASAPIENTRY mcblasStatus_t flashattention(mcblasHandle_t handle,
-                                              mcblas_half *Q,
-                                              mcblas_half *K,
-                                              mcblas_half *V,
+typedef enum { MCBLAS_COL_MAJOR = 0, MCBLAS_ROW_MAJOR = 1 } hcblasLayOut_t;
+MCBLASAPIENTRY hcblasStatus_t flashattention(hcblasHandle_t handle,
+                                              hcblas_half *Q,
+                                              hcblas_half *K,
+                                              hcblas_half *V,
                                               int batch_count0,
                                               int batch_count1,
                                               int mQ,
@@ -27,13 +27,13 @@ MCBLASAPIENTRY mcblasStatus_t flashattention(mcblasHandle_t handle,
                                               int ldbc0V,
                                               int ldbc1V,
                                               int ldmV,
-                                              mcblas_half *O,
+                                              hcblas_half *O,
                                               int mO,
                                               int nO,
                                               int ldbc0O,
                                               int ldbc1O,
                                               int ldmO,
-                                              mcblasLayOut_t layout = MCBLAS_ROW_MAJOR);
+                                              hcblasLayOut_t layout = MCBLAS_ROW_MAJOR);
 
 namespace at{
 namespace native {
