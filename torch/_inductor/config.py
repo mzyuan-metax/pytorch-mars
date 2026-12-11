@@ -6,7 +6,7 @@ import torch
 import torch._inductor.custom_graph_pass
 from torch._environment import is_fbcode
 from torch.utils._config_module import Config, get_tristate_env, install_config_module
-from torch._utils_internal import USE_MACA
+from torch._utils_internal import USE_HPCC
 
 
 inplace_padding = os.environ.get("TORCHINDUCTOR_INPLACE_PADDING", "1") == "1"
@@ -188,10 +188,10 @@ cpp_wrapper_build_separate: bool = (
 # Controls automatic precompiling of common include files for codecache.CppCodeCache
 # (i.e. for cpp_wrapper mode and for cpp kernels on CPU).  AOTI header precompiling is
 # controlled by a separate flag.
-# USE_MACA TODO()
+# USE_HPCC TODO()
 # as cubridge cannot handle precompile command, we disable this function tmp
 # cpp_cache_precompile_headers: bool = not is_fbcode()
-cpp_cache_precompile_headers = False # USE_MACA
+cpp_cache_precompile_headers = False # USE_HPCC
 
 online_softmax = os.environ.get("TORCHINDUCTOR_ONLINE_SOFTMAX", "1") == "1"
 
@@ -645,8 +645,8 @@ constant_and_index_propagation = True
 always_keep_tensor_constants = False
 
 # assert that indirect indexing does not read / write out of bounds
-# USE_MACA disable device_assert as maca triton not support currently
-assert_indirect_indexing = True if not USE_MACA else False
+# USE_HPCC disable device_assert as hpcc triton not support currently
+assert_indirect_indexing = True if not USE_HPCC else False
 
 # compute CSE bounds on variables that do not appear in the FX graph
 compute_all_bounds = False
@@ -1392,7 +1392,7 @@ class aot_inductor:
 
     # Experimental.  Controls automatic precompiling of common AOTI include files.
     # precompile_headers: bool = not is_fbcode()
-    precompile_headers: bool = False # USE_MACA
+    precompile_headers: bool = False # USE_HPCC
 
     # Embed generated kernel binary files into model.so
     embed_kernel_binary: bool = False
@@ -1772,10 +1772,10 @@ if TYPE_CHECKING:
     from torch.utils._config_typing import *  # noqa: F401, F403
 
 
-if USE_MACA:
-    # flush general configs after maca update
-    from torch._inductor.config_maca import *
-    torch._inductor.config_maca._updateConfigs(globals())
+if USE_HPCC:
+    # flush general configs after hpcc update
+    from torch._inductor.config_hpcc import *
+    torch._inductor.config_hpcc._updateConfigs(globals())
 
 
 # adds patch, save_config, etc

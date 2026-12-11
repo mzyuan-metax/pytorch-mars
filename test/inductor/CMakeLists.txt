@@ -2,8 +2,8 @@
 # These are intended to be used with torch.ops.load_library() in our Python test suite.
 add_library(aoti_custom_ops SHARED custom_ops.cpp)
 
-if(USE_MACA)
-  target_compile_definitions(aoti_custom_ops PRIVATE USE_MACA)
+if(USE_HPCC)
+  target_compile_definitions(aoti_custom_ops PRIVATE USE_HPCC)
   target_compile_definitions(aoti_custom_ops PRIVATE NV_ARCH_A100)
 endif()
 

@@ -1,4 +1,4 @@
-#if !defined(USE_ROCM) && defined(PYTORCH_C10_DRIVER_API_SUPPORTED) && !defined(USE_MACA)
+#if !defined(USE_ROCM) && defined(PYTORCH_C10_DRIVER_API_SUPPORTED) && !defined(USE_HPCC)
 #include <torch/csrc/distributed/c10d/DMAConnectivity.hpp>
 
 #include <c10/cuda/CUDAException.h>
@@ -16,7 +16,7 @@ std::string get_bus_id(int device_idx) {
   char bus_id[80];
   cudaDeviceProp prop{};
   C10_CUDA_CHECK(cudaGetDeviceProperties(&prop, device_idx));
-// USE_MACA, temp solution
+// USE_HPCC, temp solution
 #define NVML_DEVICE_PCI_BUS_ID_FMT "%08X:%02X:%02X.0"
   snprintf(
       bus_id,

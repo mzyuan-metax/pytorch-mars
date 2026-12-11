@@ -282,7 +282,7 @@ else if (iter.is_cpu_scalar({scalar_idx})) {{
     )
     body += f"""
 else {{
-  gpu_kernel_maca_arity2(iter, {ufunctor_sig.name}<scalar_t>({ufunctor_ctor_exprs_str}));
+  gpu_kernel_hpcc_arity2(iter, {ufunctor_sig.name}<scalar_t>({ufunctor_ctor_exprs_str}));
 }}
     """
     return body

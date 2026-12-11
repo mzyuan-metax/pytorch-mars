@@ -19,8 +19,8 @@
 #include <ATen/ops/zeros.h>
 #endif
 
-#if defined(USE_MACA)
-  #include "maca_kernels/Normalization_opt.cuh"
+#if defined(USE_HPCC)
+  #include "hpcc_kernels/Normalization_opt.cuh"
 #else
   static_assert(0);
 #endif
@@ -28,7 +28,7 @@
 namespace at::native {
 
 // The maximum number of threads in a block
-#if defined(USE_ROCM) || defined(USE_MACA)
+#if defined(USE_ROCM) || defined(USE_HPCC)
 constexpr int MAX_BLOCK_SIZE = 256;
 #else
 constexpr int MAX_BLOCK_SIZE = 512;
@@ -38,7 +38,7 @@ constexpr unsigned MAX_GRID_SIZE = 65535u;
 
 // Number of threads in a block given an input size up to MAX_BLOCK_SIZE
 static int getNumThreads(int nElem) {
-#if defined(USE_ROCM) || defined(USE_MACA)
+#if defined(USE_ROCM) || defined(USE_HPCC)
   int threadSizes[5] = { 16, 32, 64, 128, MAX_BLOCK_SIZE };
 #else
   int threadSizes[5] = { 32, 64, 128, 256, MAX_BLOCK_SIZE };
@@ -391,7 +391,7 @@ __global__ void batch_norm_backward_kernel(
   // Compute two values across (batch, x/y/z) in one pass:
   // 1. Sum(grad_output)
   // 2. DotProduct(input - mean, grad_output)
-#ifdef USE_MACA
+#ifdef USE_HPCC
   GradOp<stat_accscalar_t, stat_accscalar_t, GenericPackedTensorAccessor<const input_scalar_t, 3, DefaultPtrTraits, index_t>> g(mean, input, grad_output);
   auto res = reduce<Float2<stat_accscalar_t, stat_accscalar_t>>(g, grad_output, plane);
 #else
@@ -496,7 +496,7 @@ __global__ void batch_norm_backward_reduce_kernel(
   stat_accscalar_t r_mean = mean[plane];
   stat_accscalar_t factor = invstd[plane];
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
   GradOp<stat_accscalar_t, stat_accscalar_t, GenericPackedTensorAccessor<input_scalar_t, 3, DefaultPtrTraits, index_t>> g(r_mean, input, grad_output);
   auto res = reduce<Float2<stat_accscalar_t, stat_accscalar_t>>(g, grad_output, plane);
 #else
@@ -626,8 +626,8 @@ std::tuple<Tensor, Tensor, Tensor> batch_norm_backward_cuda_template(const Tenso
   Tensor grad_weight_;
   Tensor grad_bias_;
 
-#if defined(USE_MACA)
-  bool opt_batchnorm_nhwc = at::maca::get_maca_enable_opt_batchnorm_nhwc();
+#if defined(USE_HPCC)
+  bool opt_batchnorm_nhwc = at::hpcc::get_hpcc_enable_opt_batchnorm_nhwc();
   bool cond0 = input_.dim() == 3 &&  grad_out_.dim() == 3
                       && (input_.scalar_type() == ScalarType::Half || input_.scalar_type() == ScalarType::BFloat16)
                       && grad_out_.scalar_type() == input_.scalar_type()
@@ -644,8 +644,8 @@ std::tuple<Tensor, Tensor, Tensor> batch_norm_backward_cuda_template(const Tenso
               reinterpret_cast<uint64_t>(grad_output) % 4 == 0;
 #endif
 
-#if defined(USE_MACA)
-  if (maca_unlikely(opt_batchnorm_nhwc) && cond0 && cond1) {
+#if defined(USE_HPCC)
+  if (hpcc_unlikely(opt_batchnorm_nhwc) && cond0 && cond1) {
     const index_t stride = input_.sizes()[1];
     const index_t reduction_size = input_.sizes()[0] * input_.sizes()[2];
 
@@ -806,7 +806,7 @@ std::tuple<Tensor, Tensor, Tensor> batch_norm_backward_cuda_template(const Tenso
 
   return std::make_tuple(grad_input_, grad_weight_, grad_bias_);
 
-#if defined(USE_MACA)
+#if defined(USE_HPCC)
   }
 #endif
 }
@@ -1702,14 +1702,14 @@ batch_norm_backward_reduce_cuda_channels_last_template(const at::Tensor& grad_ou
     grad_bias = at::empty({0}, mean.options());
   }
 
-#if defined(USE_MACA)
+#if defined(USE_HPCC)
   bool meet_opt_condition = (stride % 64 == 0) && (reduction_size >= 64) && (input.scalar_type() == grad_output.scalar_type()) && \
                             (input.scalar_type() == ScalarType::Half || input.scalar_type() == ScalarType::Float) && \
                             (weight.defined() && weight.scalar_type() == ScalarType::Float);
-  bool batch_norm_backward_env = at::maca::get_maca_disable_batch_norm_backward_reduce_channels_last_kernel();
+  bool batch_norm_backward_env = at::hpcc::get_hpcc_disable_batch_norm_backward_reduce_channels_last_kernel();
 #endif
 
-#if defined(USE_MACA)
+#if defined(USE_HPCC)
   if (!batch_norm_backward_env && meet_opt_condition) {
     dim3 block;
     dim3 grid;
@@ -1835,7 +1835,7 @@ batch_norm_backward_reduce_cuda_channels_last_template(const at::Tensor& grad_ou
 
   return std::make_tuple(sumn_dy, sum_dy_xmu, grad_weight, grad_bias);
 
-#if defined(USE_MACA)
+#if defined(USE_HPCC)
   }
 #endif
 

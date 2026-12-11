@@ -25,7 +25,7 @@ import torch.backends.cudnn
 
 from typing import Callable, Union, Any
 from collections.abc import Sequence
-from torch._utils_internal import USE_MACA
+from torch._utils_internal import USE_HPCC
 
 TemporaryFile = tempfile.TemporaryFile
 PRECISION = 1e-5
@@ -3797,7 +3797,7 @@ class NewModuleTest(InputVariableMixin, ModuleTest):  # type: ignore[misc]
                 # and that float() casts parameters correctly
 
                 # to GPU0
-                if USE_MACA:
+                if USE_HPCC:
                     input_tuple = tuple(to_single(t).cuda().contiguous() for t in input_tuple)
                 else:
                     input_tuple = tuple(to_single(t).cuda() for t in input_tuple)
@@ -3870,7 +3870,7 @@ class CriterionTest(InputVariableMixin, TestBase):  # type: ignore[misc]
         self.check_complex = kwargs.get('check_complex', False)
         self.test_cpu = kwargs.get('test_cpu', True)
         self.with_tf32 = kwargs.get('with_tf32', True)
-        #TODO(MACA)
+        #TODO(HPCC)
         #self.tf32_precision = kwargs.get('tf32_precision', 0.001)
         self.tf32_precision = kwargs.get('tf32_precision', 0.004)
         self.check_batched_grad = kwargs.get('check_batched_grad', True)

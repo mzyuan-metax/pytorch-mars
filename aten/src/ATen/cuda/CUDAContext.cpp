@@ -59,8 +59,8 @@ cudaDeviceProp* getDeviceProperties(c10::DeviceIndex device) {
   return &device_properties[device];
 }
 
-#ifdef USE_MACA
-int getMacaCurrentDeviceAbility() {
+#ifdef USE_HPCC
+int getHpccCurrentDeviceAbility() {
   cudaDeviceProp* props = getCurrentDeviceProperties();
   int arch = props->major * 10 + props->minor;
   return arch;

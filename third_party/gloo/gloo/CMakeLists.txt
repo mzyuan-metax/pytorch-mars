@@ -170,8 +170,8 @@ target_link_libraries(gloo PRIVATE ${gloo_DEPENDENCY_LIBS})
 # Add Interface include directories that are relocatable.
 target_include_directories(gloo INTERFACE $<INSTALL_INTERFACE:include>)
 if(USE_CUDA)
-  if(USE_MACA)
-    target_compile_options(gloo_cuda PRIVATE "-DUSE_MACA")
+  if(USE_HPCC)
+    target_compile_options(gloo_cuda PRIVATE "-DUSE_HPCC")
   endif()
   target_include_directories(gloo_cuda INTERFACE $<INSTALL_INTERFACE:include>)
 

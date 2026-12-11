@@ -39,7 +39,7 @@ const std::set<libkineto::ActivityType> kCudaTypes = {
     libkineto::ActivityType::CUDA_RUNTIME,
     libkineto::ActivityType::CUDA_DRIVER,
     libkineto::ActivityType::OVERHEAD,
-#ifdef USE_MACA
+#ifdef USE_HPCC
     libkineto::ActivityType::GRAPH_TRACE,
 #endif
 };
@@ -384,7 +384,7 @@ c10::DeviceType deviceTypeFromActivity(libkineto::ActivityType activity_type) {
     case libkineto::ActivityType::CUDA_SYNC:
     case libkineto::ActivityType::GPU_USER_ANNOTATION:
     case libkineto::ActivityType::CUDA_PROFILER_RANGE:
-#ifdef USE_MACA
+#ifdef USE_HPCC
     case libkineto::ActivityType::GRAPH_TRACE:
 #endif
     {

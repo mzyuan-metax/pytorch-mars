@@ -5,8 +5,8 @@
 
 #include <c10/util/Exception.h>
 
-#ifdef USE_MACA
-  #include <mxsml/MxSml.h>
+#ifdef USE_HPCC
+  #include <htsml/HtSml.h>
 #endif
 
 #define C10_CUDA_DRIVER_CHECK(EXPR)                                        \
@@ -37,7 +37,7 @@
 // newer version of the function with different behavior, potentially breaking
 // PyTorch.
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
   #define C10_LIBCUDA_DRIVER_API_REQUIRED(_)                                    \
     _(cuDeviceGetAttribute, wcuDeviceGetAttribute)                     \   
     _(cuMemAddressReserve, wcuMemAddressReserve)                       \
@@ -69,7 +69,7 @@
     _(cuMemsetD32Async, 12000)               \
     _(cuStreamWriteValue32, 12000)           \
     _(cuGetErrorString, 12000)
-#endif // USE_MACA
+#endif // USE_HPCC
 
 
 #if defined(CUDA_VERSION) && (CUDA_VERSION >= 12030)
@@ -82,14 +82,14 @@
 #endif
 
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
   #define C10_NVML_DRIVER_API(_)                                                      \
-    _(nvmlInit_v2, mxSmlInit)                                                         \
-    _(nvmlDeviceGetHandleByPciBusId_v2, mxSmlExDeviceGetHandleByUUID)                 \
-    _(nvmlDeviceGetNvLinkRemoteDeviceType, mxSmlExDeviceGetMetaXLinkRemoteDeviceType) \
-    _(nvmlDeviceGetNvLinkRemotePciInfo_v2, mxSmlExDeviceGetMetaXLinkRemotePciInfo_v2) \
-    _(nvmlDeviceGetComputeRunningProcesses, mxSmlExDeviceGetComputeRunningProcesses)  \
-    _(nvmlSystemGetCudaDriverVersion_v2, mxSmlExSystemGetDriverVersion)
+    _(nvmlInit_v2, htSmlInit)                                                         \
+    _(nvmlDeviceGetHandleByPciBusId_v2, htSmlExDeviceGetHandleByUUID)                 \
+    _(nvmlDeviceGetNvLinkRemoteDeviceType, htSmlExDeviceGetMarsLinkRemoteDeviceType) \
+    _(nvmlDeviceGetNvLinkRemotePciInfo_v2, htSmlExDeviceGetMarsLinkRemotePciInfo_v2) \
+    _(nvmlDeviceGetComputeRunningProcesses, htSmlExDeviceGetComputeRunningProcesses)  \
+    _(nvmlSystemGetCudaDriverVersion_v2, htSmlExSystemGetDriverVersion)
 #else
   #define C10_NVML_DRIVER_API(_)            \
     _(nvmlInit_v2)                          \
@@ -98,12 +98,12 @@
     _(nvmlDeviceGetNvLinkRemotePciInfo_v2)  \
     _(nvmlDeviceGetComputeRunningProcesses) \
     _(nvmlSystemGetCudaDriverVersion_v2)
-#endif // USE_MACA
+#endif // USE_HPCC
 
 
 namespace c10::cuda {
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
   struct DriverAPI {
   #define CREATE_MEMBER(name,name1) decltype(&name1) name##_;
     C10_LIBCUDA_DRIVER_API_REQUIRED(CREATE_MEMBER)
@@ -125,6 +125,6 @@ namespace c10::cuda {
     static DriverAPI* get();
     static void* get_nvml_handle();
   };
-#endif // USE_MACA
+#endif // USE_HPCC
 
 } // namespace c10::cuda

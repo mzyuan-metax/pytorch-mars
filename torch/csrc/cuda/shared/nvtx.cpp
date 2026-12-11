@@ -2,7 +2,7 @@
 #include <wchar.h> // _wgetenv for nvtx
 #endif
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
 #include <nvToolsExt.h>
 #else
 #ifndef ROCM_ON_WINDOWS

@@ -3,8 +3,8 @@
 #include <cuda_runtime.h>
 
 #include <nlohmann/json.hpp>
-//When compiling pytorch on arm and maca platform, we also use experimental/filesystem header files
-#if defined(USE_MACA) && ((defined(__GNUC__) && __GNUC__ < 9) ||  defined(__aarch64__))
+//When compiling pytorch on arm and hpcc platform, we also use experimental/filesystem header files
+#if defined(USE_HPCC) && ((defined(__GNUC__) && __GNUC__ < 9) ||  defined(__aarch64__))
 #include <experimental/filesystem>
 #else
 #include <filesystem>

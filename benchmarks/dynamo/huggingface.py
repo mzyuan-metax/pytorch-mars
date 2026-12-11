@@ -290,11 +290,11 @@ def rand_int_tensor(device, low, high, shape):
     )
 EXTRA_MODELS={}
 
-USE_MACA = (
-    True if os.getenv("MACA_PATH") else False
-)  # here use MACA_PATH as use mxcc label
-if USE_MACA:
-    # Modified by MACA: config pretrain model from local path or from default path
+USE_HPCC = (
+    True if os.getenv("HPCC_PATH") else False
+)  # here use HPCC_PATH as use htcc label
+if USE_HPCC:
+    # Modified by HPCC: config pretrain model from local path or from default path
     AllenaiLongformerBase_pretrain_path = os.environ.get('ALLENAI_MODEL_PATH', \
     'allenai/longformer-base-4096')
     T5Small_pretrain_path = os.environ.get('T5SMALL_MODEL_PATH', 't5-small')

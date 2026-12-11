@@ -25,8 +25,8 @@
 #include <ATen/ops/ones_like.h>
 #include <ATen/ops/zeros_like.h>
 #endif
-#ifdef USE_MACA
-#include "maca_kernels/Droupout.cuh"
+#ifdef USE_HPCC
+#include "hpcc_kernels/Droupout.cuh"
 #endif
 
 namespace at::native {
@@ -202,7 +202,7 @@ void masked_scale_kernel(at::Tensor& ret, const at::Tensor& src, const at::Tenso
      .add_const_input(mask)
      .build();
 
-   at::native::gpu_kernel_maca_arity2(
+   at::native::gpu_kernel_hpcc_arity2(
        iter,
        [=]GPU_LAMBDA(const scalar_t src_val, const mask_t mask_val) -> scalar_t {
           return (float)mask_val * src_val * scale;
@@ -220,23 +220,23 @@ int get_vector_size(at::Tensor self, at::Tensor ret, at::Tensor mask) {
     // make sure we don't break assumption that we can't have > 16 elements / thread
     TORCH_INTERNAL_ASSERT(vec_size <= 16, "Value of VEC must be in [2, 4, 8, 16]");
 #else
-#ifdef USE_MACA
-    bool enable_same = at::maca::get_maca_enable_same_rand_a100();
-    size_t multi_processor_num = CUDARandConfig::multi_processor_count(); // USE_MACA: use env PYTORCH_ENABLE_SAME_RAND_CONF
-    size_t maxthreads_per_sm = CUDARandConfig::maxthreads_per_multiprocessor(); // USE_MACA: use env PYTORCH_ENABLE_SAME_RAND_CONF
-    if(maca_likely(!at::maca::get_maca_disable_fast_fused_dropout_kernel() && !enable_same && \
+#ifdef USE_HPCC
+    bool enable_same = at::hpcc::get_hpcc_enable_same_rand_a100();
+    size_t multi_processor_num = CUDARandConfig::multi_processor_count(); // USE_HPCC: use env PYTORCH_ENABLE_SAME_RAND_CONF
+    size_t maxthreads_per_sm = CUDARandConfig::maxthreads_per_multiprocessor(); // USE_HPCC: use env PYTORCH_ENABLE_SAME_RAND_CONF
+    if(hpcc_likely(!at::hpcc::get_hpcc_disable_fast_fused_dropout_kernel() && !enable_same && \
       (multi_processor_num == -1 || maxthreads_per_sm == -1))) {
       vec_size = memory::can_vectorize_up_to_<scalar_t>((char*)self.data_ptr());
     } else {
-#endif // USE_MACA
+#endif // USE_HPCC
     const int optimal_vec_size = 16 / static_cast<int>(sizeof(scalar_t));
     vec_size = std::min<int>(optimal_vec_size, vec_size);
 
     // make sure we don't break assumption that we can't have > 4 elements / thread
     TORCH_INTERNAL_ASSERT(vec_size <= 8, "Value of VEC must be in [2, 4, 8]");
-#ifdef USE_MACA
+#ifdef USE_HPCC
   }
-#endif // USE_MACA
+#endif // USE_HPCC
 #endif
   }
   // check that we'd have no remainders - prefer a smaller vector size with no remainders over a larger vector and remainder.
@@ -281,9 +281,9 @@ inline void launcher(
 
         if (vec_size > 1) {
           switch (vec_size) {
-#ifdef USE_MACA
+#ifdef USE_HPCC
             case 8:
-              fused_dropout_kernel_vec_maca<
+              fused_dropout_kernel_vec_hpcc<
                   scalar_t,
                   accscalar_t,
                   index_type,
@@ -301,7 +301,7 @@ inline void launcher(
               C10_CUDA_KERNEL_LAUNCH_CHECK();
               break;
             case 4:
-              fused_dropout_kernel_vec_maca<
+              fused_dropout_kernel_vec_hpcc<
                   scalar_t,
                   accscalar_t,
                   index_type,
@@ -319,7 +319,7 @@ inline void launcher(
               C10_CUDA_KERNEL_LAUNCH_CHECK();
               break;
             case 2:
-              fused_dropout_kernel_vec_maca<
+              fused_dropout_kernel_vec_hpcc<
                   scalar_t,
                   accscalar_t,
                   index_type,
@@ -354,7 +354,7 @@ inline void launcher(
               C10_CUDA_KERNEL_LAUNCH_CHECK();
               break;
             case 8:
-              fused_dropout_kernel_vec_maca<
+              fused_dropout_kernel_vec_hpcc<
                   scalar_t,
                   accscalar_t,
                   index_type,
@@ -481,10 +481,10 @@ dropout_cuda(CUDAGeneratorImpl* gen, const Tensor& self, double p){
   unsigned int blocks_per_sm = at::cuda::getCurrentDeviceProperties()->maxThreadsPerMultiProcessor/block_size;
   dim3 dim_block(block_size);
   dim3 grid((nelem + block_size -1)/block_size);
-#ifdef USE_MACA
-  bool is_enable_same_rand_a100 = at::maca::get_maca_enable_same_rand_a100();
-  size_t multi_processor_num = CUDARandConfig::multi_processor_count(); // USE_MACA: use env PYTORCH_ENABLE_SAME_RAND_CONF
-  size_t maxthreads_per_sm = CUDARandConfig::maxthreads_per_multiprocessor(); // USE_MACA: use env PYTORCH_ENABLE_SAME_RAND_CONF
+#ifdef USE_HPCC
+  bool is_enable_same_rand_a100 = at::hpcc::get_hpcc_enable_same_rand_a100();
+  size_t multi_processor_num = CUDARandConfig::multi_processor_count(); // USE_HPCC: use env PYTORCH_ENABLE_SAME_RAND_CONF
+  size_t maxthreads_per_sm = CUDARandConfig::maxthreads_per_multiprocessor(); // USE_HPCC: use env PYTORCH_ENABLE_SAME_RAND_CONF
   if (is_enable_same_rand_a100) {
     // here we simply hardcode A100's situation
     grid.x = std::min((unsigned int)(108 * 8), grid.x);

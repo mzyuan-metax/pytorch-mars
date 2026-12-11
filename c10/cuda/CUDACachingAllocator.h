@@ -192,8 +192,8 @@ enum struct RecordContext {
 // Size pretty-printer
 std::string format_size(uint64_t size);
 
-#ifdef USE_MACA
-// Use for maca reduce
+#ifdef USE_HPCC
+// Use for hpcc reduce
 C10_CUDA_API int getSmallMemcpyByteSize();
 C10_CUDA_API const int* getReduceAsyncMemcpySrc();
 #endif

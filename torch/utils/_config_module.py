@@ -24,7 +24,7 @@ from typing import (
 from typing_extensions import deprecated
 from unittest import mock
 
-from torch._utils_internal import justknobs_check, USE_MACA
+from torch._utils_internal import justknobs_check, USE_HPCC
 
 
 # Types saved/loaded in configs
@@ -210,11 +210,11 @@ def install_config_module(module: ModuleType) -> None:
                 if dest is module:
                     delattr(module, key)
             elif isinstance(value, type):
-                if not USE_MACA:
+                if not USE_HPCC:
                     assert value.__module__ == module.__name__
                 else:
-                    # USE_MACA: class maca is belong to torch._inductor.maca_config not torch._inductor.config
-                    assert (value.__module__ == module.__name__ or value.__name__ == 'maca')
+                    # USE_HPCC: class hpcc is belong to torch._inductor.hpcc_config not torch._inductor.config
+                    assert (value.__module__ == module.__name__ or value.__name__ == 'hpcc')
                 # a subconfig with `class Blah:` syntax
                 proxy = SubConfigProxy(module, f"{name}.")
                 visit(value, proxy, f"{name}.")

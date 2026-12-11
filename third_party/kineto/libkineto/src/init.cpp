@@ -143,7 +143,7 @@ void libkineto_init(bool cpuOnly, bool logOnError) {
 #endif
 
 #ifdef HAS_CUPTI
-#ifndef USE_MACA
+#ifndef USE_HPCC
   bool initRangeProfiler = true;
 
   if (!cpuOnly && !libkineto::isDaemonEnvVarSet()) {
@@ -162,7 +162,7 @@ void libkineto_init(bool cpuOnly, bool logOnError) {
   if (!cpuOnly && shouldPreloadCuptiInstrumentation()) {
     CuptiActivityApi::forceLoadCupti();
   }
-#endif // USE_MACA
+#endif // USE_HPCC
 #endif // HAS_CUPTI
 
   ConfigLoader& config_loader = libkineto::api().configLoader();

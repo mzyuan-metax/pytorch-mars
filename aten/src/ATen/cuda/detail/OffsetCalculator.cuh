@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <type_traits>
 #include <c10/macros/Macros.h>
-#include <ATen/core/Array.h>  // USE_MACA
+#include <ATen/core/Array.h>  // USE_HPCC
 #include <ATen/native/TensorIterator.h>
 #include <ATen/cuda/detail/IntegerDivider.cuh>
 
@@ -44,7 +44,7 @@ struct OffsetCalculator {
     }
   }
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
   C10_HOST_DEVICE __forceinline__ offset_type get(index_t linear_idx) const {
 #else
   C10_HOST_DEVICE offset_type get(index_t linear_idx) const {

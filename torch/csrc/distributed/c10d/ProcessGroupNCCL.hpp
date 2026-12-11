@@ -524,7 +524,7 @@ class TORCH_API ProcessGroupNCCL : public Backend {
 
     // Schedule NCCL operations on high priority CUDA streams
     bool is_high_priority_stream;
-#ifdef USE_MACA
+#ifdef USE_HPCC
     // Configure ranks
     ncclConfig_t config = NCCL_CONFIG_INITIALIZER;
 #else
@@ -847,7 +847,7 @@ class TORCH_API ProcessGroupNCCL : public Backend {
       std::vector<at::Tensor>& tensors,
       const AllreduceOptions& opts = AllreduceOptions()) override;
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
   c10::intrusive_ptr<Work> allreduce_sdma(
       std::vector<at::Tensor>& tensors,
       const AllreduceOptions& opts = AllreduceOptions()) override;
@@ -858,7 +858,7 @@ class TORCH_API ProcessGroupNCCL : public Backend {
       const AllreduceCoalescedOptions& opts =
           AllreduceCoalescedOptions()) override;
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
   c10::intrusive_ptr<Work> allreduce_coalesced_sdma(
       std::vector<at::Tensor>& tensors,
       const AllreduceCoalescedOptions& opts =
@@ -884,7 +884,7 @@ class TORCH_API ProcessGroupNCCL : public Backend {
       at::Tensor& inputbuffer,
       const AllgatherOptions& opts = AllgatherOptions()) override;
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
   c10::intrusive_ptr<Work> _allgather_base_sdma(
       at::Tensor& outputbuffer,
       at::Tensor& inputbuffer,
@@ -901,7 +901,7 @@ class TORCH_API ProcessGroupNCCL : public Backend {
       std::vector<at::Tensor>& inputs,
       const AllgatherOptions& opts = AllgatherOptions()) override;
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
   c10::intrusive_ptr<Work> allgather_into_tensor_coalesced_sdma(
       std::vector<at::Tensor>& outputs,
       std::vector<at::Tensor>& inputs,
@@ -918,7 +918,7 @@ class TORCH_API ProcessGroupNCCL : public Backend {
       at::Tensor& inputTensor,
       const ReduceScatterOptions& opts = ReduceScatterOptions()) override;
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
   c10::intrusive_ptr<Work> _reduce_scatter_base_sdma(
       at::Tensor& outputTensor,
       at::Tensor& inputTensor,
@@ -930,7 +930,7 @@ class TORCH_API ProcessGroupNCCL : public Backend {
       std::vector<at::Tensor>& inputs,
       const ReduceScatterOptions& opts = ReduceScatterOptions()) override;
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
   c10::intrusive_ptr<Work> reduce_scatter_tensor_coalesced_sdma(
       std::vector<at::Tensor>& outputs,
       std::vector<at::Tensor>& inputs,
@@ -947,7 +947,7 @@ class TORCH_API ProcessGroupNCCL : public Backend {
       std::vector<int64_t>& inputSplitSizes,
       const AllToAllOptions& opts = AllToAllOptions()) override;
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
   c10::intrusive_ptr<Work> alltoall_base_sdma(
       at::Tensor& outputTensor,
       at::Tensor& inputTensor,
@@ -971,7 +971,7 @@ class TORCH_API ProcessGroupNCCL : public Backend {
       int srcRank,
       int tag) override;
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
   c10::intrusive_ptr<Work> send_ext(
       std::vector<at::Tensor>& tensors,
       int dstRank,
@@ -1223,7 +1223,7 @@ class TORCH_API ProcessGroupNCCL : public Backend {
       const char* profilingTitle = "nccl:all_reduce",
       const AllreduceOptions& opts = AllreduceOptions());
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
   c10::intrusive_ptr<Work> allreduce_impl_sdma(
       at::Tensor& tensor,
       const char* profilingTitle = "nccl:all_reduce_sdma",

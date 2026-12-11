@@ -1,10 +1,10 @@
-The mcPytorch2.8 project is modified from the pytorch project (https://github.com/pytorch/pytorch) by MetaX Integrated Circuits (Shanghai) Co., Ltd. and is licensed under BSD license. 
-The following is the original LICENSE from the pytorch project, with additional copyright notices from MetaX for the modifications made corresponding to pytorch and Caffe2 respectively. For details, please see the NOTICE file.
+The pytorch-mars project is modified from the pytorch project (https://github.com/pytorch/pytorch) by Mars Integrated Circuits (Shanghai) Co., Ltd. and is licensed under BSD license. 
+The following is the original LICENSE from the pytorch project, with additional copyright notices from Mars for the modifications made corresponding to pytorch and Caffe2 respectively. For details, please see the NOTICE file.
 
-The mcPytorch2.8 project contains third-party components with separate copyright notices and license terms. Your use of the source code for the these third-party components are subject to the terms and conditions of their licenses.
+The pytorch-mars project contains third-party components with separate copyright notices and license terms. Your use of the source code for the these third-party components are subject to the terms and conditions of their licenses.
 
 From PyTorch:
-Modification copyright(c) 2026 MetaX Integrated Circuits (Shanghai) Co.,Ltd.
+Modification copyright(c) 2026 Mars Integrated Circuits (Shanghai) Co.,Ltd.
 Copyright (c) 2016-     Facebook, Inc            (Adam Paszke)
 Copyright (c) 2014-     Facebook, Inc            (Soumith Chintala)
 Copyright (c) 2011-2014 Idiap Research Institute (Ronan Collobert)
@@ -52,8 +52,8 @@ All other contributions:
 Copyright(c) 2015, 2016 the respective contributors
 All rights reserved.
 
-Modified by MetaX Integrated Circuits (Shanghai) Co.,Ltd.
-Modification copyright(c) 2024 MetaX Integrated Circuits (Shanghai) Co.,Ltd.
+Modified by Mars Integrated Circuits (Shanghai) Co.,Ltd.
+Modification copyright(c) 2024 Mars Integrated Circuits (Shanghai) Co.,Ltd.
 All rights reserved.
 
 Caffe2 uses a copyright model similar to Caffe: each contributor holds

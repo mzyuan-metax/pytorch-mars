@@ -84,7 +84,7 @@ if TYPE_CHECKING:
     from .output_code import CompiledFxGraph
     from .scheduler import BaseSchedulerNode, SchedulerBuffer
 
-from torch._utils_internal import USE_MACA
+from torch._utils_internal import USE_HPCC
 
 GPU_TYPES = ["cuda", "mps", "xpu"]
 T = TypeVar("T")
@@ -1569,8 +1569,8 @@ def use_triton_tma_template(*matrices: IRNode) -> bool:
 
 def use_cutlass_template(layout: Layout, m: int, n: int, k: int) -> bool:
     from .virtualized import V
-    if USE_MACA:
-        # log.warning(f"Forcing disable 'CUTLASS' backend as it is not supported in maca platform.")
+    if USE_HPCC:
+        # log.warning(f"Forcing disable 'CUTLASS' backend as it is not supported in hpcc platform.")
         return False
 
     gemm_size = V.graph.sizevars.size_hint(m * n * k, fallback=-1)

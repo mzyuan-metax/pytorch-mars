@@ -646,7 +646,7 @@ constexpr BackendComponent toBackendComponent(DispatchKey k) {
       k >= DispatchKey::StartOfAutogradFunctionalityBackends &&
       k <= DispatchKey::EndOfAutogradFunctionalityBackends) {
     return static_cast<BackendComponent>(
-        // USE_MACA
+        // USE_HPCC
         static_cast<uint32_t>(k) -
         static_cast<uint32_t>(
             DispatchKey::StartOfAutogradFunctionalityBackends));

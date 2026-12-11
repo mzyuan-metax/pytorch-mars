@@ -92,17 +92,17 @@ __global__ static void max_pool3d_with_indices_single_out_frame(
     }
 
     scalar_t max = at::numeric_limits<scalar_t>::lower_bound(); // -Infinity
-#ifdef USE_MACA
+#ifdef USE_HPCC
     #pragma unroll 1
 #endif
     for (int t = tStart; t < tEnd; t += dilationT)
     {
-#ifdef USE_MACA
+#ifdef USE_HPCC
     #pragma unroll 1
 #endif
       for (int h = hStart; h < hEnd; h += dilationH)
       {
-#ifdef USE_MACA
+#ifdef USE_HPCC
     #pragma unroll 1
 #endif
         for (int w = wStart; w < wEnd; w += dilationW)
@@ -471,7 +471,7 @@ void max_pool3d_with_indices_backward_out_cuda_template(
     "Expected 4D or 5D gradOutput tensor, but got ", gradOutput.sizes());
 
   // Resize and initialize result tensor.
-#ifdef USE_MACA
+#ifdef USE_HPCC
   auto input_ = input.contiguous();
   auto gradOutput_ = gradOutput.contiguous();
   bool channels_last = input_.ndimension() == 5 && input_.suggest_memory_format() == at::MemoryFormat::ChannelsLast3d;
@@ -494,7 +494,7 @@ void max_pool3d_with_indices_backward_out_cuda_template(
     }
   }
   if (!channels_last) {
-#ifdef USE_MACA
+#ifdef USE_HPCC
     gradInput.resize_as_(input_, at::MemoryFormat::Contiguous);
 #else
     gradInput.resize_as_(input);
@@ -504,7 +504,7 @@ void max_pool3d_with_indices_backward_out_cuda_template(
   }
   gradInput.zero_();
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
   const int64_t nbatch = input_.ndimension() == 5 ? input_.size(-5) : 1;
   const int64_t nslices = input_.size(-4);
 
@@ -525,7 +525,7 @@ void max_pool3d_with_indices_backward_out_cuda_template(
   const int64_t iwidth = gradInput.size(-1);
 
   max_pool3d_backward_shape_check(
-#ifdef USE_MACA
+#ifdef USE_HPCC
     input_,
     gradOutput_,
 #else
@@ -542,7 +542,7 @@ void max_pool3d_with_indices_backward_out_cuda_template(
     otime, oheight, owidth,
     "max_pool3d_with_indices_backward_out_cuda_template()");
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
   if (gradOutput_.numel() == 0) {
 #else
   if (gradOutput.numel() == 0) {
@@ -554,7 +554,7 @@ void max_pool3d_with_indices_backward_out_cuda_template(
   Tensor work_grad_output;
   Tensor work_indices;
   if (!channels_last) {
-#ifdef USE_MACA
+#ifdef USE_HPCC
     work_grad_output = gradOutput_.contiguous();
 #else
     work_grad_output = gradOutput.contiguous();

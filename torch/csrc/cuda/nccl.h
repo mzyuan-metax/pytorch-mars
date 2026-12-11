@@ -14,7 +14,7 @@
   ((NCCL_MAJOR > 2) || (NCCL_MAJOR == 2) && (NCCL_MINOR >= 10))
 #elif defined(USE_ROCM) && (TORCH_HIP_VERSION >= 301)
 #define HAS_NCCL_BF16_DATATYPE 1
-#elif defined(USE_MACA)
+#elif defined(USE_HPCC)
 #define HAS_NCCL_BF16_DATATYPE 1
 #else
 #define HAS_NCCL_BF16_DATATYPE 0
@@ -189,7 +189,7 @@ TORCH_CUDA_CPP_API void all2all_single_equal_split(
     ncclComm_t comm,
     at::cuda::CUDAStream& stream);
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
 TORCH_CUDA_CPP_API void all2all_single_equal_split_sdma(
     at::Tensor& input,
     at::Tensor& output,
@@ -211,7 +211,7 @@ TORCH_CUDA_CPP_API void all2all_single_unequal_split(
     at::cuda::CUDAStream& stream);
 
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
 TORCH_CUDA_CPP_API void all2all_single_unequal_split_sdma(
     void* sendbuff,
     const size_t* sendcounts,
@@ -243,7 +243,7 @@ TORCH_CUDA_CPP_API void recv(
     at::cuda::CUDAStream stream,
     int src);
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
 TORCH_CUDA_CPP_API void send_ext(
     const at::Tensor& input,
     ncclComm_t comm,

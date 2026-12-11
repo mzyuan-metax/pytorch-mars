@@ -133,8 +133,8 @@ if(USE_CUDA)
     list(APPEND TORCH_PYTHON_SRCS ${GENERATED_THNN_CXX_CUDA})
 
     list(APPEND TORCH_PYTHON_COMPILE_DEFINITIONS USE_CUDA)
-    if(USE_MACA)
-      list(APPEND TORCH_PYTHON_COMPILE_DEFINITIONS USE_MACA)
+    if(USE_HPCC)
+      list(APPEND TORCH_PYTHON_COMPILE_DEFINITIONS USE_HPCC)
       list(APPEND TORCH_PYTHON_COMPILE_DEFINITIONS NV_ARCH_A100)
     endif()
     if(USE_CUDNN)
@@ -483,7 +483,7 @@ add_custom_target(
     --cuda-version=${CUDA_VERSION}
     --hip-version=${HIP_VERSION}
     --xpu-version=${SYCL_COMPILER_VERSION}
-    --maca-version=${MACA_VERSION}
+    --hpcc-version=${HPCC_VERSION}
   BYPRODUCTS ${TORCH_SRC_DIR}/version.py
   COMMENT "Regenerating version file..."
   WORKING_DIRECTORY ${TORCH_ROOT}
@@ -498,8 +498,8 @@ if(NOT ${CMAKE_SYSTEM_NAME} MATCHES "Darwin")
           ${TORCH_SRC_DIR}/csrc/jit/backends/nnapi/nnapi_backend_lib.cpp
           ${TORCH_SRC_DIR}/csrc/jit/backends/nnapi/nnapi_backend_preprocess.cpp
           )
-  if(USE_MACA)
-    target_compile_options(nnapi_backend PRIVATE "-DUSE_MACA")
+  if(USE_HPCC)
+    target_compile_options(nnapi_backend PRIVATE "-DUSE_HPCC")
     target_compile_options(nnapi_backend PRIVATE "-DNV_ARCH_A100")
   endif()
   # Pybind11 requires explicit linking of the torch_python library

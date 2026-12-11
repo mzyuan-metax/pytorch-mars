@@ -14,12 +14,12 @@ from typing import Any, cast
 
 from . import which
 from .cmake_utils import CMakeValue, get_cmake_cache_variables_from_file
-from .env import (  # USE_MACA
+from .env import (  # USE_HPCC
     BUILD_DIR,
     check_negative_env_flag,
     IS_64BIT,
     IS_DARWIN,
-    IS_MACA,
+    IS_HPCC,
     IS_WINDOWS,
 )
 
@@ -39,8 +39,8 @@ def _mkdir_p(d: str) -> None:
 USE_NINJA = (
     not check_negative_env_flag("USE_NINJA")
     and which("ninja") is not None
-    and not IS_MACA
-)  # USE_MACA
+    and not IS_HPCC
+)  # USE_HPCC
 if "CMAKE_GENERATOR" in os.environ:
     USE_NINJA = os.environ["CMAKE_GENERATOR"].lower() == "ninja"
 
@@ -90,8 +90,8 @@ class CMake:
                 cmake_command = "cmake3"
             else:
                 cmake_command = "cmake"
-        if IS_MACA:  # USE_MACA
-            cmake_command = "cmake_maca"
+        if IS_HPCC:  # USE_HPCC
+            cmake_command = "cmake_hpcc"
         return cmake_command
 
     @staticmethod
@@ -325,10 +325,10 @@ class CMake:
             )
             sys.exit(1)
         build_options.update(cmake__options)
-        if IS_MACA:  # USE_MACA
+        if IS_HPCC:  # USE_HPCC
             build_options.update(
                 {
-                    "USE_MACA": "ON",
+                    "USE_HPCC": "ON",
                 }
             )
 

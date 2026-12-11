@@ -19,8 +19,8 @@
 
 #include <c10/macros/Macros.h>
 
-#ifdef USE_MACA
-#include <ATen/native/cuda/maca_kernels/DistanceKernel_opt.cuh>
+#ifdef USE_HPCC
+#include <ATen/native/cuda/hpcc_kernels/DistanceKernel_opt.cuh>
 #endif
 
 namespace at::native {
@@ -96,7 +96,7 @@ struct DistReduceOp {
     }
 };
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
 template <typename scalar_t, typename F>
 __global__ static void pdist_kernel_cuda_impl(
   scalar_t * result,
@@ -263,7 +263,7 @@ void cdist_kernel_impl(Tensor& result, const Tensor& x1, const Tensor& x2, doubl
   const dim3 grid(result.numel());
   const dim3 block(kCUDANumThreads);
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
   bool is_opt = distance::is_opt_cdist_forward_wave(
                   result, x1, x2, p,
                   r1, r2, m, l1_size, l2_size, r_size);
@@ -286,7 +286,7 @@ void cdist_kernel_impl(Tensor& result, const Tensor& x1, const Tensor& x2, doubl
   });
 }
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
   void pdist_forward_kernel_impl(Tensor& result, const Tensor& self, double p) {
     int64_t numel = result.numel();
     int64_t grixMax = UINT32_MAX / kCUDANumThreads - 1;

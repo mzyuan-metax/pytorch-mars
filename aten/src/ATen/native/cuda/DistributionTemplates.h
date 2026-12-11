@@ -37,8 +37,8 @@ const uint32_t grid_size_bound = 4;
 // See: https://docs.nvidia.com/cuda/archive/11.8.0/curand/group__DEVICE.html
 const uint32_t max_generator_offsets_per_curand_call = 4;
 
-#ifdef USE_MACA
-  #include "maca_kernels/DistributionTemplates_opt.cuh"
+#ifdef USE_HPCC
+  #include "hpcc_kernels/DistributionTemplates_opt.cuh"
 #endif
 
 // utility function that calculates proper philox_offset
@@ -56,10 +56,10 @@ std::tuple<uint64_t, dim3, dim3> calc_execution_policy(const int64_t total_eleme
   const uint32_t block_size = block_size_bound;
   dim3 dim_block(block_size);
   dim3 grid((numel + block_size - 1) / block_size);
-#ifdef USE_MACA
-  bool is_enable_same_rand_a100 = at::maca::get_maca_enable_same_rand_a100();
-  size_t multi_processor_num = CUDARandConfig::multi_processor_count(); // USE_MACA: use env PYTORCH_ENABLE_SAME_RAND_CONF
-  size_t maxthreads_per_sm = CUDARandConfig::maxthreads_per_multiprocessor(); // USE_MACA: use env PYTORCH_ENABLE_SAME_RAND_CONF
+#ifdef USE_HPCC
+  bool is_enable_same_rand_a100 = at::hpcc::get_hpcc_enable_same_rand_a100();
+  size_t multi_processor_num = CUDARandConfig::multi_processor_count(); // USE_HPCC: use env PYTORCH_ENABLE_SAME_RAND_CONF
+  size_t maxthreads_per_sm = CUDARandConfig::maxthreads_per_multiprocessor(); // USE_HPCC: use env PYTORCH_ENABLE_SAME_RAND_CONF
   if (is_enable_same_rand_a100) {
     uint32_t blocks_per_sm = 2048 / block_size;
     grid.x = std::min(
@@ -69,14 +69,14 @@ std::tuple<uint64_t, dim3, dim3> calc_execution_policy(const int64_t total_eleme
     grid.x = std::min(
         static_cast<uint32_t>(multi_processor_num) * blocks_per_sm, grid.x);
   } else {
-#endif // USE_MACA
+#endif // USE_HPCC
     uint32_t blocks_per_sm = at::cuda::getCurrentDeviceProperties()->maxThreadsPerMultiProcessor / block_size;
     grid.x = std::min(
         static_cast<uint32_t>(at::cuda::getCurrentDeviceProperties()->multiProcessorCount) * blocks_per_sm,
         grid.x);
-#ifdef USE_MACA
+#ifdef USE_HPCC
   }
-#endif // USE_MACA
+#endif // USE_HPCC
   //number of times random will be generated per thread, to offset philox counter in thc random state
   uint64_t counter_offset = ((numel - 1) / (block_size * grid.x * unroll_factor) + 1) * max_generator_offsets_per_curand_call;
   return std::make_tuple(counter_offset, grid, dim_block);
@@ -142,9 +142,9 @@ void distribution_nullary_kernel(at::TensorIteratorBase& iter,
     return;
   }
 
-#ifdef USE_MACA
-  bool is_enable_same_rand_a100 = at::maca::get_maca_enable_same_rand_a100();
-  bool disable_exponsional_opt = at::maca::get_maca_disable_expontial_opt();
+#ifdef USE_HPCC
+  bool is_enable_same_rand_a100 = at::hpcc::get_hpcc_enable_same_rand_a100();
+  bool disable_exponsional_opt = at::hpcc::get_hpcc_disable_expontial_opt();
   bool opt_expon = !is_enable_same_rand_a100 && !disable_exponsional_opt &&
                    iter.is_trivial_1d() && iter.is_contiguous() &&
                    (sizeof(scalar_t) == 4 || sizeof(scalar_t) == 2) && (uint64_t)iter.data_ptr(0) % 4 == 0 &&
@@ -191,7 +191,7 @@ void distribution_nullary_kernel(at::TensorIteratorBase& iter,
   char* out_data = (char*)iter.data_ptr(0);
 
   auto stream = at::cuda::getCurrentCUDAStream();
-#ifdef USE_MACA
+#ifdef USE_HPCC
   if (opt_expon) {
     distribution_elementwise_grid_stride_kernel_opt<scalar_t, accscalar_t, 4><<<grid, block, 0, stream>>>(
         (scalar_t*)out_data,

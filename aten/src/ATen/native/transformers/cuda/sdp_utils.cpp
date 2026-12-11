@@ -17,7 +17,7 @@
 #include <c10/util/Array.h>
 #include <c10/util/Exception.h>
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
 #include <string>
 #include <sstream>
 #endif
@@ -673,8 +673,8 @@ bool is_flash_attention_available() {
 #endif
 }
 
-#ifdef USE_MACA
-bool can_use_maca_flash_attention(sdp_params const& params, bool debug) {
+#ifdef USE_HPCC
+bool can_use_hpcc_flash_attention(sdp_params const& params, bool debug) {
   constexpr auto supported_flash_dtypes =
       c10::array_of<at::ScalarType>(at::kBFloat16, at::kHalf);
   bool can_use = params.query.dim() == 4 && params.query.size(-1) <= 256 \
@@ -683,7 +683,7 @@ bool can_use_maca_flash_attention(sdp_params const& params, bool debug) {
           || ((params.query.size(-1) == params.key.size(-1) == 192) && params.value.size(-1) == 128)) \
       && !params.attn_mask.has_value();
   
-  if (at::maca::get_maca_enable_fa_input_info()){
+  if (at::hpcc::get_hpcc_enable_fa_input_info()){
       std::ostringstream q_shape;
       std::ostringstream k_shape;
       std::ostringstream v_shape;
@@ -873,9 +873,9 @@ SDPBackend select_sdp_backend(sdp_params const& kernel_params) {
         }
         break;
       case SDPBackend::flash_attention:
-#ifdef USE_MACA
-        if (at::maca::get_maca_enable_fa_cpp_interface()){
-          if (sdp::can_use_maca_flash_attention(kernel_params, print_debug)) {
+#ifdef USE_HPCC
+        if (at::hpcc::get_hpcc_enable_fa_cpp_interface()){
+          if (sdp::can_use_hpcc_flash_attention(kernel_params, print_debug)) {
             return SDPBackend::flash_attention;
           }
         }

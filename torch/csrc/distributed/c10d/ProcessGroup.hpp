@@ -243,7 +243,7 @@ class TORCH_API ProcessGroup : public torch::CustomClassHolder {
     return work;
   }
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
   virtual c10::intrusive_ptr<Work> allreduce_sdma(
       std::vector<at::Tensor>& tensors,
       const AllreduceOptions& opts = AllreduceOptions()) {
@@ -301,7 +301,7 @@ class TORCH_API ProcessGroup : public torch::CustomClassHolder {
     return work;
   }
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
   virtual c10::intrusive_ptr<Work> allreduce_coalesced_sdma(
       std::vector<at::Tensor>& tensors,
       const AllreduceCoalescedOptions& opts = AllreduceCoalescedOptions()) {
@@ -421,7 +421,7 @@ class TORCH_API ProcessGroup : public torch::CustomClassHolder {
     return work;
   }
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
   virtual c10::intrusive_ptr<Work> _allgather_base_sdma(
       at::Tensor& outputBuffer,
       at::Tensor& inputBuffer,
@@ -512,7 +512,7 @@ class TORCH_API ProcessGroup : public torch::CustomClassHolder {
     return work;
   }
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
   virtual c10::intrusive_ptr<Work> allgather_into_tensor_coalesced_sdma(
       std::vector<at::Tensor>& outputTensors,
       std::vector<at::Tensor>& inputTensors,
@@ -660,7 +660,7 @@ class TORCH_API ProcessGroup : public torch::CustomClassHolder {
     return work;
   }
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
   virtual c10::intrusive_ptr<Work> _reduce_scatter_base_sdma(
       at::Tensor& outputBuffer,
       at::Tensor& inputBuffer,
@@ -724,7 +724,7 @@ class TORCH_API ProcessGroup : public torch::CustomClassHolder {
     return work;
   }
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
   virtual c10::intrusive_ptr<Work> reduce_scatter_tensor_coalesced_sdma(
       std::vector<at::Tensor>& outputTensors,
       std::vector<at::Tensor>& inputTensors,
@@ -786,7 +786,7 @@ class TORCH_API ProcessGroup : public torch::CustomClassHolder {
     return work;
   }
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
   virtual c10::intrusive_ptr<Work> alltoall_base_sdma(
       at::Tensor& outputBuffer,
       at::Tensor& inputBuffer,
@@ -928,7 +928,7 @@ class TORCH_API ProcessGroup : public torch::CustomClassHolder {
     return work;
   }
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
   virtual c10::intrusive_ptr<Work> send_ext(
       std::vector<at::Tensor>& tensors,
       int dstRank,
@@ -978,7 +978,7 @@ class TORCH_API ProcessGroup : public torch::CustomClassHolder {
     return work;
   }
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
   virtual c10::intrusive_ptr<Work> recv_ext(
       std::vector<at::Tensor>& tensors,
       int srcRank,

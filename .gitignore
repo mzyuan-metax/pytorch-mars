@@ -121,7 +121,7 @@ torch/lib/python*
 torch/lib64
 torch/include/
 torch/share/
-torch/maca_tools/
+torch/hpcc_tools/
 torch/test/
 torch/utils/benchmark/utils/valgrind_wrapper/callgrind.h
 torch/utils/benchmark/utils/valgrind_wrapper/valgrind.h

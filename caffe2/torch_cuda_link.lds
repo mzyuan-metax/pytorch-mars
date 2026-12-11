@@ -2,7 +2,7 @@ SECTIONS
 {
   OVERLAY :
   {
-    .mc_fatbin { *(.mc_fatbin) }
+    .hc_fatbin { *(.hc_fatbin) }
   }
 }
 INSERT AFTER .comment;

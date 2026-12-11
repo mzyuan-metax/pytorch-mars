@@ -62,12 +62,12 @@ C10_DEFINE_REGISTRY(FreeCudaMemoryCallbacksRegistry, FreeMemoryCallback)
 namespace cuda::CUDACachingAllocator {
 
 using namespace c10::CachingAllocator;
-#ifdef USE_MACA
-bool get_maca_graph_mem_policy_default() {
+#ifdef USE_HPCC
+bool get_hpcc_graph_mem_policy_default() {
   static char const* temp = std::getenv("PYTORCH_GRAPH_MEM_POLICY_DEFAULT");
   return temp != nullptr;
 }
-#endif // USE_MACA
+#endif // USE_HPCC
 
 using namespace c10::CachingDeviceAllocator;
 
@@ -1097,7 +1097,7 @@ class RingBuffer {
 
 static std::string reportProcessMemoryInfo(c10::DeviceIndex device) {
 #if defined(PYTORCH_C10_DRIVER_API_SUPPORTED) && \
-    !defined(USE_MACA) // temp solution
+    !defined(USE_HPCC) // temp solution
   void* nvml_handle = DriverAPI::get_nvml_handle();
   if (!nvml_handle) {
     return "";
@@ -1372,9 +1372,9 @@ class DeviceCachingAllocator {
       // cudaMalloc. So far this function has not modified allocator state, but
       // keep in mind that any observed allocator state may change across calls
       // to alloc_block since it may release the lock.
-#ifdef USE_MACA
+#ifdef USE_HPCC
       if (C10_UNLIKELY(c10::cuda::CUDACachingAllocator::
-                           get_maca_graph_mem_policy_default())) {
+                           get_hpcc_graph_mem_policy_default())) {
 #endif
         block_found = alloc_block(params, false, context, lock)
             // Free enough available cached blocks to satisfy alloc and retry
@@ -1385,7 +1385,7 @@ class DeviceCachingAllocator {
             || (C10_LIKELY(captures_underway.empty()) &&
                 release_cached_blocks(context, {0, 0}) &&
                 alloc_block(params, true, context, lock));
-#ifdef USE_MACA
+#ifdef USE_HPCC
       } else {
         block_found = alloc_block(params, false, context, lock)
             // Free enough available cached blocks to satisfy alloc and retry
@@ -1398,7 +1398,7 @@ class DeviceCachingAllocator {
                 release_cached_blocks(context, {0, 0}) &&
                 alloc_block(params, true, context, lock));
       }
-#endif  // USE_MACA
+#endif  // USE_HPCC
     }
 
     // we are about to oom, try to use existing mempools as a last resort
@@ -4168,7 +4168,7 @@ std::string format_size(uint64_t size) {
   return os.str();
 }
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
 // The reduce_async_memcpy_src_size is set to 256 for reduce.
 constexpr int small_memcpy_size = 256;
 constexpr int reduceAsyncMemcpySrc[small_memcpy_size] = {0};

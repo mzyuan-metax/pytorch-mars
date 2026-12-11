@@ -147,7 +147,7 @@ static Tensor cdist_impl(const Tensor& x1, const Tensor& x2, const double p, std
   return result;
 }
 
-#if defined(USE_MACA)
+#if defined(USE_HPCC)
 void print_cdist_forward_info(
   const Tensor& x1, const Tensor& x2, const double& p,int64_t compute_mode
 ) {
@@ -177,8 +177,8 @@ void print_cdist_forward_info(
 
 
 Tensor cdist(const Tensor& x1, const Tensor& x2, const double p, std::optional<int64_t> compute_mode) {
-#ifdef USE_MACA
-  if (C10_UNLIKELY(at::maca::get_maca_enable_print_cdist_info())) {
+#ifdef USE_HPCC
+  if (C10_UNLIKELY(at::hpcc::get_hpcc_enable_print_cdist_info())) {
     print_cdist_forward_info(x1, x2, p, compute_mode.value_or(0));
   }
 #endif
@@ -223,7 +223,7 @@ Tensor _cdist_forward(const Tensor& x1, const Tensor& x2, const double p, std::o
   return result;
 }
 
-#if defined(USE_MACA)
+#if defined(USE_HPCC)
 void print_cdist_backward_info(
   const Tensor& _grad, const Tensor& _x1, const Tensor& _x2, const Tensor& _cdist, const double& p
 ) {
@@ -269,8 +269,8 @@ void print_cdist_backward_info(
 
 Tensor _cdist_backward(const Tensor& _grad, const Tensor& _x1, const Tensor& _x2, const double p, const Tensor& _cdist) {
 
-#ifdef USE_MACA
-  if (C10_UNLIKELY(at::maca::get_maca_enable_print_cdist_info())) {
+#ifdef USE_HPCC
+  if (C10_UNLIKELY(at::hpcc::get_hpcc_enable_print_cdist_info())) {
     print_cdist_backward_info(_grad, _x1, _x2, _cdist, p);
   }
 #endif

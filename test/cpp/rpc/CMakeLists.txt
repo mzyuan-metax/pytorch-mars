@@ -36,8 +36,8 @@ if(USE_CUDA)
   target_compile_definitions(test_cpp_rpc PRIVATE "USE_CUDA")
 endif()
 
-if(USE_MACA)
-  target_compile_definitions(test_cpp_rpc PRIVATE USE_MACA)
+if(USE_HPCC)
+  target_compile_definitions(test_cpp_rpc PRIVATE USE_HPCC)
   target_compile_definitions(test_cpp_rpc PRIVATE NV_ARCH_A100)
 endif()
 

@@ -10,8 +10,8 @@
 #include <sys/stat.h>
 #include <cstdlib>
 #include <ctime>
-//When compiling pytorch on arm and maca platform, we also use experimental/filesystem header files
-#if defined(USE_MACA) && ((defined(__GNUC__) && __GNUC__ < 9) ||  defined(__aarch64__))
+//When compiling pytorch on arm and hpcc platform, we also use experimental/filesystem header files
+#if defined(USE_HPCC) && ((defined(__GNUC__) && __GNUC__ < 9) ||  defined(__aarch64__))
 #include <experimental/filesystem>
 #else
 #include <filesystem>
@@ -38,7 +38,7 @@ void ProcessGroupUCCLogger::flushComms(int rank, int world_size) {
     dirname += c10::str(
         "_", (1 + ltm->tm_mon), "_", ltm->tm_mday, "_", (1900 + ltm->tm_year));
   }
-#if defined(USE_MACA) && ((defined(__GNUC__) && __GNUC__ < 9) ||  defined(__aarch64__))
+#if defined(USE_HPCC) && ((defined(__GNUC__) && __GNUC__ < 9) ||  defined(__aarch64__))
   std::experimental::filesystem::path fullpath = std::experimental::filesystem::path("/tmp") / dirname;
 #else
   std::filesystem::path fullpath = std::experimental::filesystem::path("/tmp") / dirname;
@@ -47,7 +47,7 @@ void ProcessGroupUCCLogger::flushComms(int rank, int world_size) {
   if (user_path.has_value()) {
     fullpath = std::move(user_path.value());
   }
-#if defined(USE_MACA) && ((defined(__GNUC__) && __GNUC__ < 9) ||  defined(__aarch64__))
+#if defined(USE_HPCC) && ((defined(__GNUC__) && __GNUC__ < 9) ||  defined(__aarch64__))
   std::experimental::filesystem::path trace_filename =
       fullpath / fmt::format("rank{}.json", rank);
 #else
@@ -55,7 +55,7 @@ void ProcessGroupUCCLogger::flushComms(int rank, int world_size) {
       fullpath / fmt::format("rank{}.json", rank);
 #endif
   std::error_code ec{};
-#if defined(USE_MACA) && ((defined(__GNUC__) && __GNUC__ < 9) ||  defined(__aarch64__))
+#if defined(USE_HPCC) && ((defined(__GNUC__) && __GNUC__ < 9) ||  defined(__aarch64__))
   if (!std::experimental::filesystem::create_directories(fullpath, ec)) {
 #else
   if (!std::filesystem::create_directories(fullpath, ec)) {

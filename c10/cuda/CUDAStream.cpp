@@ -10,7 +10,7 @@
 #include <atomic>
 #include <cstdint>
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
   #include<stdlib.h>
   #include<string.h>
   #include<vector>
@@ -251,7 +251,7 @@ static void initDeviceStreamState(DeviceIndex device_index) {
   // Switches to the requested device so streams are properly associated
   // with it.
   CUDAGuard device_guard{device_index};
-#ifdef USE_MACA
+#ifdef USE_HPCC
   if (stream_pool_env) {
     for (const auto p : c10::irange(max_stream_priorities)) {
       for (const auto i : c10::irange(stream_pools[p])) {
@@ -279,7 +279,7 @@ static void initCUDAStreamsOnce() {
   // Inits default streams (once, globally)
   c10::call_once(init_flag, initGlobalStreamState);
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
   c10::call_once(stream_init_flag, set_stream_pools);
 #endif
 
@@ -308,7 +308,7 @@ static inline void check_gpu(DeviceIndex device_index) {
 
 // Helper to determine the index of the stream to return
 // Note: Streams are returned round-robin (see note in CUDAStream.h)
-#ifdef USE_MACA
+#ifdef USE_HPCC
   static uint32_t get_idx(std::atomic<uint32_t>& counter, int priority) {
     TORCH_INTERNAL_ASSERT(stream_pools[priority]>0);
     auto raw_idx = counter++;
@@ -393,7 +393,7 @@ CUDAStream getStreamFromPool(const int priority, DeviceIndex device_index) {
 #endif
   auto pri_idx = std::clamp(-priority, 0, max_stream_priorities - 1);
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
   if (stream_pool_env) {
     const auto idx = get_idx(priority_counters[pri_idx][device_index], pri_idx);
     StreamIdType id_type = StreamIdType(pri_idx + 1);
@@ -407,7 +407,7 @@ CUDAStream getStreamFromPool(const int priority, DeviceIndex device_index) {
   const auto idx = get_idx(priority_counters[pri_idx][device_index]);
   StreamIdType id_type = StreamIdType(pri_idx + 1);
   return CUDAStreamForId(device_index, makeStreamId(id_type, idx));
-#endif //USE_MACA
+#endif //USE_HPCC
 }
 
 CUDAStream getStreamFromPool(const bool isHighPriority, DeviceIndex device) {

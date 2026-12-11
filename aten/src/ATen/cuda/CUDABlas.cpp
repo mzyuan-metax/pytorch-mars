@@ -196,8 +196,8 @@ static size_t _parseChosenWorkspaceSize() {
     val = c10::utils::get_env("HIPBLASLT_WORKSPACE_SIZE");
   }
   size_t workspace_size = 76*1024; /* Use 76 MB for hipBLASLt */
-#elif defined(USE_MACA)
-  size_t workspace_size = 64*1024; /* Use 64 MB for mcBLASLt */
+#elif defined(USE_HPCC)
+  size_t workspace_size = 64*1024; /* Use 64 MB for hcBLASLt */
 #else
   size_t workspace_size = 1024; /* default size in KiB according to #73328 */
 #endif

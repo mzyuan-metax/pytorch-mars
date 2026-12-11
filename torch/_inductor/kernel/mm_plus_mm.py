@@ -1,7 +1,7 @@
 # mypy: allow-untyped-defs
 
 import torch
-from torch._utils_internal import USE_MACA
+from torch._utils_internal import USE_HPCC
 
 from .. import ir
 from ..lowering import lowerings
@@ -54,7 +54,7 @@ mm_plus_mm_template = TritonTemplate(
     group_size = min(grid_m - group_id * GROUP_M, GROUP_M)
     pid_m = group_id * GROUP_M + (pid % group_size)
     pid_n = (pid % width) // (group_size)
-    # USE_MACA
+    # USE_HPCC
     # tl.assume(pid_m >= 0)
     # tl.assume(pid_n >= 0)
 

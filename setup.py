@@ -275,8 +275,8 @@ from tools.setup_helpers.generate_linker_script import gen_linker_script
 
 # here read env rather than import from torch._utils_internal as 
 # it would involve import error
-USE_MACA = (
-    True if os.getenv("MACA_PATH") else False
+USE_HPCC = (
+    True if os.getenv("HPCC_PATH") else False
 )
 
 
@@ -321,8 +321,8 @@ def str2bool(value: str | None) -> bool:
     raise ValueError(f"Invalid string value for boolean conversion: {value}")
 # here read env rather than import from torch._utils_internal as 
 # it would involve import error
-USE_MACA = (
-    True if os.getenv("MACA_PATH") else False
+USE_HPCC = (
+    True if os.getenv("HPCC_PATH") else False
 )
 
 
@@ -1116,8 +1116,8 @@ def configure_extension_build():
 
     extensions = []
     excludes = ["tools", "tools.*", "caffe2", "caffe2.*"]
-    if USE_MACA:
-        excludes.extend(["maca_tools", "maca_tools.*"])
+    if USE_HPCC:
+        excludes.extend(["hpcc_tools", "hpcc_tools.*"])
     if not cmake_cache_vars["BUILD_FUNCTORCH"]:
         excludes.extend(["functorch", "functorch.*"])
     packages = find_packages(exclude=excludes)
@@ -1303,15 +1303,15 @@ def main():
         "_dynamo/graph_break_registry.json",
     ]
 
-    if USE_MACA:
+    if USE_HPCC:
         torch_package_data.extend(
             [
                 'share/sample/libtorch_demo/*.*',
                 'share/sample/cpp_extension_cuda_demo/*.*',
                 'share/sample/cpp_extension_cuda_demo/mypackage/*.*',
-                'maca_tools/accuracy/*.*',
-                "include/ATen/native/cuda/maca_kernels/*.h",
-                "include/ATen/native/cuda/maca_kernels/*.cuh",
+                'hpcc_tools/accuracy/*.*',
+                "include/ATen/native/cuda/hpcc_kernels/*.h",
+                "include/ATen/native/cuda/hpcc_kernels/*.cuh",
             ]
         )
 
@@ -1384,12 +1384,12 @@ def main():
         package_data=package_data,
         # TODO fix later Manifest.IN file was previously ignored
         include_package_data=False,  # defaults to True with pyproject.toml file
-        # USE_MACA
+        # USE_HPCC
         url="",
         download_url="",
-        author="Metax PyTorch Team",
+        author="Mars PyTorch Team",
         author_email="",
-        # USE_MACA
+        # USE_HPCC
         python_requires=f">={python_min_version_str}",
         # PyPI package information.
         classifiers=[

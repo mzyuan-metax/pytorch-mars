@@ -89,7 +89,7 @@ from torch.testing._internal.common_utils import (
 from torch.utils._triton import has_triton
 from torch.utils.checkpoint import checkpoint_sequential
 from torch.utils.viz._cycles import observe_tensor_cycles
-from torch._utils_internal import USE_MACA
+from torch._utils_internal import USE_HPCC
 
 
 requiresCppContext = unittest.skipUnless(
@@ -3771,7 +3771,7 @@ exit(2)
         test_script = f"import os; import torch;os.environ['{VISIBLE_DEVICES}']='32';print(torch.cuda.device_count())"
         rc = check_output(test_script)
         self.assertEqual(rc, "0")
-        if not TEST_WITH_ROCM and not USE_MACA:
+        if not TEST_WITH_ROCM and not USE_HPCC:
             # Check that `cuInit` was not called during the import
             # By using ctypes and calling cuDeviceCountGet() and expect CUDA_ERROR_NOT_INITIALIZED == 3
             # See https://github.com/pytorch/pytorch/issues/116276 for more details
@@ -5925,7 +5925,7 @@ class TestCudaAutocast(TestAutocast):
     def tearDown(self):
         del self.autocast_lists
         super().tearDown()
-    #(TODO MACA)
+    #(TODO HPCC)
     '''
     @unittest.skipIf(not TEST_CUDNN, "CUDNN not available")
     def test_autocast_torch_fp16(self):

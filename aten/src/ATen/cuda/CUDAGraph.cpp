@@ -102,7 +102,7 @@ void CUDAGraph::capture_begin(MempoolId_t pool/*=0*/, cudaStreamCaptureMode capt
       cudaStreamCaptureStatus status{};
       CaptureId_t stream_capture_id = 0;
       AT_CUDA_CHECK(cudaStreamGetCaptureInfo(stream, &status, &stream_capture_id));
-#ifdef USE_MACA
+#ifdef USE_HPCC
       char const* temp = std::getenv("PYTORCH_DISABLE_CUDAGRAPH_CAPTURE_ID_CHECK");
       if(temp != nullptr){
         return status == cudaStreamCaptureStatus::cudaStreamCaptureStatusActive;
@@ -177,7 +177,7 @@ void CUDAGraph::instantiate() {
   // https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__GRAPH.html#group__CUDART__GRAPH_1ga2c652a24ba93e52b99a47bec0888233
 #if !defined(USE_ROCM) || ROCM_VERSION >= 60200
   int version = 0;
-#ifdef USE_MACA
+#ifdef USE_HPCC
   version = ([]()->int{
     const char* env = getenv("PYTORCH_DRIVER_VERSION");
     if(env) return atoi(env);
@@ -227,7 +227,7 @@ void CUDAGraph::replay() {
   AT_CUDA_CHECK(cudaGraphLaunch(graph_exec_, at::cuda::getCurrentCUDAStream()));
 
   int version = 0;
-#ifdef USE_MACA
+#ifdef USE_HPCC
   version = ([]()->int{
     const char* env = getenv("PYTORCH_DRIVER_VERSION");
     if(env) return atoi(env);

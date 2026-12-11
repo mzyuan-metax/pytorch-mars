@@ -19,7 +19,7 @@ from _pytest.stash import StashKey
 from _pytest.terminal import _get_raw_skip_reason
 
 from pytest_shard_custom import pytest_addoptions as shard_addoptions, PytestShardPlugin
-from torch._utils_internal import USE_MACA
+from torch._utils_internal import USE_HPCC
 
 if TYPE_CHECKING:
     from _pytest._code.code import ReprFileLocation
@@ -240,10 +240,10 @@ def pytest_report_teststatus(report, config):
 
 
 def load_skip_config():
-    '''if exist 'MACA_SKIPPED_TESTS_FILE', would load it.
+    '''if exist 'HPCC_SKIPPED_TESTS_FILE', would load it.
     Support skip test class or single test case
     '''
-    disabled_tests_file = os.getenv("MACA_SKIPPED_TESTS_FILE", "")
+    disabled_tests_file = os.getenv("HPCC_SKIPPED_TESTS_FILE", "")
     if disabled_tests_file and os.path.exists(disabled_tests_file):
         with open(disabled_tests_file) as f:
             return json.load(f)
@@ -257,8 +257,8 @@ def pytest_collection_modifyitems(items: list[Any]) -> None:
     instead of running and skipping them N times. This avoids flooding the console
     and XML outputs with junk. So we want this to run last when collecting tests.
     """
-    # USE_MACA
-    if USE_MACA:
+    # USE_HPCC
+    if USE_HPCC:
         skip_config = load_skip_config().get("skip_tests", None)
         if skip_config:
             for item in items:
@@ -266,7 +266,7 @@ def pytest_collection_modifyitems(items: list[Any]) -> None:
                 test_name = item.name
                 test_class = item.parent.name
                 if test_file in skip_config and (test_class in skip_config[test_file] or test_name in skip_config[test_file]):
-                    item.add_marker(pytest.mark.skip(reason="Skipped via maca platform not supported temporarily!"))
+                    item.add_marker(pytest.mark.skip(reason="Skipped via hpcc platform not supported temporarily!"))
 
     rerun_disabled_tests = os.getenv("PYTORCH_TEST_RERUN_DISABLED_TESTS", "0") == "1"
     if not rerun_disabled_tests:

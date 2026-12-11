@@ -30,9 +30,9 @@
 #include <cstdint>
 #include <mutex>
 
-#ifdef USE_MACA
-#include <ATen/native/cuda/maca_kernels/Context.h>
-#endif // USE_MACA
+#ifdef USE_HPCC
+#include <ATen/native/cuda/hpcc_kernels/Context.h>
+#endif // USE_HPCC
 
 namespace at{
 class Tensor;
@@ -440,9 +440,9 @@ class TORCH_API Context {
       ? at::Float32MatmulPrecision::HIGH
       : at::Float32MatmulPrecision::HIGHEST;
   int benchmark_limit_cudnn = 10;
-//TODO: disable it by default as mcdnn tf32 precision lower than cudnn
-#ifdef USE_MACA
-  bool allow_tf32_cudnn = maca_unlikely(at::maca::get_maca_disable_cuda_cudnn_tf32()) ? false : true;
+//TODO: disable it by default as hcdnn tf32 precision lower than cudnn
+#ifdef USE_HPCC
+  bool allow_tf32_cudnn = hpcc_unlikely(at::hpcc::get_hpcc_disable_cuda_cudnn_tf32()) ? false : true;
 #else
   static_assert(0);
   bool allow_tf32_cudnn = true;

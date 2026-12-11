@@ -78,7 +78,7 @@ inline cudaDataType ScalarTypeToCudaDataType(const c10::ScalarType& scalar_type)
       return CUDA_R_64I;
     case c10::ScalarType::BFloat16:
       return CUDA_R_16BF;
-#if (!defined(USE_ROCM) || ROCM_VERSION >= 60300) && !defined(USE_MACA)
+#if (!defined(USE_ROCM) || ROCM_VERSION >= 60300) && !defined(USE_HPCC)
     case c10::ScalarType::Float8_e4m3fn:
       return CUDA_R_8F_E4M3;
     case c10::ScalarType::Float8_e5m2:

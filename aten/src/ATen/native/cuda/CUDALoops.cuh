@@ -40,10 +40,10 @@
 #include <c10/macros/Macros.h>
 #include <c10/util/TypeCast.h>
 
-#include <ATen/native/cuda/maca_kernels/LoopsUtils.h>
+#include <ATen/native/cuda/hpcc_kernels/LoopsUtils.h>
 
 // #ifdef __NVCC__
-#if defined(__NVCC__) && (defined(USE_MACA) && defined(TORCH_MACA_LAMBDA))  // USE_MACA
+#if defined(__NVCC__) && (defined(USE_HPCC) && defined(TORCH_HPCC_LAMBDA))  // USE_HPCC
 #define ASSERT_HOST_DEVICE_LAMBDA(type)                       \
   static_assert(                                              \
       __nv_is_extended_host_device_lambda_closure_type(type), \
@@ -655,7 +655,7 @@ void gpu_kernel_impl_nocast(TensorIteratorBase& iter, const func_t& f) {
 
   bool contiguous = iter.is_contiguous();
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
   int ndim = iter.ndim();
   constexpr int narity = traits::arity;
   auto offset_calc = ::make_offset_calculator<traits::arity + 1>(iter);
@@ -666,12 +666,12 @@ void gpu_kernel_impl_nocast(TensorIteratorBase& iter, const func_t& f) {
 #endif
 
   if (contiguous) {
-#ifdef USE_MACA
+#ifdef USE_HPCC
     get_elementwise_info<narity + 1>(ndim, narity, offset_calc, dtypes, "p_e_noopt_vec_kernel", f);
 #endif
     return launch_vectorized_kernel(numel, f, data);
   }
-#ifdef USE_MACA
+#ifdef USE_HPCC
   get_elementwise_info<narity + 1>(ndim, narity, offset_calc, dtypes, "p_e_noopt_launch_legacy_kernel", f);
 #else
   auto offset_calc = ::make_offset_calculator<traits::arity + 1>(iter);
@@ -926,7 +926,7 @@ void gpu_kernel_impl(TensorIteratorBase& iter, const func_t& f) {
 
   bool contiguous = iter.is_contiguous();
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
   int ndim = iter.ndim();
   constexpr int narity = traits::arity;
   auto offset_calc = ::make_offset_calculator<traits::arity + 1>(iter);
@@ -1013,7 +1013,7 @@ void gpu_kernel_impl(TensorIteratorBase& iter, const func_t& f) {
     auto storer = memory::StoreWithCast<1>(iter);
     auto input_offset_calculator = TrivialOffsetCalculator<traits::arity>();
     auto output_offset_calculator = TrivialOffsetCalculator<1>();
-#ifdef USE_MACA
+#ifdef USE_HPCC
   get_elementwise_info<narity + 1>(ndim, narity, offset_calc, dtypes, "p_e_noopt_unroll_kernel", f);
 #endif
     launch_unrolled_kernel(
@@ -1031,7 +1031,7 @@ void gpu_kernel_impl(TensorIteratorBase& iter, const func_t& f) {
       dtypes[i] = iter.dtype(i);
     }
     auto offset_calc = ::make_offset_calculator<traits::arity + 1>(iter);
-#ifdef USE_MACA
+#ifdef USE_HPCC
   get_elementwise_info<narity + 1>(ndim, narity, offset_calc, dtypes, "p_e_noopt_launch_legacy_kernel", f);
 #endif
     launch_legacy_kernel<128, 4>(numel, [=] GPU_LAMBDA(int idx) {
@@ -1044,13 +1044,13 @@ void gpu_kernel_impl(TensorIteratorBase& iter, const func_t& f) {
 }
 
 
-#if defined(USE_MACA) && !defined(USE_MACA_COPY)
-  #include <ATen/native/cuda/maca_kernels/CUDALoopsArity0.cuh>
-  #include <ATen/native/cuda/maca_kernels/CUDALoopsArity1.cuh>
-  #include <ATen/native/cuda/maca_kernels/CUDALoopsArity2.cuh>
-  #include <ATen/native/cuda/maca_kernels/CUDALoopsArity3.cuh>
-  #include <ATen/native/cuda/maca_kernels/CUDALoopsArity5.cuh>
-  #include <ATen/native/cuda/maca_kernels/CUDALoopsMultiout.cuh>
+#if defined(USE_HPCC) && !defined(USE_HPCC_COPY)
+  #include <ATen/native/cuda/hpcc_kernels/CUDALoopsArity0.cuh>
+  #include <ATen/native/cuda/hpcc_kernels/CUDALoopsArity1.cuh>
+  #include <ATen/native/cuda/hpcc_kernels/CUDALoopsArity2.cuh>
+  #include <ATen/native/cuda/hpcc_kernels/CUDALoopsArity3.cuh>
+  #include <ATen/native/cuda/hpcc_kernels/CUDALoopsArity5.cuh>
+  #include <ATen/native/cuda/hpcc_kernels/CUDALoopsMultiout.cuh>
 #endif
 
 

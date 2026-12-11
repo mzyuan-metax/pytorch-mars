@@ -69,7 +69,7 @@
 #include <ATen/ops/cudnn_convolution.h>
 #include <ATen/ops/cudnn_convolution_transpose.h>
 
-#if defined(USE_MACA)
+#if defined(USE_HPCC)
   #include <ATen/ops/cudnn_convolution_bias_fused.h>
   #include<sstream>
 #else
@@ -450,15 +450,15 @@ struct ConvParams {
     }
     if (input.scalar_type() == at::kBFloat16 || weight.scalar_type() == at::kBFloat16) {
 
-#ifdef USE_MACA
-      if (!at::maca::get_maca_enable_conv_bf16_enter_origin_logic()) {
+#ifdef USE_HPCC
+      if (!at::hpcc::get_hpcc_enable_conv_bf16_enter_origin_logic()) {
         return true;
       } else {
 #endif
         if (!(detail::getCUDAHooks().supportsBFloat16ConvolutionWithCuDNNv8() && at::native::cudnnv8_enabled_check_debug())) {
           return false;
         }
-#ifdef USE_MACA
+#ifdef USE_HPCC
       }
 #endif
 
@@ -476,8 +476,8 @@ struct ConvParams {
 
   // Use cudnn for FP16 depthwise convolutions
   bool use_cudnn_depthwise(const at::Tensor& input, const at::Tensor& weight) const  {
-#ifdef USE_MACA
-  if (at::maca::get_maca_enable_cudnn_depthwise_backend()) {
+#ifdef USE_HPCC
+  if (at::hpcc::get_hpcc_enable_cudnn_depthwise_backend()) {
     return true;
   }
 #endif
@@ -1489,7 +1489,7 @@ at::MemoryFormat _determine_backend_memory_format(
   return determine_backend_memory_format(input, weight, backend);
 }
 
-#if defined(USE_MACA)
+#if defined(USE_HPCC)
 void print_conv_forward_info(
     const Tensor& input_r, const Tensor& weight_r, const std::optional<Tensor>& bias_r_opt,
     IntArrayRef& stride_, IntArrayRef& padding_, IntArrayRef& dilation_,
@@ -1552,8 +1552,8 @@ at::Tensor _convolution(
     bool transposed_, IntArrayRef output_padding_, int64_t groups_,
     bool benchmark, bool deterministic, bool cudnn_enabled, bool allow_tf32) {
 
-#if defined(USE_MACA)
-  bool is_print = at::maca::get_maca_enable_print_conv_info();
+#if defined(USE_HPCC)
+  bool is_print = at::hpcc::get_hpcc_enable_print_conv_info();
   if (C10_UNLIKELY(is_print)) {
     print_conv_forward_info(
       input_r, weight_r, bias_r_opt, stride_, padding_, dilation_, transposed_,
@@ -1591,12 +1591,12 @@ at::Tensor _convolution(
 
   // Expand 1d -> 2d.
   // This is only done for backends that don't natively support 1d spatial input.
-#ifdef USE_MACA
-  auto default_nlc = at::maca::get_maca_default_nlc_memory_format();
+#ifdef USE_HPCC
+  auto default_nlc = at::hpcc::get_hpcc_default_nlc_memory_format();
 #endif
   if (k == 3 && !input.is_mkldnn() && !input.is_xpu()) {
     // avoid accidentally going through NHWC for permuted 3d input.
-#ifdef USE_MACA
+#ifdef USE_HPCC
     if (default_nlc) {
       bool is_input_nlc = false;
       bool is_weight_nlc = false;
@@ -1639,7 +1639,7 @@ at::Tensor _convolution(
       params.view1d_as_2d();
       input = view4d(input);
       weight = view4d(weight);
-#ifdef USE_MACA
+#ifdef USE_HPCC
     }
 #endif
   }
@@ -1651,8 +1651,8 @@ at::Tensor _convolution(
   ConvBackend backend = _select_conv_backend(input, weight, bias, c10::OptionalIntArrayRef(bias_sizes_opt), need_backward, params);
   at::MemoryFormat backend_memory_format = determine_backend_memory_format(input, weight, backend);
 
-#if defined(USE_MACA)
-  bool disable_bias_fusion = at::maca::get_maca_disable_mcdnn_bias_fusion();
+#if defined(USE_HPCC)
+  bool disable_bias_fusion = at::hpcc::get_hpcc_disable_hcdnn_bias_fusion();
 #endif
 
   // Call the backend.
@@ -1669,7 +1669,7 @@ at::Tensor _convolution(
       break;
     case ConvBackend::Cudnn:
       check_input_same_type_as_parameters(input, weight, bias);
-    #if defined(USE_MACA)
+    #if defined(USE_HPCC)
       if (bias.defined() && !disable_bias_fusion && input.scalar_type() == ScalarType::Half) {
         output = at::cudnn_convolution_bias_fused(
             input.contiguous(backend_memory_format), weight, bias, params.padding, params.stride,
@@ -1684,7 +1684,7 @@ at::Tensor _convolution(
         output.add_(reshape_bias(input.dim(), bias));
       }
       break;
-    #if defined(USE_MACA)
+    #if defined(USE_HPCC)
       }
     #endif
     case ConvBackend::CudnnTranspose:
@@ -2107,7 +2107,7 @@ static std::tuple<at::Tensor, at::Tensor, at::Tensor> _convolution_backward_nogr
   }
 }
 
-#if defined(USE_MACA)
+#if defined(USE_HPCC)
 void print_conv_backward_info(
    const Tensor& grad_output_, const Tensor& input_, const Tensor& weight_,
     const at::OptionalIntArrayRef& bias_sizes_opt,
@@ -2196,8 +2196,8 @@ std::tuple<Tensor, Tensor, Tensor> convolution_backward(
     IntArrayRef stride, IntArrayRef padding, IntArrayRef dilation, bool transposed, IntArrayRef output_padding,
     int64_t groups, std::array<bool, 3> output_mask) {
 
-#if defined(USE_MACA)
-  bool is_print = at::maca::get_maca_enable_print_conv_info();
+#if defined(USE_HPCC)
+  bool is_print = at::hpcc::get_hpcc_enable_print_conv_info();
   if (C10_UNLIKELY(is_print)) {
     print_conv_backward_info(
       grad_output_, input_, weight_, bias_sizes_opt, stride, padding, dilation,

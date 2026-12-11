@@ -9,7 +9,7 @@ from typing import Optional, Union
 
 from torch.utils._triton import has_triton_package
 
-from torch._utils_internal import USE_MACA
+from torch._utils_internal import USE_HPCC
 
 
 # The following maximums only apply to runtime autotuning, when using FixedTritonConfig one may see larger values
@@ -102,7 +102,7 @@ else:
     )
 
 
-_NUM_THREADS_PER_WARP = 32 if not USE_MACA else 64
+_NUM_THREADS_PER_WARP = 32 if not USE_HPCC else 64
 
 
 class HeuristicType(Enum):
@@ -147,8 +147,8 @@ class DeviceProperties(typing.NamedTuple):
 
         if torch.version.hip and device_type == "cuda":
             device_type = "hip"
-        if USE_MACA:
-            device_type = "maca"
+        if USE_HPCC:
+            device_type = "hpcc"
         device_interface = get_interface_for_device(device)
         props = device_interface.get_device_properties(device)
         try:
@@ -174,7 +174,7 @@ class DeviceProperties(typing.NamedTuple):
             warp_size=getattr(
                 props,
                 "warp_size",
-                (32 if device_type != "maca" else 64) if device_type != "cpu" else None,
+                (32 if device_type != "hpcc" else 64) if device_type != "cpu" else None,
             ),
         )
 

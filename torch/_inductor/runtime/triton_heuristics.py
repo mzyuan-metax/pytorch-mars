@@ -33,7 +33,7 @@ import torch
 from torch._dynamo.utils import set_feature_use
 from torch._prims_common import compute_required_storage_length
 from torch.utils._ordered_set import OrderedSet
-from torch._utils_internal import USE_MACA
+from torch._utils_internal import USE_HPCC
 
 from ..triton_bundler import TritonBundler
 from ..utils import prefix_is_reduction, triton_version_uses_attrs_dict
@@ -82,10 +82,10 @@ from .triton_compat import (
     triton,
 )
 # import torch._inductor.config as cfg
-from ..maca.triton_heuristics import (
-    maca_persistent,
-    maca_reduction,
-    maca_pointwise,
+from ..hpcc.triton_heuristics import (
+    hpcc_persistent,
+    hpcc_reduction,
+    hpcc_pointwise,
 )
 
 
@@ -148,7 +148,7 @@ def autotune_hints_to_configs(
                     num_elements_per_warp=(
                         device_props.warp_size
                         if device_props.warp_size
-                        else (32 if not USE_MACA else 64)
+                        else (32 if not USE_HPCC else 64)
                     ),
                 )
                 for xyz in xyz_options
@@ -465,7 +465,7 @@ class CachingAutotuner(KernelInterface):
             assert device_prop.max_threads_per_multi_processor
             assert device_prop.multi_processor_count
             seen_config_hashes: Optional[OrderedSet[Hashable]] = None
-            warp_size = device_prop.warp_size or 32 if not USE_MACA else 64
+            warp_size = device_prop.warp_size or 32 if not USE_HPCC else 64
             for result in self.compile_results:
                 triton_config = result.config
                 compiled_binary = result.kernel
@@ -629,7 +629,7 @@ class CachingAutotuner(KernelInterface):
         from torch._dynamo.device_interface import get_interface_for_device
 
         return get_interface_for_device(
-            self.device_props.type.replace("hip", "cuda").replace("maca", "cuda")
+            self.device_props.type.replace("hip", "cuda").replace("hpcc", "cuda")
         )
 
     def _precompile_config(self, cfg: Config) -> CompileResult[_KernelType]:
@@ -1024,8 +1024,8 @@ class CachingAutotuner(KernelInterface):
         }
         from torch._inductor.codecache import CudaKernelParamCache
 
-        # USE_MACA
-        bin_type = {"hip": "hsaco", "xpu": "spv", "maca": "mcfatbin"}.get(
+        # USE_HPCC
+        bin_type = {"hip": "hsaco", "xpu": "spv", "hpcc": "mcfatbin"}.get(
             self.device_props.type, "cubin"
         )
         binary = launcher.bin.asm[bin_type]
@@ -1979,7 +1979,7 @@ def _check_max_grid_x(size_hints, x, num_warps):
     # Check if maxGridSize is exceeded - if so then must scale XBLOCK further
     max_grid_x = 2147483647
     warp_size = (
-        64 if (torch.version.hip or USE_MACA) else 32
+        64 if (torch.version.hip or USE_HPCC) else 32
     )  # TODO: query warp size once #129663 is merged
     num_blocks = (size_hints["x"] + x - 1) // x
 
@@ -2232,7 +2232,7 @@ def triton_config_tiled_reduction(
     return Config(cfg, num_warps=num_warps, num_stages=num_stages)
 
 
-@maca_pointwise # USE_MACA
+@hpcc_pointwise # USE_HPCC
 def pointwise(
     size_hints,
     triton_meta,
@@ -2321,7 +2321,7 @@ def pointwise(
     )
 
 
-@maca_reduction # USE_MACA
+@hpcc_reduction # USE_HPCC
 def _reduction_configs(
     *, size_hints: dict[str, int], inductor_meta: dict[str, Any]
 ) -> list[Config]:
@@ -2563,7 +2563,7 @@ def cooperative_reduction(
     )
 
 
-@maca_persistent # USE_MACA
+@hpcc_persistent # USE_HPCC
 def _persistent_reduction_configs(
     size_hints,
     reduction_hint=False,

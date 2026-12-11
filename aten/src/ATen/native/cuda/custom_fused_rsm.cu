@@ -18,8 +18,8 @@
 #endif
 
 #include <c10/cuda/CUDAMathCompat.h>
-#include <maca_bfloat16.h>
-#include <ATen/native/cuda/maca_kernels/custom_fused_rsm_kernels.cuh>
+#include <hpcc_bfloat16.h>
+#include <ATen/native/cuda/hpcc_kernels/custom_fused_rsm_kernels.cuh>
 
 namespace at::native {
 

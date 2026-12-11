@@ -16,7 +16,7 @@ import pickle
 import warnings
 from typing import Any, Callable, Dict, List, Set, Tuple, Union
 import os
-from torch._utils_internal import USE_MACA
+from torch._utils_internal import USE_HPCC
 
 import torch
 import torch._jit_internal as _jit_internal
@@ -86,7 +86,7 @@ else:
     def Attribute(value, type):  # type: ignore[no-redef]
         return value
 
-# USE_MACA
+# USE_HPCC
 PYTORCH_DISABLE_JIT_CHECK = True if os.getenv("PYTORCH_DISABLE_JIT_CHECK") else False
 
 Attribute.__doc__ = """
@@ -1089,8 +1089,8 @@ def create_script_list(obj, type_hint=None):
     """
     return torch._C.ScriptList(obj)  # type: ignore[attr-defined]
 
-# USE_MACA
-# NOTICE: remove this skip if supported scaled_dot_product_attention in maca torch, not the flash_attn lib
+# USE_HPCC
+# NOTICE: remove this skip if supported scaled_dot_product_attention in hpcc torch, not the flash_attn lib
 def skip_jit(obj):
     if isinstance(obj, torch.nn.Module):
         for name, sub_module in obj.__dict__.items():
@@ -1451,7 +1451,7 @@ def script(
             # Run the scripted_model with actual inputs
             print(scripted_model([20]))
     """
-    if USE_MACA and not PYTORCH_DISABLE_JIT_CHECK and skip_jit(obj):
+    if USE_HPCC and not PYTORCH_DISABLE_JIT_CHECK and skip_jit(obj):
         return obj
     if not _enabled:
         return obj

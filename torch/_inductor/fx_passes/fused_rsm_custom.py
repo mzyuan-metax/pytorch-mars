@@ -19,7 +19,7 @@ log = logging.getLogger(__name__)
 aten = torch.ops.aten
 dtype = torch.bfloat16
 
-# USE_MACA: replace fused kernel
+# USE_HPCC: replace fused kernel
 _custom_fused_op = aten.custom_fused_rsm
 
 

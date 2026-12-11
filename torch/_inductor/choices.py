@@ -20,7 +20,7 @@ from .template_heuristics import (
     XPUConfigHeuristic,
 )
 from .virtualized import V
-import torch._inductor.config as cfg # USE_MACA
+import torch._inductor.config as cfg # USE_HPCC
 
 
 if TYPE_CHECKING:
@@ -207,10 +207,10 @@ class InductorChoices:
         if config.triton.multi_kernel:
             threshold *= 16
 
-        # USE_MACA: When the switch is enabled, it adjusts the admission threshold for persistent mode (4096),
+        # USE_HPCC: When the switch is enabled, it adjusts the admission threshold for persistent mode (4096),
         # typically used in standalone mode.
-        if cfg.maca.reduce_persistent_threshold:
-            threshold *= cfg.maca.pesistent_threshold_scale
+        if cfg.hpcc.reduce_persistent_threshold:
+            threshold *= cfg.hpcc.pesistent_threshold_scale
 
         return V.graph.sizevars.statically_known_leq(
             features.reduction_numel, threshold

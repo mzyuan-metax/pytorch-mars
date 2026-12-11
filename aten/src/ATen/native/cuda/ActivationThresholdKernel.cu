@@ -24,11 +24,11 @@ void threshold_kernel_impl(
     TensorIteratorBase& iter,
     scalar_t threshold,
     scalar_t value) {
-#ifdef USE_MACA
+#ifdef USE_HPCC
   gpu_kernel_with_scalars_arity2(
 #else
   gpu_kernel_with_scalars(
-#endif  // USE_MACA
+#endif  // USE_HPCC
       iter, [=] GPU_LAMBDA(scalar_t x, scalar_t other) -> scalar_t {
         return x <= threshold ? value : other;
       });

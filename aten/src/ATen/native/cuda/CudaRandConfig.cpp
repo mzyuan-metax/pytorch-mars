@@ -1,5 +1,5 @@
 /*
-  USE_MACA: Parse the configuration parameters of the PYTORCH_ENABLE_SAME_RAND_CONF environment variable
+  USE_HPCC: Parse the configuration parameters of the PYTORCH_ENABLE_SAME_RAND_CONF environment variable
 
   (1) Example of how to use environment variables(use for H20):
       export PYTORCH_ENABLE_SAME_RAND_CONF= multiprocessor_count:78,maxthreads_per_multiprocessor:2048

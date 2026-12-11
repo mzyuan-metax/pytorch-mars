@@ -7245,7 +7245,7 @@ def transpose_(self, dim0, dim1):
     return self
 
 
-# USE_MACA: custom fuse op
+# USE_HPCC: custom fuse op
 @register_meta(torch.ops.aten.custom_fused_rsm)
 def custom_fused_rsm(x, var, weight):
     out_shape = (var.shape[0], weight.shape[0])

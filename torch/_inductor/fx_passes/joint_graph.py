@@ -61,8 +61,8 @@ def lazy_init():
     _sfdp_init()
     _misc_patterns_init()
 
-    # USE_MACA : switch to enable fuse custom op
-    if cfg.maca.custom_fused_rsm_enable:
+    # USE_HPCC : switch to enable fuse custom op
+    if cfg.hpcc.custom_fused_rsm_enable:
         _fuse_custom_init()
 
 

@@ -246,7 +246,7 @@ using namespace c10::xpu;
 #endif
 
 #if defined(__CUDACC__) || defined(__HIPCC__) || \
-    defined(__MACA_ARCH__) // USE_MACA
+    defined(__HPCC_ARCH__) // USE_HPCC
 // Designates functions callable from the host (CPU) and the device (GPU)
 #define C10_HOST_DEVICE __host__ __device__
 #define C10_DEVICE __device__
@@ -314,7 +314,7 @@ constexpr uint32_t CUDA_THREADS_PER_BLOCK_FALLBACK = 256;
 
 #if defined(USE_ROCM)
 #define C10_WARP_SIZE warpSize // = 64 or 32 (Defined in hip_runtime.h)
-#elif defined(USE_MACA)
+#elif defined(USE_HPCC)
 #define C10_WARP_SIZE 64
 #else
 static_assert(0, "Unexpected branch");
@@ -389,7 +389,7 @@ extern SYCL_EXTERNAL void __assert_fail(
 #else // __SYCL_DEVICE_ONLY__
 #if (                                                                       \
     defined(__CUDA_ARCH__) && !(defined(__clang__) && defined(__CUDA__)) && \
-    !defined(__MACA_ARCH__)) // USE_MACA
+    !defined(__HPCC_ARCH__)) // USE_HPCC
 // CUDA supports __assert_fail function which are common for both device
 // and host side code.
 __host__ __device__
@@ -414,7 +414,7 @@ __host__ __device__
 // a non-negligible performance impact even if the assert condition is
 // never triggered. We choose to use abort() instead which will still
 // terminate the application but without a more useful error message.
-#ifdef USE_MACA
+#ifdef USE_HPCC
 #define CUDA_KERNEL_ASSERT(cond)
 #define CUDA_KERNEL_ASSERT_MSG(cond, msg)
 #define SYCL_KERNEL_ASSERT(cond)
@@ -451,7 +451,7 @@ __host__ __device__
   }
 #endif //  C10_USE_ROCM_KERNEL_ASSERT and USE_ROCM
 
-#endif // USE_MACA
+#endif // USE_HPCC
 
 #endif // __APPLE__
 

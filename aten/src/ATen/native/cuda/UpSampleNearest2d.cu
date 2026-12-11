@@ -93,7 +93,7 @@ __global__ void upsample_nearest2d_nhwc_out_frame(
     float width_scale,
     const size_t out_numel) {
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
   int64_t index = blockIdx.x * blockDim.x + threadIdx.x;
   for( ; index < out_numel; index += gridDim.x * blockDim.x){
 #else
@@ -248,7 +248,7 @@ static void upsample_nearest2d_out_cuda_template(
     TORCH_CHECK(output.numel() < std::numeric_limits<int64_t>::max(),
       "upsample_nearest_nhwc only supports output tensors with less than 2^63 - 1 elements, but got ", output.sizes());
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
     int64_t num_kernels = output.numel();
     const int64_t num_threads = std::min(at::cuda::getCurrentDeviceProperties()->maxThreadsPerBlock, 1024);
     const int64_t max_num_blocks = pow(2, 32) - 1;

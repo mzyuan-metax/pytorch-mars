@@ -845,7 +845,7 @@ void all2all_single_equal_split(
   const auto* sendbuff = reinterpret_cast<const char*>(input.const_data_ptr());
   auto* recvbuff = reinterpret_cast<char*>(output.data_ptr());
   auto comm = to_nccl_comm(_comm);
-#if defined(USE_ROCM) || defined(NCCL_ALLTOALL_SUPPORTED) || defined(USE_MACA)
+#if defined(USE_ROCM) || defined(NCCL_ALLTOALL_SUPPORTED) || defined(USE_HPCC)
   // NCCL_ALLTOALL_SUPPORTED is used so NCCL can differentiate send/recv
   // operations issued as a part of the collective (e.g. alltoall) vs those
   // inside traditional p2p operations.
@@ -876,7 +876,7 @@ void all2all_single_equal_split(
 #endif
 }
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
 void all2all_single_equal_split_sdma(
     at::Tensor& input,
     at::Tensor& output,
@@ -894,7 +894,7 @@ void all2all_single_equal_split_sdma(
   const auto* sendbuff = reinterpret_cast<const char*>(input.const_data_ptr());
   auto* recvbuff = reinterpret_cast<char*>(output.data_ptr());
   auto comm = to_nccl_comm(_comm);
-#if defined(USE_ROCM) || defined(NCCL_ALLTOALL_SUPPORTED) || defined(USE_MACA)
+#if defined(USE_ROCM) || defined(NCCL_ALLTOALL_SUPPORTED) || defined(USE_HPCC)
   // NCCL_ALLTOALL_SUPPORTED is used so NCCL can differentiate send/recv
   // operations issued as a part of the collective (e.g. alltoall) vs those
   // inside traditional p2p operations.
@@ -944,7 +944,7 @@ void all2all_single_unequal_split(
 
   auto type = to_nccl_data_type(_type);
   auto comm = to_nccl_comm(_comm);
-#if defined(USE_ROCM) || defined(NCCL_ALLTOALLV_SUPPORTED) || defined(USE_MACA)
+#if defined(USE_ROCM) || defined(NCCL_ALLTOALLV_SUPPORTED) || defined(USE_HPCC)
   // NCCL_ALLTOALLV_SUPPORTED is used so NCCL can differentiate send/recv
   // operations issued as a part of the collective (e.g. alltoallv) vs those
   // inside traditional p2p operations.
@@ -996,7 +996,7 @@ void all2all_single_unequal_split(
 #endif
 }
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
 void all2all_single_unequal_split_sdma(
     void* sendbuff,
     const size_t* sendcounts,
@@ -1015,7 +1015,7 @@ void all2all_single_unequal_split_sdma(
 
   auto type = to_nccl_data_type(_type);
   auto comm = to_nccl_comm(_comm);
-#if defined(USE_ROCM) || defined(NCCL_ALLTOALLV_SUPPORTED) || defined(USE_MACA)
+#if defined(USE_ROCM) || defined(NCCL_ALLTOALLV_SUPPORTED) || defined(USE_HPCC)
   // NCCL_ALLTOALLV_SUPPORTED is used so NCCL can differentiate send/recv
   // operations issued as a part of the collective (e.g. alltoallv) vs those
   // inside traditional p2p operations.
@@ -1152,7 +1152,7 @@ void send(
 #endif
 }
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
 void send_ext(
     const at::Tensor& input,
     ncclComm_t comm,
@@ -1226,7 +1226,7 @@ void recv(
 #endif
 }
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
 void recv_ext(
     at::Tensor& output,
     ncclComm_t comm,

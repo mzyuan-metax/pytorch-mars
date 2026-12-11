@@ -21,8 +21,8 @@
 #include <ATen/ops/upsample_trilinear3d_backward_native.h>
 #endif
 
-#ifdef USE_MACA
-#include "maca_kernels/UpSampleTrilinear3d_opt.cuh"
+#ifdef USE_HPCC
+#include "hpcc_kernels/UpSampleTrilinear3d_opt.cuh"
 #endif
 
 namespace at::native {
@@ -268,8 +268,8 @@ static void upsample_trilinear3d_out_cuda_template(
       at::cuda::getCurrentDeviceProperties()->maxThreadsPerBlock, 512);
   cudaStream_t stream = at::cuda::getCurrentCUDAStream();
 
-#ifdef USE_MACA
-  if(maca_unlikely(at::maca::get_maca_enable_print_upsample3d_info())){
+#ifdef USE_HPCC
+  if(hpcc_unlikely(at::hpcc::get_hpcc_enable_print_upsample3d_info())){
     printf("Upsample trilineard info: InputSize = %d,%d,%d,%d,%d, InputStride = %d,%d,%d,%d,%d, \
 OutputSize = %d,%d,%d,%d,%d, OutputStride = %d,%d,%d,%d,%d, \
 output_size = %d,%d,%d, align_corners = %d\n",
@@ -296,11 +296,11 @@ output_size = %d,%d,%d, align_corners = %d\n",
         const accscalar_t rwidth = area_pixel_compute_scale<accscalar_t>(
             input_width, output_width, align_corners, scales_w);
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
         if (output.size(0) * output.size(1) * num_kernels > 0 &&
           input.is_contiguous(at::MemoryFormat::ChannelsLast3d) &&
           output.is_contiguous(at::MemoryFormat::ChannelsLast3d) &&
-          maca_likely(!at::maca::get_maca_disable_upsample_trilinear3d_opt())) {
+          hpcc_likely(!at::hpcc::get_hpcc_disable_upsample_trilinear3d_opt())) {
             int batchsize = output.size(0);
             int channels = output.size(1);
             const int nelements = num_kernels * channels;

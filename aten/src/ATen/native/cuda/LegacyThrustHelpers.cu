@@ -25,11 +25,11 @@ template<typename index_t>
 void embedding_dense_backward_cuda_scan(Tensor &sorted_indices, Tensor &count) {
   cudaStream_t stream = at::cuda::getCurrentCUDAStream();
   at::cuda::ThrustAllocator allocator;
-#ifdef USE_MACA
+#ifdef USE_HPCC
   auto policy = thrust::mc::par(allocator).on(stream);
 #else
   auto policy = thrust::cuda::par(allocator).on(stream);
-#endif  // USE_MACA
+#endif  // USE_HPCC
 
   auto num_indices = count.numel();
 
@@ -71,11 +71,11 @@ template<typename index_t>
 int64_t embedding_backward_cuda_kernel_unique_by_key(const Tensor &sorted_indices, Tensor &segment_offsets) {
   auto stream = at::cuda::getCurrentCUDAStream();
   at::cuda::ThrustAllocator allocator;
-#ifdef USE_MACA
+#ifdef USE_HPCC
   auto policy = thrust::mc::par(allocator).on(stream);
 #else
   auto policy = thrust::cuda::par(allocator).on(stream);
-#endif  // USE_MACA
+#endif  // USE_HPCC
   const ptrdiff_t numel = sorted_indices.numel();
   auto sorted_indices_dev = thrust::device_ptr<const index_t>(sorted_indices.const_data_ptr<index_t>());
   auto dummy = at::empty_like(sorted_indices, LEGACY_CONTIGUOUS_MEMORY_FORMAT);

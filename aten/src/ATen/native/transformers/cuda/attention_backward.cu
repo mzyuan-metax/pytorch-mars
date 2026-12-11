@@ -60,8 +60,8 @@
 #else
 #include <ATen/native/cudnn/MHA.h>
 #endif
-#ifdef USE_MACA
-#include "fa_maca_api/py_export_capi_utils.h"
+#ifdef USE_HPCC
+#include "fa_hpcc_api/py_export_capi_utils.h"
 #include <ATen/ops/pad.h>
 #include <ATen/ops/slice.h>
 #include <ATen/ops/zeros.h>
@@ -856,7 +856,7 @@ _efficient_attention_backward(
 
 #include <ATen/core/Tensor.h>
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
 std::tuple<at::Tensor, at::Tensor, at::Tensor> _scaled_dot_product_flash_attention_backward_cuda(
     const at::Tensor& grad_out_,
     const at::Tensor& query,
@@ -970,7 +970,7 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor> _scaled_dot_product_flash_attenti
   }
   Tensor_t rng_state_mcfa = convert_mcfa_tensor(rng_state);
 
-  mcStream_t stream = at::cuda::getCurrentCUDAStream().stream();
+  hcStream_t stream = at::cuda::getCurrentCUDAStream().stream();
   auto ret = mha_bwd(
         /*batch_size_=*/batch_size,
         /*seqlen_q_=*/seqlen_q,
@@ -1001,7 +1001,7 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor> _scaled_dot_product_flash_attenti
         /*stream=*/stream,
         /*extend_parameter_=*/nullptr
         );
-  TORCH_CHECK(ret == MCFLASHATTN_STATUS_SUCCESS, "Call mha_bwd failed.");
+  TORCH_CHECK(ret == HCFLASHATTN_STATUS_SUCCESS, "Call mha_bwd failed.");
   release_mcfa_tensor({q_mcfa ,k_mcfa, v_mcfa, out_mcfa,
                         grad_out_mcfa, dq_mcfa, dk_mcfa, dv_mcfa,
                         dq_accum_mcfa, softmax_lse_mcfa,

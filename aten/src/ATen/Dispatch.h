@@ -249,7 +249,7 @@ inline at::ScalarType scalar_type(at::ScalarType s) {
   AT_DISPATCH_CASE(SCALARTYPE1, __VA_ARGS__)                                \
   AT_DISPATCH_CASE(SCALARTYPE2, __VA_ARGS__)
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
 
 #define AT_DISPATCH_FLOATING_TYPES_AND2_DOUBLE_SPECIAL(             \
     SCALARTYPE1, SCALARTYPE2, TYPE, NAME, NORMAL_FUNC, DOUBLE_FUNC) \

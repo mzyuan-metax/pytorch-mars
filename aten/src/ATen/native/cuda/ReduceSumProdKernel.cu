@@ -27,7 +27,7 @@ struct sum_functor {
       return;
     }
 #endif
-    gpu_reduce_kernel<scalar_t, out_t, 1>(   // USE_MACA: vt0=1 has better performance
+    gpu_reduce_kernel<scalar_t, out_t, 1>(   // USE_HPCC: vt0=1 has better performance
         iter, func_wrapper<out_t>([] GPU_LAMBDA(acc_t a, acc_t b) -> acc_t {
           return a + b;
         }));

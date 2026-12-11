@@ -9,7 +9,7 @@ import torch
 from torch._inductor.select_algorithm import realize_inputs, SymbolicGridFn
 from torch._inductor.utils import sympy_product
 from torch._inductor.virtualized import V
-from torch._utils_internal import USE_MACA
+from torch._utils_internal import USE_HPCC
 
 from .. import config as inductor_config
 from ..codegen.wrapper import PythonWrapperCodegen

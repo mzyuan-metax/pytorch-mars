@@ -15,7 +15,7 @@
 #ifndef _WIN32
 #include <dirent.h>
 #include <sys/stat.h>
-#elif defined(USE_MACA) && ((defined(__GNUC__) && __GNUC__ < 9) ||  defined(__aarch64__))
+#elif defined(USE_HPCC) && ((defined(__GNUC__) && __GNUC__ < 9) ||  defined(__aarch64__))
 #include <experimental/filesystem>
 namespace fs = std::experimental::filesystem;
 #else

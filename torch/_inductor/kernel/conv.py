@@ -6,7 +6,7 @@ from typing import Optional, TYPE_CHECKING, TypedDict
 
 import torch
 from torch._inductor.codegen.rocm.ck_conv_template import CKGroupedConvFwdTemplate
-from torch._utils_internal import USE_MACA
+from torch._utils_internal import USE_HPCC
 
 from .. import config, ir
 from ..lowering import (

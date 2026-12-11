@@ -282,10 +282,10 @@ def record_chromium_event_internal(
 
 def profiler_allow_cudagraph_cupti_lazy_reinit_cuda12():
     return True
-USE_MACA = (
-    True if os.getenv("MACA_PATH") else False
-)  # here use MACA_PATH as use mxcc label
+USE_HPCC = (
+    True if os.getenv("HPCC_PATH") else False
+)  # here use HPCC_PATH as use htcc label
 
 PYTORCH_SKIP_NVML_COUNT = (
     True if os.getenv('PYTORCH_SKIP_NVML_COUNT') else False
-) # here use PYTORCH_SKIP_NVML_COUNT to skip mxSmlExMacaDeviceGetCount api
+) # here use PYTORCH_SKIP_NVML_COUNT to skip htSmlExHpccDeviceGetCount api

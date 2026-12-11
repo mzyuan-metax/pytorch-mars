@@ -2110,7 +2110,7 @@ communication mechanism.
               R"(Allreduces the provided tensors across all processes in the process group.
 
               See :func:`torch.distributed.all_reduce` for more details.)")
-#ifdef USE_MACA
+#ifdef USE_HPCC
           .def(
               "allreduce_sdma",
               &::c10d::ProcessGroup::allreduce_sdma,
@@ -2162,7 +2162,7 @@ communication mechanism.
               R"(Allreduces the provided tensors across all processes in the process group.
 
               See :func:`torch.distributed.all_reduce` for more details.)")
-#ifdef USE_MACA
+#ifdef USE_HPCC
           .def(
               "allreduce_coalesced_sdma",
               &::c10d::ProcessGroup::allreduce_coalesced_sdma,
@@ -2235,7 +2235,7 @@ communication mechanism.
               py::arg("input"),
               py::arg("opts") = ::c10d::AllgatherOptions(),
               py::call_guard<py::gil_scoped_release>())
-#ifdef USE_MACA
+#ifdef USE_HPCC
           .def(
               "_allgather_base_sdma",
               &::c10d::ProcessGroup::_allgather_base_sdma,
@@ -2264,7 +2264,7 @@ communication mechanism.
               R"(Allgathers the input tensors from all processes across the process group.
 
               See :func:`torch.distributed.all_gather` for more details.)")
-#ifdef USE_MACA
+#ifdef USE_HPCC
           .def(
               "allgather_into_tensor_coalesced_sdma",
               &::c10d::ProcessGroup::allgather_into_tensor_coalesced_sdma,
@@ -2371,7 +2371,7 @@ communication mechanism.
               py::arg("inputTensor"),
               py::arg("opts") = ::c10d::ReduceScatterOptions(),
               py::call_guard<py::gil_scoped_release>())
-#ifdef USE_MACA
+#ifdef USE_HPCC
           .def(
               "_reduce_scatter_base_sdma",
               &::c10d::ProcessGroup::_reduce_scatter_base_sdma,
@@ -2390,7 +2390,7 @@ communication mechanism.
               R"(Reduces and scatters the input tensors from all processes across the process group.
 
               See :func:`torch.distributed.reduce_scatter` for more details.)")
-#ifdef USE_MACA
+#ifdef USE_HPCC
           .def(
               "reduce_scatter_tensor_coalesced_sdma",
               &::c10d::ProcessGroup::reduce_scatter_tensor_coalesced_sdma,
@@ -2414,7 +2414,7 @@ communication mechanism.
               R"(Alltoalls the input tensors from all processes across the process group.
 
               See :func:`torch.distributed.all_to_all for more details.)")
-#ifdef USE_MACA
+#ifdef USE_HPCC
           .def(
               "alltoall_base_sdma",
               &::c10d::ProcessGroup::alltoall_base_sdma,
@@ -2448,7 +2448,7 @@ communication mechanism.
               R"(Sends the tensor to the specified rank.
 
               See :func:`torch.distributed.send` for more details.)")
-#ifdef USE_MACA
+#ifdef USE_HPCC
           .def(
               "send_ext",
               &::c10d::ProcessGroup::send_ext,
@@ -2470,7 +2470,7 @@ communication mechanism.
               R"(Receives the tensor from the specified rank.
 
               See :func:`torch.distributed.recv` for more details.)")
-#ifdef USE_MACA
+#ifdef USE_HPCC
           .def(
               "recv_ext",
               &::c10d::ProcessGroup::recv_ext,

@@ -59,7 +59,7 @@ struct C10_EXPORT NVLinkDetector : public c10d::DMAConnectivityDetector {
     // Obtain the nvml device for all bus_ids
     std::vector<nvmlDevice_t> nvml_devices(num_devices, nullptr);
     for (int i = 0; i < num_devices; ++i) {
-#ifdef USE_MACA
+#ifdef USE_HPCC
       auto res = driver_api->nvmlDeviceGetHandleByPciBusId_v2_(
           const_cast<char*>(bus_ids[i].c_str()), &nvml_devices[i]);
 #else

@@ -152,8 +152,8 @@ struct dummy_int1_7_t {};
   _(at::Float8_e4m3fnuz, Float8_e4m3fnuz)      \
   _(at::Float8_e8m0fnu, Float8_e8m0fnu)
 
-#ifdef USE_MACA
-  #define AT_FORALL_SCALAR_TYPES_WITH_COMPLEX_MACA(_) \
+#ifdef USE_HPCC
+  #define AT_FORALL_SCALAR_TYPES_WITH_COMPLEX_HPCC(_) \
     _(uint8_t, Byte)                             \
     _(int8_t, Char)                              \
     _(int16_t, Short)                            \

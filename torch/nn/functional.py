@@ -5959,7 +5959,7 @@ _scaled_dot_product_attention = _add_docstr(
 )
 
 
-# USE_MACA
+# USE_HPCC
 def scaled_dot_product_attention(query, key, value, attn_mask = None, dropout_p = 0, is_causal = False, scale = None, enable_gqa = False):
     r"""
     Introduce two ways to implement MHA:

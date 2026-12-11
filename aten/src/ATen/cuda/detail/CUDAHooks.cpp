@@ -98,7 +98,7 @@ void CUDAHooks::init() const {
   // CUDA_MODULE_LOADING="LAZY" is default for all drivers released for CUDA 12.2+.
   // Check the driver version and only set the env variable if needed.
   bool set_lazy_module_loading = true;
-#if !defined(USE_ROCM) && defined(PYTORCH_C10_DRIVER_API_SUPPORTED) && !defined(USE_MACA)
+#if !defined(USE_ROCM) && defined(PYTORCH_C10_DRIVER_API_SUPPORTED) && !defined(USE_HPCC)
   auto driver_api = c10::cuda::DriverAPI::get();
   // Initialize NVML
   if (driver_api->nvmlInit_v2_() == NVML_SUCCESS) {

@@ -10,8 +10,8 @@
 #include <ATen/native/Copy.h>
 #include <ATen/native/TensorIterator.h>
 
-#ifdef USE_MACA
-#include <ATen/native/cuda/maca_kernels/Loops_copy.cuh>
+#ifdef USE_HPCC
+#include <ATen/native/cuda/hpcc_kernels/Loops_copy.cuh>
 #else
 #include <ATen/native/cuda/Loops.cuh>
 #endif
@@ -181,7 +181,7 @@ void float8_copy_kernel_cuda(TensorIteratorBase &iter) {
 void direct_copy_kernel_cuda(TensorIteratorBase &iter) {
   ScalarType dtype = iter.dtype(0);
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
   if (isQIntType(dtype)) {
     AT_DISPATCH_QINT_TYPES(dtype, "copy_", [&] {
       gpu_kernel(iter, [] GPU_LAMBDA(scalar_t x) { return x; });
@@ -191,7 +191,7 @@ void direct_copy_kernel_cuda(TensorIteratorBase &iter) {
   } else {
     AT_DISPATCH_ALL_TYPES_AND_COMPLEX_AND6(
         kHalf, kBool, kBFloat16, kComplexHalf, kFloat8_e4m3fn, kFloat8_e5m2, dtype, "copy_", [&] {
-          gpu_kernel_maca_arity1_copy(iter, [] GPU_LAMBDA(scalar_t x) { return x; });
+          gpu_kernel_hpcc_arity1_copy(iter, [] GPU_LAMBDA(scalar_t x) { return x; });
     });
   }
 #else
@@ -202,14 +202,14 @@ void direct_copy_kernel_cuda(TensorIteratorBase &iter) {
     });
   } else if (isFloat8Type(dtype)) {
      float8_copy_kernel_cuda(iter);
-// #ifndef USE_MACA  // call gpu_kernel_maca_arity1_copy for maca
+// #ifndef USE_HPCC  // call gpu_kernel_hpcc_arity1_copy for hpcc
 //   } else if (iter.dtype(1) == kFloat && (dtype == kBFloat16 || dtype == kHalf)) {
 //      if (dtype == kBFloat16) {
 //        bfloat16_copy_kernel_cuda(iter);
 //      } else {
 //        float16_copy_kernel_cuda(iter);
 //      }
-// #endif // USE_MACA
+// #endif // USE_HPCC
   } else if (isBitsType(dtype)) {
     TORCH_CHECK(dtype == iter.dtype(1), "copy_() does not support casting "
       "bits types to different bits types. Source dtype is ", iter.dtype(1), "target dtype is ", dtype);
@@ -219,8 +219,8 @@ void direct_copy_kernel_cuda(TensorIteratorBase &iter) {
   } else {
     AT_DISPATCH_V2(
         dtype, "copy_", AT_WRAP([&] {
-// #ifdef USE_MACA
-//           gpu_kernel_maca_arity1_copy(iter, [] GPU_LAMBDA(scalar_t x) { return x; });
+// #ifdef USE_HPCC
+//           gpu_kernel_hpcc_arity1_copy(iter, [] GPU_LAMBDA(scalar_t x) { return x; });
 // #else
           gpu_kernel(iter, [] GPU_LAMBDA(scalar_t x) { return x; });
 // #endif
@@ -282,9 +282,9 @@ void copy_device_to_device(TensorIterator& iter,
     void *src = iter.data_ptr(1);
     size_t size = numel * iter.element_size(0);
     if (src != dst || src_device != dst_device) {
-    #ifdef USE_MACA
+    #ifdef USE_HPCC
       if (src_device == dst_device && size <= CUDACachingAllocator::getSmallMemcpyByteSize() &&
-          maca_likely(!at::maca::get_maca_disable_direct_copy_kernel_replace_memcpy())) {
+          hpcc_likely(!at::hpcc::get_hpcc_disable_direct_copy_kernel_replace_memcpy())) {
         direct_copy_kernel_cuda(iter);
       } else {
     #endif
@@ -297,7 +297,7 @@ void copy_device_to_device(TensorIterator& iter,
         dst, dst_device.index(),
         src, src_device.index(),
         size, copy_stream, p2p_enabled));
-    #ifdef USE_MACA
+    #ifdef USE_HPCC
       }
     #endif
     }
