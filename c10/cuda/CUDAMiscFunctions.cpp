@@ -30,23 +30,23 @@ std::string get_cuda_error_help(cudaError_t error) noexcept {
 
 // NOLINTNEXTLINE(bugprone-exception-escape,-warnings-as-errors)
 const char* get_cuda_check_suffix() noexcept {
-#ifdef USE_MACA
-  static auto device_blocking_flag_maca = 
-      c10::utils::check_env("MACA_LAUNCH_BLOCKING");
-  static bool blocking_enabled_maca =
-      (device_blocking_flag_maca.has_value() && device_blocking_flag_maca.value());
-#endif // USE_MACA
+#ifdef USE_HPCC
+  static auto device_blocking_flag_hpcc = 
+      c10::utils::check_env("HPCC_LAUNCH_BLOCKING");
+  static bool blocking_enabled_hpcc =
+      (device_blocking_flag_hpcc.has_value() && device_blocking_flag_hpcc.value());
+#endif // USE_HPCC
   static auto device_blocking_flag =
       c10::utils::check_env("CUDA_LAUNCH_BLOCKING");
   static bool blocking_enabled =
       (device_blocking_flag.has_value() && device_blocking_flag.value());
   if (blocking_enabled) {
     return "";
-#ifdef USE_MACA
+#ifdef USE_HPCC
   }
-  else if(blocking_enabled_maca){
+  else if(blocking_enabled_hpcc){
     return "";
-#endif // USE_MACA
+#endif // USE_HPCC
   } else {
     return "\nCUDA kernel errors might be asynchronously reported at some"
            " other API call, so the stacktrace below might be incorrect."

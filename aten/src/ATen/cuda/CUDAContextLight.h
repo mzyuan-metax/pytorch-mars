@@ -77,8 +77,8 @@ TORCH_CUDA_CPP_API int warp_size();
 
 TORCH_CUDA_CPP_API cudaDeviceProp* getDeviceProperties(c10::DeviceIndex device);
 
-#ifdef USE_MACA
-TORCH_CUDA_CPP_API int getMacaCurrentDeviceAbility();
+#ifdef USE_HPCC
+TORCH_CUDA_CPP_API int getHpccCurrentDeviceAbility();
 #endif
 
 TORCH_CUDA_CPP_API bool canDeviceAccessPeer(

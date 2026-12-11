@@ -19,7 +19,7 @@ namespace at::native {
 
 template <typename scalar_t, typename acc_t = scalar_t>
 void argmax_kernel_cuda_impl(TensorIterator& iter) {
-  gpu_reduce_kernel<scalar_t, int64_t, 1>(  // USE_MACA: vt0=1 has better performance
+  gpu_reduce_kernel<scalar_t, int64_t, 1>(  // USE_HPCC: vt0=1 has better performance
       iter,
       ArgMaxOps<acc_t>{},
       thrust::pair<acc_t, int64_t>(

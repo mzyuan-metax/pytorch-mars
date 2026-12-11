@@ -79,8 +79,8 @@ if(NOT MSVC)
 
 endif()
 
-if(USE_MACA)
-  target_compile_options(test_api PRIVATE "-DUSE_MACA")
+if(USE_HPCC)
+  target_compile_options(test_api PRIVATE "-DUSE_HPCC")
   target_compile_options(test_api PRIVATE "-DNV_ARCH_A100")
 endif()
 
@@ -97,7 +97,7 @@ add_executable(parallel_benchmark ${TORCH_API_TEST_DIR}/parallel_benchmark.cpp)
 target_include_directories(parallel_benchmark PRIVATE ${ATen_CPU_INCLUDE})
 target_link_libraries(parallel_benchmark PRIVATE torch)
 
-if(USE_MACA)
-  target_compile_options(parallel_benchmark PRIVATE "-DUSE_MACA")
+if(USE_HPCC)
+  target_compile_options(parallel_benchmark PRIVATE "-DUSE_HPCC")
   target_compile_options(parallel_benchmark PRIVATE "-DNV_ARCH_A100")
 endif()

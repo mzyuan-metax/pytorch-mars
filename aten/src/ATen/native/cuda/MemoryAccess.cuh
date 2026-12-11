@@ -511,7 +511,7 @@ inline C10_HOST_DEVICE int can_vectorize_up_to(const char *pointer) {
   constexpr int vec2_alignment = std::alignment_of_v<aligned_vector<scalar_t, 2>>;
   constexpr int vec4_alignment = std::alignment_of_v<aligned_vector<scalar_t, 4>>;
   constexpr int vec8_alignment = std::alignment_of_v<aligned_vector<scalar_t, 8>>;
-#if defined(USE_ROCM) || defined(USE_MACA)
+#if defined(USE_ROCM) || defined(USE_HPCC)
   constexpr int vec16_alignment = std::alignment_of_v<aligned_vector<scalar_t, 16>>;
   constexpr int type_size = sizeof(scalar_t);
   if (type_size == 1 && (address % vec16_alignment == 0)) {
@@ -620,7 +620,7 @@ template <int Alignment, typename T>
 __device__ __inline__ Vec<Alignment> ld_vec(const T* addr) {
   Vec<Alignment> vec;
   if constexpr (Alignment == 16) {
-#if defined(USE_ROCM) || defined(USE_MACA)
+#if defined(USE_ROCM) || defined(USE_HPCC)
     vec.u128 = *reinterpret_cast<const uint4*>(addr);
   } else if constexpr (Alignment == 8) {
     vec.u64 = *reinterpret_cast<const uint64_t*>(addr);
@@ -648,7 +648,7 @@ __device__ __inline__ Vec<Alignment> ld_vec(const T* addr) {
 template <int Alignment, typename T>
 __device__ __inline__ void st_vec(T* addr, const Vec<Alignment>& vec) {
   if constexpr (Alignment == 16) {
-#if defined(USE_ROCM) || defined(USE_MACA)
+#if defined(USE_ROCM) || defined(USE_HPCC)
     reinterpret_cast<uint64_t*>(addr)[0] = vec.u64[0];
     reinterpret_cast<uint64_t*>(addr)[1] = vec.u64[1];
   } else if constexpr (Alignment == 8) {

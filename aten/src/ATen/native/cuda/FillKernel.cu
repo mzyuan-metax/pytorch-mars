@@ -21,7 +21,7 @@ struct FillFunctor {
 
 void fill_kernel_cuda(TensorIterator& iter, const Scalar& value) {
   AT_DISPATCH_V2(iter.dtype(), "fill_cuda", AT_WRAP([&]() {
-    gpu_kernel_maca_arity0(iter, FillFunctor<scalar_t>(value.to<scalar_t>()));
+    gpu_kernel_hpcc_arity0(iter, FillFunctor<scalar_t>(value.to<scalar_t>()));
   }), AT_EXPAND(AT_ALL_TYPES_AND_COMPLEX), kComplexHalf, kBool, kHalf, kBFloat16, AT_EXPAND(AT_FLOAT8_TYPES), AT_EXPAND(AT_BAREBONES_UNSIGNED_TYPES));
 }
 

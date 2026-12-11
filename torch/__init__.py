@@ -2983,7 +2983,7 @@ def _as_tensor_fullprec(t):
 if _is_device_backend_autoload_enabled():
     _import_device_backends()
 
-# USE_MACA
+# USE_HPCC
 disable_flash_attn = builtins.int(os.getenv("DISABLE_PYTORCH_USE_FLASHATTN", '0'))
 disable_amp_flash_attn = builtins.int(os.getenv("DISABLE_AMP_FLASHATTN", '0'))
 if not disable_flash_attn:

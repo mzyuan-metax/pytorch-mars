@@ -61,7 +61,7 @@ __device__ inline void elementwise_kernel_helper(func_t f, policy_t policy) {
   #pragma unroll
   for (int i = 0; i < elems_per_thread; i++) {
     if (policy.check_inbounds(i)) {
-#if defined(__HIP__) || defined(USE_MACA)
+#if defined(__HIP__) || defined(USE_HPCC)
       results[i] = c10::guts::apply(f, args[i]);
 #else
       results[i] = std::apply(f, args[i]);
@@ -76,8 +76,8 @@ __device__ inline void elementwise_kernel_helper(func_t f, policy_t policy) {
 }  // namespace at::native
 
 #include <ATen/native/cuda/CUDALoops.cuh>
-#if defined(USE_MACA) && !defined(USE_MACA_COPY)
-#include <ATen/native/cuda/maca_kernels/Loops.cuh>
+#if defined(USE_HPCC) && !defined(USE_HPCC_COPY)
+#include <ATen/native/cuda/hpcc_kernels/Loops.cuh>
 #endif
 
 namespace at:: native {
@@ -259,7 +259,7 @@ void gpu_kernel_with_scalars(TensorIteratorBase& iter, const func_t& f) {
 
 namespace { // functions for `gpu_kernel_multiple_outputs`.
 
-#if !defined(USE_MACA) || defined(USE_MACA_COPY)
+#if !defined(USE_HPCC) || defined(USE_HPCC_COPY)
 // check the return type is `thrust::tuple`, not `std::tuple`.
 template <typename T> struct is_tuple: std::false_type {};
 

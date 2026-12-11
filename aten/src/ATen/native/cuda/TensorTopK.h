@@ -11,7 +11,7 @@ void launch_gather_topk_kernel(
     int64_t k, int64_t dim, bool largest,
     const TensorBase& values, const TensorBase& indices);
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
 bool launch_gather_topk_kernel_opt(
     const TensorBase& self,
     int64_t k, int64_t dim, bool largest,

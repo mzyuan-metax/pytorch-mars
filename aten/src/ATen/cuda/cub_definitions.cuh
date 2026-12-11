@@ -29,7 +29,7 @@
 #endif
 
 
-#if defined(USE_MACA)
+#if defined(USE_HPCC)
 // cub support for scan by key is added to cub 1.15
 // in https://github.com/NVIDIA/cub/pull/376
 #if CUB_VERSION >= 101500

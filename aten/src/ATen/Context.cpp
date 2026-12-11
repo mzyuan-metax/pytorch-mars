@@ -20,9 +20,9 @@ C10_DIAGNOSTIC_POP()
 #include <cpuinfo.h>
 #endif
 
-#ifdef USE_MACA
-#include <ATen/native/cuda/maca_kernels/Context_.h>
-#endif // USE_MACA
+#ifdef USE_HPCC
+#include <ATen/native/cuda/hpcc_kernels/Context_.h>
+#endif // USE_HPCC
 namespace at {
 
 /*

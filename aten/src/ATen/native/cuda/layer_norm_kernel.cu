@@ -27,9 +27,9 @@
 #include <c10/cuda/CUDAMathCompat.h>
 #include <c10/util/env.h>
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
   #include <ATen/ops/zeros.h>
-  #include "maca_kernels/layer_norm_kernel_opt.cuh"
+  #include "hpcc_kernels/layer_norm_kernel_opt.cuh"
 #endif
 
 namespace at::native {
@@ -40,16 +40,16 @@ constexpr int kCUDANumThreads = 256;
 #ifdef USE_ROCM
 // C10_WARP_SIZE is not constexpr for host code.
 #define kWarpSize C10_WARP_SIZE
-#elif defined(USE_MACA)
+#elif defined(USE_HPCC)
 constexpr unsigned int kWarpSize = 32;
 #else
 constexpr unsigned int kWarpSize = C10_WARP_SIZE;
 #endif
-#ifdef USE_MACA
+#ifdef USE_HPCC
 constexpr int vec_size = 8;
 #else
 constexpr int vec_size = 4; //we could make it dependent on dtype, but that would lead to different results between float and low-p types
-#endif // USE_MACA
+#endif // USE_HPCC
 
 // aligned vector generates vectorized load/store on CUDA (copy-pasted from MemoryAccess.cuh)
 template<typename scalar_t, int vec_size>
@@ -152,7 +152,7 @@ WelfordDataLN cuWelfordOnlineSum(
 //Due to low CU count, we run into accuracy issues on gfx90a with `__builtin_amdgcn_rcpf`
 #if defined(USE_ROCM) && !defined(__gfx90a__) && defined(USE_LAYERNORM_FAST_RECIPROCAL)
     U new_mean = curr_sum.mean + delta * __builtin_amdgcn_rcpf(new_count);
-#elif defined(USE_MACA)
+#elif defined(USE_HPCC)
     U new_mean = curr_sum.mean + delta * __builtin_mxc_rcpf(new_count);
 #else
     U new_mean = curr_sum.mean + delta * (1.f/new_count); //proper division is slow, this is less accurate but noticeably faster
@@ -177,7 +177,7 @@ WelfordDataLN cuWelfordCombine(
 //Due to low CU count, we run into accuracy issues on gfx90a with `__builtin_amdgcn_rcpf`
 #if defined(USE_ROCM) && !defined(__gfx90a__) && defined(USE_LAYERNORM_FAST_RECIPROCAL)
       auto coef = __builtin_amdgcn_rcpf(count);
-#elif defined(USE_MACA)
+#elif defined(USE_HPCC)
       auto coef =  __builtin_mxc_rcpf(count);
 #else
       auto coef = 1.f/count; //NB we don't use --use_fast_math, but this is emulation, 1./count goes to intrinsic, `* coef` is multiplication, instead of slow fp division
@@ -849,7 +849,7 @@ __launch_bounds__(block_dim_x * block_dim_y)
     // Load transposed so that a warp holds an entire column
     // Because block_dim_x != block_dim_y in the general case, we need
     // some code to handle the general case.
-#ifndef USE_MACA
+#ifndef USE_HPCC
     static_assert(block_dim_x * block_dim_y % C10_WARP_SIZE == 0);
 #endif
     constexpr int warps_available_to_reduce = block_dim_x * block_dim_y / C10_WARP_SIZE;
@@ -1044,7 +1044,7 @@ void launch_vectorized_layer_norm_kernel(
   T_ACC* mean_data,
   T_ACC* rstd_data
 ) {
-    #ifdef USE_MACA
+    #ifdef USE_HPCC
       if (!rms_norm && layernorm::IsOpt_launch_vectorized_layer_norm_kernel(
           N,
           M,
@@ -1142,7 +1142,7 @@ void LayerNormKernelImplInternal(
   can_vec_X && can_vec_Y && can_vec_gamma && can_vec_beta) {
     launch_vectorized_layer_norm_kernel<T, T_ACC, rms_norm>(static_cast<int>(N), M, eps, X_data, gamma_data, beta_data, Y_data, mean_data, rstd_data);
   } else {
-#ifdef USE_MACA
+#ifdef USE_HPCC
   if (!rms_norm && layernorm::IsOpt_launch_layer_norm_kernel(
       N,
       M,
@@ -1619,7 +1619,7 @@ void LayerNormBackwardKernelImplInternal(
     }
 #else
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
   const int vec_f = 4;
   bool is_float = std::is_same<T, float>::value;
   bool is_half = std::is_same<T, at::Half>::value || std::is_same<T, at::BFloat16>::value;
@@ -1630,8 +1630,8 @@ void LayerNormBackwardKernelImplInternal(
                   && (reinterpret_cast<uint64_t>(dX_data) % 4 == 0)
                   && ((gamma_data == nullptr) || 
                       (gamma_data != nullptr) && (reinterpret_cast<uint64_t>(gamma_data) % 4 == 0));
-  bool disable_opt_layernorm_grad_input = at::maca::get_maca_disable_opt_layernorm_grad_input() || M == 0 || N == 0;
-  if (!rms_norm && maca_likely(!disable_opt_layernorm_grad_input) && can_vec) {
+  bool disable_opt_layernorm_grad_input = at::hpcc::get_hpcc_disable_opt_layernorm_grad_input() || M == 0 || N == 0;
+  if (!rms_norm && hpcc_likely(!disable_opt_layernorm_grad_input) && can_vec) {
 
     const int max_num_threads = 512;
     int threads;
@@ -1715,7 +1715,7 @@ void LayerNormBackwardKernelImplInternal(
       C10_CUDA_KERNEL_LAUNCH_CHECK();
     }
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
   }
 #endif
 
@@ -1727,7 +1727,7 @@ void LayerNormBackwardKernelImplInternal(
         dgamma->defined() ? dgamma->template data_ptr<T>() : nullptr;
     T* dbeta_data = dbeta->defined() ? dbeta->template data_ptr<T>() : nullptr;
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
     if constexpr (rms_norm) {
       LaunchGammaBetaBackwardCUDAKernel<T, T_ACC, rms_norm>(
         dY_data, X_data, mean_data, rstd_data, M, N, dgamma, dbeta, cuda_stream);
@@ -1748,7 +1748,7 @@ void LayerNormBackwardKernelImplInternal(
     } else {
       if ((M % kWarpSize == 0) && (N % kWarpSize == 0)) {
 
-        bool is_opt = (!at::maca::get_maca_disable_opt_layernorm_gammabeta()) &&
+        bool is_opt = (!at::hpcc::get_hpcc_disable_opt_layernorm_gammabeta()) &&
                       M >= 2048 && N >= 64 ;
 
         if (is_opt) {
@@ -1838,7 +1838,7 @@ void LayerNormBackwardKernelImplInternal(
         C10_CUDA_KERNEL_LAUNCH_CHECK();
      }
    }
-#else  //USE_MACA
+#else  //USE_HPCC
 
 #if defined(USE_ROCM)
     if (M < 128) {
@@ -1896,7 +1896,7 @@ void LayerNormBackwardKernelImplInternal(
       dY_data, X_data, mean_data, rstd_data, M, N, dgamma, dbeta, cuda_stream);
 #endif
 
-#endif //USE_MACA
+#endif //USE_HPCC
   }
 }
 

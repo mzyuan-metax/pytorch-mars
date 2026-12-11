@@ -61,7 +61,7 @@
 #include <c10/core/SymIntArrayRef.h>
 #include <utility>
 #include <vector>
-#if defined(USE_MACA)
+#if defined(USE_HPCC)
   #include<sstream>
 #endif
 
@@ -695,8 +695,8 @@ Tensor batch_norm(
     const Tensor& input, const std::optional<Tensor>& weight_opt, const std::optional<Tensor>& bias_opt,
     const std::optional<Tensor>& running_mean_opt, const std::optional<Tensor>& running_var_opt,
     bool training, double momentum, double eps, bool cudnn_enabled) {
-#if defined(USE_MACA)
-  bool is_print = at::maca::get_maca_enable_print_batchnorm_info();
+#if defined(USE_HPCC)
+  bool is_print = at::hpcc::get_hpcc_enable_print_batchnorm_info();
   if (C10_UNLIKELY(is_print)) {
     std::ostringstream oss;
 

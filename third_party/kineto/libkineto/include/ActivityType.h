@@ -48,7 +48,7 @@ enum class ActivityType {
   PRIVATEUSE1_RUNTIME, // host side privateUse1 runtime events
   PRIVATEUSE1_DRIVER, // host side privateUse1 driver events
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
     GRAPH_TRACE,
 #endif
 

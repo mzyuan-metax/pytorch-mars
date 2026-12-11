@@ -10,8 +10,8 @@
 #include <cstdint>
 
 #include <torch/csrc/utils/python_numbers.h>
-//When compiling pytorch on arm and maca platform, we also use experimental/filesystem header files
-#if defined(USE_MACA) && ((defined(__GNUC__) && __GNUC__ < 9) ||  defined(__aarch64__))
+//When compiling pytorch on arm and hpcc platform, we also use experimental/filesystem header files
+#if defined(USE_HPCC) && ((defined(__GNUC__) && __GNUC__ < 9) ||  defined(__aarch64__))
 #include <experimental/filesystem>
 #else
 #include <filesystem>
@@ -93,7 +93,7 @@ CUfunction loadKernel(
     CUdevice device,
     const std::optional<std::string>& cubinDir = std::nullopt) {
   if (cubinDir) {
-#if defined(USE_MACA) && ((defined(__GNUC__) && __GNUC__ < 9) ||  defined(__aarch64__))
+#if defined(USE_HPCC) && ((defined(__GNUC__) && __GNUC__ < 9) ||  defined(__aarch64__))
     std::experimental::filesystem::path p1{*cubinDir};
     std::experimental::filesystem::path p2{filePath};
 #else

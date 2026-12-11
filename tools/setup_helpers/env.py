@@ -21,8 +21,8 @@ IS_64BIT = struct.calcsize("P") == 8
 
 BUILD_DIR = "build"
 
-# USE_MACA
-IS_MACA = True if os.getenv("MACA_PATH") else False
+# USE_HPCC
+IS_HPCC = True if os.getenv("HPCC_PATH") else False
 
 
 def check_env_flag(name: str, default: str = "") -> bool:

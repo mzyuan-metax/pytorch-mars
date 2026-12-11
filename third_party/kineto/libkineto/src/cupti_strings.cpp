@@ -543,7 +543,7 @@ static const char* runtimeCbidNames[] = {
     "SIZE"};
 
 const char* runtimeCbidName(CUpti_CallbackId cbid) {
-#ifdef USE_MACA
+#ifdef USE_HPCC
   char const *mcruntimeCbidNames;
   mcptiActivityGetApiName(CUPTI_ACTIVITY_KIND_RUNTIME, cbid, &mcruntimeCbidNames);
   return mcruntimeCbidNames;
@@ -554,7 +554,7 @@ const char* runtimeCbidName(CUpti_CallbackId cbid) {
     return runtimeCbidNames[CUPTI_RUNTIME_TRACE_CBID_INVALID];
   }
   return runtimeCbidNames[cbid];
-#endif  // USE_MACA
+#endif  // USE_HPCC
 }
 
 // From

@@ -75,7 +75,7 @@ if TEST_SCIPY:
 if TEST_NUMPY:
     import numpy as np
 
-from torch._utils_internal import USE_MACA
+from torch._utils_internal import USE_HPCC
 
 # WARNING: If you add a new top-level test case to this file, you MUST
 # update test/run_test.py to list it, otherwise it will NOT be run in
@@ -7482,7 +7482,7 @@ tensor(..., device='meta', size=(1,), requires_grad=True)""")
                 if m > 64 * 1024:
                     atol = 1e-3
                     rtol = 1e-3
-                if USE_MACA:
+                if USE_HPCC:
                     if elementwise_affine:
                         self.assertEqual(ln.weight.grad, ln_cuda.weight.grad, f"weight grad failed: {m=} {n=}", rtol=1e-3, atol=1e-3)
                     if bias and elementwise_affine:

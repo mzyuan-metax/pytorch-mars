@@ -24,7 +24,7 @@ __device__ void nanosleep(int64_t ns) {
 }
 
 __device__ int32_t load_cpu_int32(int32_t* ptr) {
-#if defined(USE_ROCM) || defined(USE_MACA)
+#if defined(USE_ROCM) || defined(USE_HPCC)
   // WARNING: this may not be safe
   return atomicAdd_system(ptr, 0);
 #else
@@ -43,7 +43,7 @@ __device__ int32_t load_cpu_int32(int32_t* ptr) {
 }
 
 __device__ void store_cpu_int32(int32_t* ptr, int32_t val) {
-#if defined(USE_ROCM) || (defined(__CUDA_ARCH__) && (__CUDA_ARCH__ < 700)) || defined(USE_MACA)
+#if defined(USE_ROCM) || (defined(__CUDA_ARCH__) && (__CUDA_ARCH__ < 700)) || defined(USE_HPCC)
   // WARNING: this value may be cached without .release
   *ptr = val;
 #else

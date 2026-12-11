@@ -46,7 +46,7 @@ void sin_kernel_cuda(TensorIteratorBase& iter) {
         common_dtype,
         "sin_cuda",
         [&]() {
-          gpu_kernel_maca_arity1(
+          gpu_kernel_hpcc_arity1(
               iter, [] GPU_LAMBDA(scalar_t a) -> scalar_t { return ::sin(a); });
         });
   }

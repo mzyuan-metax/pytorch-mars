@@ -58,7 +58,7 @@ __device__ __forceinline__ void trap() {
 }
 
 __device__ __forceinline__ size_t global_timer_ns() {
-#if defined(USE_ROCM) || defined(USE_MACA)
+#if defined(USE_ROCM) || defined(USE_HPCC)
   static constexpr double MI300_FREQ_GHZ = 2.1;
   return clock64() / MI300_FREQ_GHZ;
 #else

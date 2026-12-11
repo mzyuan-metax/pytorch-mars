@@ -890,10 +890,10 @@ void CudaCodeGen::Initialize() {
     os() << philox_random_string << '\n';
   }
 
-#ifdef USE_MACA
-  os() << "#include <mcr/mc_runtime.h>" << std::endl;
+#ifdef USE_HPCC
+  os() << "#include <mcr/hc_runtime.h>" << std::endl;
   if (halfChecker.hasHalf()) {
-    os() << "#include <maca_fp16.h>" << std::endl;
+    os() << "#include <hpcc_fp16.h>" << std::endl;
   }
 #endif
 

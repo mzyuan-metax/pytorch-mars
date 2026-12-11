@@ -16,9 +16,9 @@
 #include <ATen/native/cuda/PersistentSoftmax.cuh>
 #include <ATen/native/IndexingUtils.h>
 #include <ATen/native/cuda/block_reduce.cuh>
-#if defined(USE_MACA)
-#include <ATen/native/cuda/maca_kernels/SoftMax.cuh>
-#endif // USE_MACA
+#if defined(USE_HPCC)
+#include <ATen/native/cuda/hpcc_kernels/SoftMax.cuh>
+#endif // USE_HPCC
 #ifndef AT_PER_OPERATOR_HEADERS
 #include <ATen/Functions.h>
 #include <ATen/NativeFunctions.h>
@@ -57,7 +57,7 @@ struct LogSoftMaxBackwardEpilogue {
     : sum(sum) {}
 
   __device__ __forceinline__ T operator()(OutT gradOutput, OutT output) const {
-#ifdef USE_MACA
+#ifdef USE_HPCC
     return static_cast<T>(gradOutput - __expf(static_cast<float>(output)) * sum);
 #else
     return static_cast<T>(gradOutput - std::exp(static_cast<AccumT>(output)) * sum);
@@ -81,7 +81,7 @@ struct SoftMaxForwardEpilogue {
   const AccumT sum;
 };
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
 template<typename T, typename OutT>
 struct SoftMaxForwardEpilogue<T, float, OutT> {
   __device__ __forceinline__ SoftMaxForwardEpilogue(float max_input, float sum)
@@ -1139,7 +1139,7 @@ cunn_SoftMaxBackwardSmem(scalar_t *gradInput, const outscalar_t *output, const o
  template<template<typename, typename, typename> class Epilogue,
           template<typename, typename, typename> class EpilogueWithMul, bool is_log_softmax, bool use_fast_softmax>
 Tensor host_softmax(const Tensor & input_, const int64_t dim_, const bool half_to_float, const Tensor& output){
-#ifdef USE_MACA
+#ifdef USE_HPCC
   if (half_to_float) {
     TORCH_CHECK(input_.scalar_type() == ScalarType::Half, "conversion is supported for Half type only");
   }
@@ -1152,8 +1152,8 @@ Tensor host_softmax(const Tensor & input_, const int64_t dim_, const bool half_t
   int64_t dim_size = input.size(dim);
 
   if (input.numel() > 0) {
-    bool print_softmax_info = at::maca::get_maca_print_softmax_shape();
-    if(maca_unlikely(print_softmax_info)){
+    bool print_softmax_info = at::hpcc::get_hpcc_print_softmax_shape();
+    if(hpcc_unlikely(print_softmax_info)){
       printf("softmax info: shape(");
       for (int64_t i = 0; i < input.dim(); ++i)
       {printf("%d,",input.size(i));}
@@ -1173,7 +1173,7 @@ Tensor host_softmax(const Tensor & input_, const int64_t dim_, const bool half_t
     // XXX: it assumes that inner_size == 1
     if (inner_size == 1) {
       dim3 grid(outer_size);
-      auto disable_softmax_opt = at::maca::get_maca_disable_softmax_opt();
+      auto disable_softmax_opt = at::hpcc::get_hpcc_disable_softmax_opt();
       AT_DISPATCH_FLOATING_TYPES_AND2(at::ScalarType::Half, at::ScalarType::BFloat16, input.scalar_type(), "host_softmax", [&] {
         using accscalar_t = acc_type<scalar_t, true>;
         bool is_scalar_t_double = std::is_same<double, scalar_t>::value;
@@ -1479,7 +1479,7 @@ Tensor host_softmax(const Tensor & input_, const int64_t dim_, const bool half_t
             at::native::canUse32BitIndexMath(input, INT_MAX) ? ScalarType::Int : ScalarType::Long,
 	    "host_softmax_launcher", [&] {
             if (!half_to_float) {
-                bool disable_softmax_internal_dim_opt = at::maca::get_maca_disable_softmax_internal_dim_opt();
+                bool disable_softmax_internal_dim_opt = at::hpcc::get_hpcc_disable_softmax_internal_dim_opt();
                 if (!disable_softmax_internal_dim_opt && outer_size == 600 && dim_size == 7200 && inner_size == 8 && dim == 2 && std::is_same<scalar_t, float>::value && reinterpret_cast<uint64_t>(input.data_ptr<scalar_t>()) % 4 == 0 && reinterpret_cast<uint64_t>(output.data_ptr<scalar_t>()) % 4 == 0){
                     grid = dim3(outer_size,1, 1);
                     block = dim3(256, 1, 1);
@@ -1525,8 +1525,8 @@ Tensor host_softmax(const Tensor & input_, const int64_t dim_, const bool half_t
   int64_t dim_size = input.size(dim);
 
   if (input.numel() > 0) {
-    bool print_softmax_info = at::maca::get_maca_print_softmax_shape();
-    if(maca_unlikely(print_softmax_info)){
+    bool print_softmax_info = at::hpcc::get_hpcc_print_softmax_shape();
+    if(hpcc_unlikely(print_softmax_info)){
       printf("softmax info: shape(");
       for (int64_t i = 0; i < input.dim(); ++i)
       {printf("%d,",input.size(i));}
@@ -1547,7 +1547,7 @@ Tensor host_softmax(const Tensor & input_, const int64_t dim_, const bool half_t
 
     if (inner_size == 1) {
       dim3 grid(outer_size);
-      auto disable_softmax_opt = at::maca::get_maca_disable_softmax_opt();
+      auto disable_softmax_opt = at::hpcc::get_hpcc_disable_softmax_opt();
       AT_DISPATCH_FLOATING_TYPES_AND2(at::ScalarType::Half, at::ScalarType::BFloat16, input.scalar_type(), "host_softmax", [&] {
         using accscalar_t = acc_type<scalar_t, true>;
         bool is_scalar_t_double = std::is_same<double, scalar_t>::value;
@@ -1578,7 +1578,7 @@ Tensor host_softmax(const Tensor & input_, const int64_t dim_, const bool half_t
                     <<<grid, block, smem_reduction_sz, stream>>>(output_ptr, input_ptr, dim_size);
               }
             } else {
-#ifdef USE_MACA
+#ifdef USE_HPCC
               dim3 block = SoftMax_getBlockSize(ILP, dim_size);
 #else
               dim3 block = SoftMaxForward_getBlockSize(dim_size);
@@ -1593,7 +1593,7 @@ Tensor host_softmax(const Tensor & input_, const int64_t dim_, const bool half_t
               can_use_smem &= !(dim_size % ILP);
 
               int32_t potential_reg_cnt = potential_register_count(dim_size, block.x);
-#ifdef USE_MACA
+#ifdef USE_HPCC
               int block_size = block.x;
               const int warp_num = block.x / C10_WARP_SIZE;
               const int share_size = sizeof(accscalar_t) * warp_num;
@@ -1817,7 +1817,7 @@ Tensor host_softmax(const Tensor & input_, const int64_t dim_, const bool half_t
             at::native::canUse32BitIndexMath(input, INT_MAX) ? ScalarType::Int : ScalarType::Long,
         "host_softmax_launcher", [&] {
             if (!half_to_float) {
-                bool disable_softmax_internal_dim_opt = at::maca::get_maca_disable_softmax_internal_dim_opt();
+                bool disable_softmax_internal_dim_opt = at::hpcc::get_hpcc_disable_softmax_internal_dim_opt();
                 if (!disable_softmax_internal_dim_opt && outer_size == 600 && dim_size == 7200 && inner_size == 8 && dim == 2 && std::is_same<scalar_t, float>::value && reinterpret_cast<uint64_t>(input.data_ptr<scalar_t>()) % 4 == 0 && reinterpret_cast<uint64_t>(output.data_ptr<scalar_t>()) % 4 == 0){
                     grid = dim3(outer_size,1, 1);
                     block = dim3(256, 1, 1);
@@ -1932,7 +1932,7 @@ void host_softmax_backward(const Tensor &grad_, const Tensor &output_, int64_t d
         const int shift = ((uint64_t)gI.data_ptr<scalar_t>()) % ALIGN_BYTES / sizeof(scalar_t);
         const int output_shift = ((uint64_t)output.data_ptr<scalar_t>()) % ALIGN_BYTES / sizeof(scalar_t);
         const int grad_output_shift = ((uint64_t)grad.data_ptr<scalar_t>()) % ALIGN_BYTES / sizeof(scalar_t);
-        bool disable_softmax_backward_opt = at::maca::get_maca_disable_softmax_backward();
+        bool disable_softmax_backward_opt = at::hpcc::get_hpcc_disable_softmax_backward();
         if (!disable_softmax_backward_opt && !(dim_size % ILP) && dim_size / ILP % block.x == 0 && warp_num == 2 && shift == 0 && output_shift == 0 && grad_output_shift == 0){
           const int share_size = sizeof(accscalar_t) * warp_num;
           cunn_SoftMaxBackward_opt2_no_shm<ILP, scalar_t, accscalar_t, scalar_t, Epilogue, 0>
@@ -1942,7 +1942,7 @@ void host_softmax_backward(const Tensor &grad_, const Tensor &output_, int64_t d
           C10_CUDA_KERNEL_LAUNCH_CHECK();
         }
         else{
-#ifdef USE_MACA
+#ifdef USE_HPCC
          cunn_SoftMaxBackward<ILP, scalar_t, accscalar_t, scalar_t, Epilogue>
          <<<grid, block, block.x * sizeof(accscalar_t), stream>>>(
             gI.data_ptr<scalar_t>(), output.data_ptr<scalar_t>(), grad.data_ptr<scalar_t>(), dim_size
@@ -1968,7 +1968,7 @@ void host_softmax_backward(const Tensor &grad_, const Tensor &output_, int64_t d
           remaining -= chunk_size;
         }
       } else {
-#ifdef USE_MACA
+#ifdef USE_HPCC
         constexpr int ILP = sizeof(float4) / sizeof(accscalar_t);
         dim3 block = SoftMax_getBlockSize(ILP, dim_size);
         cunn_SoftMaxBackward<ILP, scalar_t, accscalar_t, accscalar_t, Epilogue>

@@ -86,7 +86,7 @@ ctc_loss_log_alpha_gpu_kernel(scalar_t* __restrict__ log_alpha_data,
 
   constexpr scalar_t neginf = -INFINITY;
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
   int64_t b = threadIdx.y + blockIdx.y * blockDim.y;
   if (b >= batch_size)
     return;

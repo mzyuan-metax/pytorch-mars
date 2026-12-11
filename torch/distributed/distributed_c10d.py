@@ -2074,10 +2074,10 @@ def _new_process_group_helper(
                 # default backend_options for NCCL
                 backend_options = ProcessGroupNCCL.Options()
                 backend_options.is_high_priority_stream = False
-            # -- USE_MACA --
+            # -- USE_HPCC --
             if not os.getenv("PYTORCH_DISABLE_PG_HIGH_PRIORITY_STREAM"):
                 backend_options.is_high_priority_stream = True
-            # -- USE_MACA --
+            # -- USE_HPCC --
             # pyrefly: ignore [bad-argument-type]
             backend_options._timeout = timeout
 
@@ -2500,7 +2500,7 @@ def isend(
 
     return group.send([tensor], group_dst, tag)
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
 def isend_sdma(
     tensor: torch.Tensor,
     dst: int | None = None,
@@ -2589,7 +2589,7 @@ def irecv(
         group_src = _canonicalize_group_rank(group, src, group_src)
         return group.recv([tensor], group_src, tag)
 
-#USE_MACA
+#USE_HPCC
 def irecv_sdma(
     tensor: torch.Tensor,
     src: int | None = None,
@@ -2792,7 +2792,7 @@ def _coalescing_manager(
             all_reduce_opts.reduceOp = not_none(op_list[0].redop)
             all_reduce_opts.asyncOp = async_ops
             work = group.allreduce_coalesced(tensors, all_reduce_opts)
-        # USE_MACA
+        # USE_HPCC
         elif op0 is all_reduce_sdma:
             tensors = []
             for op in op_list:
@@ -2827,7 +2827,7 @@ def _coalescing_manager(
             reduce_opts.reduceOp = not_none(op_list[0].redop)
             reduce_opts.asyncOp = async_ops
             work = group.reduce_scatter_tensor_coalesced(outputs, inputs, reduce_opts)
-        # USE_MACA
+        # USE_HPCC
         elif op0 == reduce_scatter_tensor_sdma:
             inputs = []
             outputs = []
@@ -4463,7 +4463,7 @@ def _all_gather_base(output_tensor, input_tensor, group=None, async_op: bool = F
     """
     return all_gather_into_tensor(output_tensor, input_tensor, group, async_op)
 
-#USE_MACA
+#USE_HPCC
 @_exception_logger
 @deprecated(
     "`torch.distributed._all_gather_base` is a private function and will be deprecated. "
@@ -4928,7 +4928,7 @@ def reduce_scatter_tensor(output, input, op=ReduceOp.SUM, group=None, async_op=F
         work.wait()
     # Otherwise, the backend has sync'ed at CPP level
 
-#USE_MACA
+#USE_HPCC
 @_exception_logger
 def reduce_scatter_tensor_sdma(output, input, op=ReduceOp.SUM, group=None, async_op=False):
     """
@@ -5047,7 +5047,7 @@ def _reduce_scatter_base(
     """
     return reduce_scatter_tensor(output, input, op, group, async_op)
 
-#USE_MACA
+#USE_HPCC
 @deprecated(
     "`torch.distributed._reduce_scatter_base` is a private function and will be deprecated. "
     "Please use `torch.distributed.reduce_scatter_tensor` instead.",
@@ -5223,7 +5223,7 @@ def all_to_all_single(
         work.wait()
     # Otherwise, the backend has sync'ed at CPP level
 
-#USE_MACA
+#USE_HPCC
 @_exception_logger
 def all_to_all_single_sdma(
     output,

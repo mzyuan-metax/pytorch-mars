@@ -73,10 +73,10 @@ def get_torch_version(sha: str | None = None) -> str:
     else:
         sdist_version = None
 
-    # USE_MACA
-    if os.getenv("PYTORCH_MACA_VERSION"):
+    # USE_HPCC
+    if os.getenv("PYTORCH_HPCC_VERSION"):
         version = open(pytorch_root / "version.txt", "r").read().strip()
-        version += "+metax" + os.getenv("PYTORCH_MACA_VERSION")
+        version += "+mars" + os.getenv("PYTORCH_HPCC_VERSION")
     elif os.getenv("PYTORCH_BUILD_VERSION"):
         assert os.getenv("PYTORCH_BUILD_NUMBER") is not None
         build_number = int(os.getenv("PYTORCH_BUILD_NUMBER", ""))
@@ -126,7 +126,7 @@ if __name__ == "__main__":
     parser.add_argument("--hip-version", "--hip_version", type=str)
     parser.add_argument("--rocm-version", "--rocm_version", type=str)
     parser.add_argument("--xpu-version", "--xpu_version", type=str)
-    parser.add_argument("--maca-version", "--maca_version", type=str)
+    parser.add_argument("--hpcc-version", "--hpcc_version", type=str)
 
     args = parser.parse_args()
 
@@ -135,7 +135,7 @@ if __name__ == "__main__":
     args.hip_version = None if args.hip_version == "" else args.hip_version
     args.rocm_version = None if args.rocm_version == "" else args.rocm_version
     args.xpu_version = None if args.xpu_version == "" else args.xpu_version
-    args.maca_version = None if args.maca_version == "" else args.maca_version
+    args.hpcc_version = None if args.hpcc_version == "" else args.hpcc_version
 
     pytorch_root = Path(__file__).parent.parent
     version_path = pytorch_root / "torch" / "version.py"
@@ -162,4 +162,4 @@ if __name__ == "__main__":
         f.write(f"hip: Optional[str] = {repr(args.hip_version)}\n")
         f.write(f"rocm: Optional[str] = {repr(args.rocm_version)}\n")
         f.write(f"xpu: Optional[str] = {repr(args.xpu_version)}\n")
-        f.write(f"maca: Optional[str] = {repr(args.maca_version)}\n")
+        f.write(f"hpcc: Optional[str] = {repr(args.hpcc_version)}\n")

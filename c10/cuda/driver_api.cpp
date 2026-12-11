@@ -10,7 +10,7 @@ namespace c10::cuda {
 
 namespace {
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
 DriverAPI create_driver_api() {
   void* handle_0 = dlopen("libruntime_cu.so", RTLD_LAZY | RTLD_NOLOAD);
   TORCH_CHECK(handle_0, "Can't open libruntime_cu.so: ", dlerror());
@@ -73,7 +73,7 @@ DriverAPI create_driver_api() {
 }
 
 void* get_symbol(const char* name, int version) {
-#ifdef USE_MACA
+#ifdef USE_HPCC
   void* out = nullptr;
   if (auto st = cudaGetDriverEntryPoint(name, &out, cudaEnableDefault);
       st == cudaSuccess && out) {
@@ -100,20 +100,20 @@ void* get_symbol(const char* name, int version) {
     return out;
   }
 #endif
-#endif // USE_MACA
+#endif // USE_HPCC
   // If the symbol cannot be resolved, report and return nullptr;
   // the caller is responsible for checking the pointer.
   LOG(INFO) << "Failed to resolve symbol " << name;
   return nullptr;
 }
 
-#endif //USE_MACA
+#endif //USE_HPCC
 
 } // namespace
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
   void* DriverAPI::get_nvml_handle() {
-    static void* nvml_hanle = dlopen("libmxsml.so", RTLD_LAZY);
+    static void* nvml_hanle = dlopen("libhtsml.so", RTLD_LAZY);
     return nvml_hanle;
   }
 #else

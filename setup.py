@@ -325,8 +325,8 @@ from tools.setup_helpers.env import (
     IS_WINDOWS,
 )
 
-USE_MACA = (
-    True if os.getenv("MACA_PATH") else False
+USE_HPCC = (
+    True if os.getenv("HPCC_PATH") else False
 )
 
 def str2bool(value: str | None) -> bool:
@@ -1619,8 +1619,8 @@ def configure_extension_build() -> tuple[
     # exclude folders that they look like Python packages but are not wanted in wheels
     excludes = ["tools", "tools.*", "caffe2", "caffe2.*"]
 
-    if USE_MACA:
-        excludes.extend(["maca_tools", "maca_tools.*"])
+    if USE_HPCC:
+        excludes.extend(["hpcc_tools", "hpcc_tools.*"])
 
     if cmake_cache_vars["BUILD_FUNCTORCH"]:
         includes.extend(["functorch", "functorch.*"])
@@ -1783,15 +1783,15 @@ def main() -> None:
         "tools/dynamo/gb_id_mapping.py",
     ]
 
-    if USE_MACA:
+    if USE_HPCC:
         torch_package_data.extend(
             [
                 'share/sample/libtorch_demo/*.*',
                 'share/sample/cpp_extension_cuda_demo/*.*',
                 'share/sample/cpp_extension_cuda_demo/mypackage/*.*',
-                'maca_tools/accuracy/*.*',
-                "include/ATen/native/cuda/maca_kernels/*.h",
-                "include/ATen/native/cuda/maca_kernels/*.cuh",
+                'hpcc_tools/accuracy/*.*',
+                "include/ATen/native/cuda/hpcc_kernels/*.h",
+                "include/ATen/native/cuda/hpcc_kernels/*.cuh",
             ]
         )
 
@@ -1866,12 +1866,12 @@ def main() -> None:
         # Disable automatic inclusion of data files because we want to
         # explicitly control with `package_data` above.
         include_package_data=False,
-        # USE_MACA
+        # USE_HPCC
         url="",
         download_url="",
-        author="Metax PyTorch Team",
+        author="Mars PyTorch Team",
         author_email="",
-        # USE_MACA
+        # USE_HPCC
     )
     if EMIT_BUILD_WARNING:
         print_box(build_update_message)

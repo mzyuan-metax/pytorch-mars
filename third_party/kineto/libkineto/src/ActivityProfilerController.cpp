@@ -407,7 +407,7 @@ ActivityProfilerController::stopTrace() {
       profiler_->getLoggerMetadata();
   logger->setLoggerMetadata(std::move(loggerMD));
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
   profiler_->reset_STOP();
 #else
   profiler_->reset();

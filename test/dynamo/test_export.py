@@ -3532,18 +3532,18 @@ class GraphModule(torch.nn.Module):
         torch._dynamo.export(f)(torch.randn(3))
 
     def test_input_global_multiple_access(self) -> None:
-        global macademia
-        macademia = torch.randn(3)
+        global hpccdemia
+        hpccdemia = torch.randn(3)
 
         def g(y):
-            global macademia
-            y = macademia + y
+            global hpccdemia
+            y = hpccdemia + y
             return y
 
         def f(y):
-            global macademia
+            global hpccdemia
             y = g(y)
-            return macademia + y
+            return hpccdemia + y
 
         torch._dynamo.export(f)(torch.randn(3))
 

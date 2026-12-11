@@ -4093,17 +4093,17 @@ static inline Tensor view_impl(const Tensor& self, IntArrayRef size) {
   at::DimVector inferred_size = at::infer_size_dv(size, self.numel());
   auto stride =
       at::detail::computeStride(self.sizes(), self.strides(), inferred_size);
-#ifdef USE_MACA
-  auto default_nchw = at::maca::get_maca_default_nchw_memory_format();
+#ifdef USE_HPCC
+  auto default_nchw = at::hpcc::get_hpcc_default_nchw_memory_format();
   if (default_nchw) {
-#endif  // USE_MACA
+#endif  // USE_HPCC
   TORCH_CHECK(
       stride.has_value(),
       "view size is "
       "not compatible with input tensor's size and stride (at least one dimension"
       " spans across two contiguous subspaces). Use .reshape(...) instead.");
   return alias_with_sizes_and_strides(self, inferred_size, *stride);
-#ifdef USE_MACA
+#ifdef USE_HPCC
   } else {
     if (stride.has_value()) {
       return alias_with_sizes_and_strides(self, inferred_size, *stride);
@@ -4111,7 +4111,7 @@ static inline Tensor view_impl(const Tensor& self, IntArrayRef size) {
       static c10::once_flag once;
       c10::call_once(once, [] {
         printf("WARNING: view size is not compatible with input tensor's size and stride "
-        "(in mcPyTorch, for performance reasons, 4 dimensional tensor's memcpyH2D will generate a tensor with NHWC layout on device) "
+        "(in hcPyTorch, for performance reasons, 4 dimensional tensor's memcpyH2D will generate a tensor with NHWC layout on device) "
         "thus .view() is replaced with .contiguous().view().  "
         " If needed, please use 'export PYTORCH_DEFAULT_NCHW=1' to align to PyTorch's official behavior, "
         "and the replacement may be removed.\n");
@@ -4119,7 +4119,7 @@ static inline Tensor view_impl(const Tensor& self, IntArrayRef size) {
       return view_impl(self.contiguous(), size);
     }
   }
-#endif  // USE_MACA
+#endif  // USE_HPCC
 }
 
 Tensor _unsafe_view(const Tensor& self, IntArrayRef size) {

@@ -16,8 +16,8 @@
 #include <ATen/ops/upsample_bicubic2d_backward_native.h>
 #endif
 
-#ifdef USE_MACA
-#include "maca_kernels/UpSampleBicubic2d_opt.cuh"
+#ifdef USE_HPCC
+#include "hpcc_kernels/UpSampleBicubic2d_opt.cuh"
 #endif
 
 namespace at::native {
@@ -194,8 +194,8 @@ static void upsample_bicubic2d_out_cuda_template(
   // Launch kernel
   cudaStream_t stream = at::cuda::getCurrentCUDAStream();
 
-#ifdef USE_MACA
-  if(maca_unlikely(at::maca::get_maca_enable_print_upsample2d_info())){
+#ifdef USE_HPCC
+  if(hpcc_unlikely(at::hpcc::get_hpcc_enable_print_upsample2d_info())){
     printf("Upsample bicubic2d info: InputSize = %d,%d,%d,%d, InputStride = %d,%d,%d,%d,\
 OutputSize = %d,%d,%d,%d, OutputStride = %d,%d,%d,%d,\
 output_size = %d,%d, align_corners = %d\n",
@@ -219,10 +219,10 @@ output_size = %d,%d, align_corners = %d\n",
         const accscalar_t rwidth = area_pixel_compute_scale<accscalar_t>(
             input_width, output_width, align_corners, scales_w);
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
         if (input.size(0) * input.size(1) * num_output_elements > 0 && input.is_contiguous() && output.is_contiguous() &&
             std::is_same<scalar_t, float>::value &&
-            maca_likely(!at::maca::get_maca_disable_upsample_bicubic2d_opt())){
+            hpcc_likely(!at::hpcc::get_hpcc_disable_upsample_bicubic2d_opt())){
           int batchsize = input.size(0);
           int channels = input.size(1);
           dim3 block(512);
@@ -241,7 +241,7 @@ output_size = %d,%d, align_corners = %d\n",
         } else if (input.size(0) * input.size(1) * num_output_elements > 0 &&
             input.is_contiguous(at::MemoryFormat::ChannelsLast) && output.is_contiguous(at::MemoryFormat::ChannelsLast) &&
             std::is_same<scalar_t, float>::value && input.size(1) % 64 == 0 &&  // channels mod(64) == 0 to avoid partial write
-            maca_likely(!at::maca::get_maca_disable_upsample_bicubic2d_opt())){
+            hpcc_likely(!at::hpcc::get_hpcc_disable_upsample_bicubic2d_opt())){
           int batchsize = input.size(0);
           int channels = input.size(1);
           dim3 block(512);

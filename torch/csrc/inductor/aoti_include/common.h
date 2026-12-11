@@ -1,8 +1,8 @@
 #pragma once
 
 #include <array>
-//When compiling pytorch on arm and maca platform, we also use experimental/filesystem header files
-#if defined(USE_MACA) && ((defined(__GNUC__) && __GNUC__ < 9 && !defined(__MXCC__)) || defined(__aarch64__))
+//When compiling pytorch on arm and hpcc platform, we also use experimental/filesystem header files
+#if defined(USE_HPCC) && ((defined(__GNUC__) && __GNUC__ < 9 && !defined(__HTCC__)) || defined(__aarch64__))
 #include <experimental/filesystem>
 #else
 #include <filesystem>

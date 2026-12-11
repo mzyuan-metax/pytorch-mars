@@ -57,7 +57,7 @@ set(CMAKE_C_STANDARD
 include(cmake/public/utils.cmake)
 
 # --- [ Check that minimal gcc version is 9.3+
-if(USE_MACA AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64)")
+if(USE_HPCC AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64)")
   if(CMAKE_COMPILER_IS_GNUCXX AND CMAKE_CXX_COMPILER_VERSION VERSION_LESS 7.4)
     message(
       FATAL_ERROR
@@ -256,7 +256,7 @@ else()
 endif()
 
 option(USE_CUDA "Use CUDA" ON)
-option(USE_MACA "Use MACA" OFF)
+option(USE_HPCC "Use HPCC" OFF)
 option(USE_XPU "Use XPU" ON)
 cmake_dependent_option(
   BUILD_LAZY_CUDA_LINALG "Build cuda linalg ops as separate library" ON
@@ -296,13 +296,13 @@ cmake_dependent_option(USE_XCCL "Use XCCL" ON
 cmake_dependent_option(USE_RCCL "Use RCCL" ON USE_NCCL OFF)
 cmake_dependent_option(USE_RCCL "Use RCCL" ON "USE_NCCL;NOT WIN32" OFF)
 cmake_dependent_option(USE_STATIC_NCCL "Use static NCCL" OFF "USE_NCCL" OFF)
-if(USE_MACA)
+if(USE_HPCC)
   cmake_dependent_option(USE_SYSTEM_NCCL "Use system-wide NCCL" OFF "USE_NCCL"
                        ON)
 else()
   cmake_dependent_option(USE_SYSTEM_NCCL "Use system-wide NCCL" OFF "USE_NCCL"
                        OFF)
-endif(USE_MACA)
+endif(USE_HPCC)
 cmake_dependent_option(USE_NVSHMEM "Use NVSHMEM" ON
                        "USE_DISTRIBUTED;USE_CUDA OR USE_ROCM;UNIX;NOT APPLE" OFF)
 option(USE_NNAPI "Use NNAPI" OFF)
@@ -340,7 +340,7 @@ cmake_dependent_option(
 option(USE_VULKAN_FP16_INFERENCE "Vulkan - Use fp16 inference" OFF)
 option(USE_VULKAN_RELAXED_PRECISION
        "Vulkan - Use relaxed precision math in the kernels (mediump)" OFF)
-if(USE_MACA)
+if(USE_HPCC)
   option(USE_XNNPACK "Use XNNPACK" OFF)
 else()
   # option USE_XNNPACK: try to enable xnnpack by default.
@@ -353,7 +353,7 @@ cmake_dependent_option(USE_ITT "Use Intel(R) VTune Profiler ITT functionality"
 # Ensure that an MKLDNN build is the default for x86 CPUs but optional for
 # AArch64 (dependent on -DUSE_MKLDNN).
 
-if(USE_MACA)
+if(USE_HPCC)
   option(USE_MKLDNN "Use MKLDNN. Only available on x86, x86_64, AArch64, ppc64le and riscv64." OFF)
 else()
   cmake_dependent_option(
@@ -702,18 +702,18 @@ if(MSVC)
   string(APPEND CMAKE_CUDA_FLAGS " -Xcompiler /FS")
 endif(MSVC)
 
-if(NOT USE_MACA)
+if(NOT USE_HPCC)
   string(APPEND CMAKE_CUDA_FLAGS " -Xfatbin -compress-all")
-endif(NOT USE_MACA)
+endif(NOT USE_HPCC)
 
 # Set linker max-page-size to 64KiB on AArch64 Linux
 if(LINUX AND CPU_AARCH64)
   add_link_options_if_supported("-z,max-page-size=0x10000")
 endif()
 
-if(USE_MACA AND NOT DEFINED ENV{PYTORCH_BUILD_PRINT_WARNING})
+if(USE_HPCC AND NOT DEFINED ENV{PYTORCH_BUILD_PRINT_WARNING})
   add_definitions(-w)
-endif() # USE_MACA
+endif() # USE_HPCC
 
 # Set INTERN_BUILD_MOBILE for all mobile builds. Components that are not
 # applicable to mobile are disabled by this variable. Setting
@@ -970,7 +970,7 @@ cmake_dependent_option(
   "Whether to build the flash_attention kernel for scaled dot product attention.\
   Will be disabled if not supported by the platform"
   ON
-  "(USE_CUDA AND NOT MSVC) OR USE_ROCM;NOT USE_MACA"
+  "(USE_CUDA AND NOT MSVC) OR USE_ROCM;NOT USE_HPCC"
   OFF)
 
 
@@ -989,7 +989,7 @@ cmake_dependent_option(
   "Whether to build FBGEMM GenAI quantized GEMM kernels.\
   Will be disabled if not supported by the platform"
   ${USE_FBGEMM_GENAI_DEFAULT}
-  "(USE_CUDA AND NOT MSVC) OR USE_ROCM;NOT USE_MACA"
+  "(USE_CUDA AND NOT MSVC) OR USE_ROCM;NOT USE_HPCC"
   OFF)
 
 
@@ -1003,7 +1003,7 @@ cmake_dependent_option(
   USE_MEM_EFF_ATTENTION
   "Enable memory-efficient attention for scaled dot product attention.\
   Will be disabled if not supported by the platform" ON
-  "USE_CUDA OR USE_ROCM;NOT USE_MACA" OFF)
+  "USE_CUDA OR USE_ROCM;NOT USE_HPCC" OFF)
 
 #
 # Cannot be put into Dependencies.cmake due circular dependency:
@@ -1020,7 +1020,7 @@ if(DEBUG_CUDA)
   string(APPEND CMAKE_CUDA_FLAGS_RELWITHDEBINFO " -lineinfo")
   # CUDA-12.1 crashes when trying to compile with --source-in-ptx See
   # https://github.com/pytorch/pytorch/issues/102372#issuecomment-1572526893
-  if(CMAKE_CUDA_COMPILER_VERSION VERSION_LESS 12.1 AND NOT USE_MACA)
+  if(CMAKE_CUDA_COMPILER_VERSION VERSION_LESS 12.1 AND NOT USE_HPCC)
     string(APPEND CMAKE_CUDA_FLAGS_DEBUG " --source-in-ptx")
     string(APPEND CMAKE_CUDA_FLAGS_RELWITHDEBINFO " --source-in-ptx")
   endif()
@@ -1419,20 +1419,20 @@ if(BUILD_SHARED_LIBS)
       FILE Caffe2Targets.cmake
       COMPONENT dev)
   install(DIRECTORY
-      ${PROJECT_SOURCE_DIR}/maca_samples/libtorch_demo
+      ${PROJECT_SOURCE_DIR}/hpcc_samples/libtorch_demo
       DESTINATION share/sample/
       COMPONENT dev)
   install(DIRECTORY
-      ${PROJECT_SOURCE_DIR}/maca_samples/cpp_extension_cuda_demo
+      ${PROJECT_SOURCE_DIR}/hpcc_samples/cpp_extension_cuda_demo
       DESTINATION share/sample/
       COMPONENT dev)
   install(DIRECTORY
-      ${PROJECT_SOURCE_DIR}/maca_samples/cpp_extension_cuda_demo/mypackage
+      ${PROJECT_SOURCE_DIR}/hpcc_samples/cpp_extension_cuda_demo/mypackage
       DESTINATION share/sample/cpp_extension_cuda_demo
       COMPONENT dev)
   install(DIRECTORY
-      ${PROJECT_SOURCE_DIR}/maca_tools/accuracy
-      DESTINATION maca_tools/
+      ${PROJECT_SOURCE_DIR}/hpcc_tools/accuracy
+      DESTINATION hpcc_tools/
       COMPONENT dev)
   endif()
 else()

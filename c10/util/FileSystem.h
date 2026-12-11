@@ -1,7 +1,7 @@
 // Shim header for filesystem for compilers that are too old to have it not
 // in the experimental namespace
 
-#if __has_include(<filesystem>) && !(defined(USE_MACA) && (defined(__arm__) || defined(__aarch64__)))
+#if __has_include(<filesystem>) && !(defined(USE_HPCC) && (defined(__arm__) || defined(__aarch64__)))
 #include <filesystem>
 #elif __has_include(<experimental/filesystem>)
 #include <experimental/filesystem>
@@ -11,7 +11,7 @@
 
 namespace c10 {
 
-#if __has_include(<filesystem>) && !(defined(USE_MACA) && (defined(__arm__) || defined(__aarch64__)))
+#if __has_include(<filesystem>) && !(defined(USE_HPCC) && (defined(__arm__) || defined(__aarch64__)))
 // NOLINTNEXTLINE(misc-unused-alias-decls)
 namespace filesystem = std::filesystem;
 #elif __has_include(<experimental/filesystem>)

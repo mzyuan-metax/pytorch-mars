@@ -42,8 +42,8 @@ add_executable(test_aoti_abi_check
 # TODO temporary until we can delete the old gtest polyfills.
 target_compile_definitions(test_aoti_abi_check PRIVATE USE_GTEST)
 
-if(USE_MACA)
-target_compile_definitions(test_aoti_abi_check PRIVATE USE_MACA)
+if(USE_HPCC)
+target_compile_definitions(test_aoti_abi_check PRIVATE USE_HPCC)
 target_compile_definitions(test_aoti_abi_check PRIVATE NV_ARCH_A100)
 endif()
 
@@ -80,8 +80,8 @@ foreach(test_src ${AOTI_ABI_CHECK_VEC_TEST_SRCS})
     # Define CPU_CAPABILITY and CPU_CAPABILITY_XXX macros for conditional compilation
     target_compile_definitions(${test_name}_${CPU_CAPABILITY} PRIVATE CPU_CAPABILITY=${CPU_CAPABILITY} CPU_CAPABILITY_${CPU_CAPABILITY})
     target_compile_options(${test_name}_${CPU_CAPABILITY} PRIVATE ${FLAGS})
-    if(USE_MACA)
-      target_compile_definitions(${test_name}_${CPU_CAPABILITY} PRIVATE USE_MACA)
+    if(USE_HPCC)
+      target_compile_definitions(${test_name}_${CPU_CAPABILITY} PRIVATE USE_HPCC)
       target_compile_definitions(${test_name}_${CPU_CAPABILITY} PRIVATE NV_ARCH_A100)
     endif()
     target_compile_options_if_supported(${test_name}_${CPU_CAPABILITY} -Wno-unused-variable)

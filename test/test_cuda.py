@@ -90,7 +90,7 @@ from torch.testing._internal.common_utils import (
 from torch.utils._triton import has_triton
 from torch.utils.checkpoint import checkpoint_sequential
 from torch.utils.viz._cycles import observe_tensor_cycles
-from torch._utils_internal import USE_MACA
+from torch._utils_internal import USE_HPCC
 
 
 requiresCppContext = unittest.skipUnless(
@@ -682,8 +682,8 @@ print(t.is_pinned())
             )
             if "gfx94" in gcn_arch or "gfx95" in gcn_arch:
                 default_workspace_size = 1024 * 128 * 1024  # :1024:128
-        # USE_MACA
-        elif torch.version.maca:
+        # USE_HPCC
+        elif torch.version.hpcc:
             if "PYTORCH_FORCE_BLAS_WORKSPACE_32M" in os.environ:
                 default_workspace_size = 4096 * 8 * 1024
             elif "PYTORCH_DISABLE_BLAS_WORKSPACE_DEFAULT_32M" in os.environ:
@@ -1515,7 +1515,7 @@ except RuntimeError as e:
         s = torch.randint(2, (numel,), device="cuda", dtype=torch.int8).sum()
         self.assertTrue(s > 0, "expected randint in [0, 1] to generate nonzero values")
 
-    @unittest.skipIf(USE_MACA, "TODO(): USE_AMCA not support")
+    @unittest.skipIf(USE_HPCC, "TODO(): USE_AMCA not support")
     @parametrize("dtype", [torch.float32, torch.double])
     def test_random_no_reused_random_states(self, dtype: torch.dtype) -> None:
         # Test if random states do not overlap between consecutive rand/randn calls.
@@ -3785,7 +3785,7 @@ exit(2)
         self.assertEqual(len(x), 2)
         self.assertEqual(x[0], x[1])
 
-    @unittest.skipIf(USE_MACA, "TODO(): USE_AMCA not support")
+    @unittest.skipIf(USE_HPCC, "TODO(): USE_AMCA not support")
     @unittest.skipIf(
         not TEST_CUDA_GRAPH, "CUDA >= 11.0 or ROCM >= 5.3 required for graphs"
     )
@@ -3935,7 +3935,7 @@ with torch.cuda.graph(g):
         test_script = f"import os; import torch;os.environ['{VISIBLE_DEVICES}']='32';print(torch.cuda.device_count())"
         rc = check_output(test_script)
         self.assertEqual(rc, "0")
-        if not TEST_WITH_ROCM and not USE_MACA:
+        if not TEST_WITH_ROCM and not USE_HPCC:
             # Check that `cuInit` was not called during the import
             # By using ctypes and calling cuDeviceCountGet() and expect CUDA_ERROR_NOT_INITIALIZED == 3
             # See https://github.com/pytorch/pytorch/issues/116276 for more details
@@ -4065,7 +4065,7 @@ print(ret)
         self.assertEqual(r, "1.0")
 
 
-@unittest.skipIf(USE_MACA, "TODO(): USE_AMCA not support")
+@unittest.skipIf(USE_HPCC, "TODO(): USE_AMCA not support")
 @unittest.skipIf(not TEST_CUDA, "CUDA not available, skipping tests")
 @torch.testing._internal.common_utils.markDynamoStrictTest
 class TestCudaMallocAsync(TestCase):
@@ -5403,7 +5403,7 @@ class TestBlockStateAbsorption(TestCase):
         self.assertEqual(rc, "False", "Triton was imported when importing torch!")
 
 
-@unittest.skipIf(USE_MACA, "TODO(): USE_AMCA not support")
+@unittest.skipIf(USE_HPCC, "TODO(): USE_AMCA not support")
 @unittest.skipIf(not TEST_CUDA, "CUDA not available, skipping tests")
 class TestMemPool(TestCase):
     def _setup_mempool_limited_memory_test(self, additional_allowed_memory_in_mb):
@@ -6438,7 +6438,7 @@ class TestCudaAutocast(TestAutocast):
     def tearDown(self):
         del self.autocast_lists
         super().tearDown()
-    #(TODO MACA)
+    #(TODO HPCC)
     '''
     @unittest.skipIf(not TEST_CUDNN, "CUDNN not available")
     def test_autocast_torch_fp16(self):
@@ -6951,7 +6951,7 @@ class TestCudaAutocast(TestAutocast):
                 _ = torch.ones(10)
 
 
-@unittest.skipIf(USE_MACA, "TODO(): USE_AMCA not support")
+@unittest.skipIf(USE_HPCC, "TODO(): USE_AMCA not support")
 @unittest.skipIf(
     os.environ.get("USE_LEGACY_DRIVER", None) == "1", "Doesn't work with older driver"
 )

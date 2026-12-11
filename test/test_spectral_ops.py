@@ -23,7 +23,7 @@ from torch._prims_common import corresponding_complex_dtype
 
 from typing import Optional
 from packaging import version
-from torch._utils_internal import USE_MACA
+from torch._utils_internal import USE_HPCC
 
 
 if TEST_NUMPY:
@@ -826,14 +826,14 @@ class TestFFT(TestCase):
         _test_complex((40, 60, 3, 80), 3, lambda x: x.transpose(2, 0).select(0, 2)[5:55, :, 10:])
         _test_complex((30, 55, 50, 22), 3, lambda x: x[:, 3:53, 15:40, 1:21])
 
-    @unittest.skipIf(USE_MACA, "TODO(): USE_AMCA not support")
+    @unittest.skipIf(USE_HPCC, "TODO(): USE_AMCA not support")
     @skipCPUIfNoFFT
     @onlyNativeDeviceTypes
     @dtypes(torch.double)
     def test_fft_ifft_rfft_irfft(self, device, dtype):
         self._test_fft_ifft_rfft_irfft(device, dtype)
 
-    @unittest.skipIf(USE_MACA, "TODO(): USE_AMCA not support")
+    @unittest.skipIf(USE_HPCC, "TODO(): USE_AMCA not support")
     @deviceCountAtLeast(1)
     @onlyCUDA
     @dtypes(torch.double)

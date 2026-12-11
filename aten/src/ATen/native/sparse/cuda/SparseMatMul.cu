@@ -456,7 +456,7 @@ void sparse_sparse_matmul_cuda_kernel(
   auto major_dim = result.size(0);
   cudaStream_t stream = at::cuda::getCurrentCUDAStream();
   at::cuda::ThrustAllocator allocator;
-#ifdef USE_MACA
+#ifdef USE_HPCC
   auto policy = thrust::mc::par(allocator).on(stream);
 #else
   auto policy = thrust::cuda::par(allocator).on(stream);

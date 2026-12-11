@@ -89,7 +89,7 @@ static std::unique_ptr<sycl::kernel> _createKernel(
     uint32_t sharedMemBytes,
     const std::optional<std::string>& binDir = std::nullopt) {
   if (binDir) {
-#if defined(USE_MACA) && ((defined(__GNUC__) && __GNUC__ < 9) ||  defined(__aarch64__))
+#if defined(USE_HPCC) && ((defined(__GNUC__) && __GNUC__ < 9) ||  defined(__aarch64__))
     std::experomental::filesystem::path p1{*binDir};
     std::experomental::filesystem::path p2{filePath};
 #else

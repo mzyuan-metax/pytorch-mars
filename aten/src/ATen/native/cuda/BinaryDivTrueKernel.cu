@@ -45,7 +45,7 @@ void div_true_kernel_cuda(TensorIteratorBase& iter) {
               double>;
           auto inv_b = static_cast<opmath_t>(high_prec_t(1.0) / iter.scalar_value<high_prec_t>(2));
           iter.remove_operand(2);
-          gpu_kernel_maca_arity1(
+          gpu_kernel_hpcc_arity1(
               iter,
               BUnaryFunctor<scalar_t, scalar_t, scalar_t, MulFunctor<opmath_t>>(
                   MulFunctor<opmath_t>(), inv_b));

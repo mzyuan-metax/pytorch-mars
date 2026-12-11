@@ -12,7 +12,7 @@ cases*/
 
 static constexpr auto bfloat16_type_string = "__nv_bfloat16";
 
-#if defined(USE_ROCM) && ROCM_VERSION < 70000 || defined(USE_MACA)
+#if defined(USE_ROCM) && ROCM_VERSION < 70000 || defined(USE_HPCC)
 static auto type_declarations_template = at::jit::CodeTemplate(R"(
 ${HalfHeader}
 ${BFloat16Header}
@@ -168,7 +168,7 @@ constexpr auto rand_init = R"(
 )";
 
 static auto cuda_compilation_unit_template = at::jit::CodeTemplate(R"(
-// USE_MACA : add maca_fp16.h && mc_runtime.h
+// USE_HPCC : add hpcc_fp16.h && hc_runtime.h
 ${RuntimeHeader}
 ${type_declarations}
 
@@ -212,7 +212,7 @@ void ${kernelName}(IndexType totalElements, ${formals} ${RandParam}) {
 // with __half2float(). All mathematical operations are done on float
 // values, and if needed the intermediate float representation is
 // converted to half with __float2half() when writing to a half tensor.
-#if defined(USE_MACA)
+#if defined(USE_HPCC)
 constexpr auto half_support_literal =
     R"(
 typedef __half half;
@@ -336,7 +336,7 @@ __device__ float __bfloat162float(const __nv_bfloat16 a) {
 }
 #endif /* defined(__cplusplus) */
 )";
-#elif defined(USE_MACA)
+#elif defined(USE_HPCC)
 constexpr auto bfloat16_support_literal =
     R"(
 #ifndef __align__

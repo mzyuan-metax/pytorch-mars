@@ -70,7 +70,7 @@ using scaled_blas::_scaled_mm_allowed_device;
 namespace at::native {
 
 static bool _scaled_mm_allowed_device(bool sm90_only=false, bool sm100_only=false) {
-#ifdef USE_MACA
+#ifdef USE_HPCC
   return true;
 #endif
 #ifdef USE_ROCM

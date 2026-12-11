@@ -95,10 +95,10 @@
 #endif
 #endif
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
 #include <cmath>
 #include <ATen/ops/pad.h>
-#include "fa_maca_api/py_export_capi_utils.h"
+#include "fa_hpcc_api/py_export_capi_utils.h"
 #endif
 
 #if defined(USE_ROCM) && (defined(USE_FLASH_ATTENTION) || defined(USE_MEM_EFF_ATTENTION))
@@ -780,7 +780,7 @@ std::tuple<Tensor, Tensor> native_multi_head_attention_cuda(
   return std::make_tuple(std::move(proj), std::move(qkt));
 }
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
 std::tuple<Tensor, Tensor, Tensor, Tensor, c10::SymInt, c10::SymInt, Tensor, Tensor, Tensor> _scaled_dot_product_flash_attention_cuda(
     const Tensor& query,
     const Tensor& key,
@@ -841,7 +841,7 @@ std::tuple<Tensor, Tensor, Tensor, Tensor, c10::SymInt, c10::SymInt, Tensor, Ten
   Tensor_t rng_state_mcfa = convert_mcfa_tensor(rng_state);
   at::Tensor softmax_lse = at::empty({batch_size, num_heads, seqlen_q}, query.options().dtype(at::kFloat));
   Tensor_t softmax_lse_mcfa = convert_mcfa_tensor(softmax_lse);
-  mcStream_t stream = at::cuda::getCurrentCUDAStream().stream();
+  hcStream_t stream = at::cuda::getCurrentCUDAStream().stream();
   auto ret = mha_fwd(
         /*batch_size_=*/batch_size,
         /*seqlen_q_=*/seqlen_q,
@@ -865,7 +865,7 @@ std::tuple<Tensor, Tensor, Tensor, Tensor, c10::SymInt, c10::SymInt, Tensor, Ten
         /*window_size_right=*/-1,
         /*stream=*/stream,
         /*extend_parameter_=*/nullptr);
-  TORCH_CHECK(ret == MCFLASHATTN_STATUS_SUCCESS, "Call mha_fwd failed.");
+  TORCH_CHECK(ret == HCFLASHATTN_STATUS_SUCCESS, "Call mha_fwd failed.");
   release_mcfa_tensor({q_mcfa ,k_mcfa, v_mcfa, out_mcfa, attn_mask_mcfa, softmax_lse_mcfa, p_mcfa, rng_state_mcfa});
 
   tensor_out = tensor_out.transpose(-2, -3);

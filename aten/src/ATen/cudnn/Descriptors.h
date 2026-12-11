@@ -204,7 +204,7 @@ struct TORCH_CUDA_CPP_API ConvolutionDescriptor
     cudnnDataType_t mathType = dataType;
     if (dataType == CUDNN_DATA_HALF) mathType = CUDNN_DATA_FLOAT;
 
-    #if defined(USE_MACA)
+    #if defined(USE_HPCC)
       if (dataType == CUDNN_DATA_BFLOAT16) mathType = CUDNN_DATA_FLOAT;
     #else
       static_assert(0);
@@ -391,7 +391,7 @@ struct TORCH_CUDA_CPP_API ActivationDescriptor
           &cudnnDestroyActivationDescriptor> {
   void set(cudnnActivationMode_t mode) {
 
-    #ifdef USE_MACA
+    #ifdef USE_HPCC
       AT_ASSERT(
         mode == CUDNN_ACTIVATION_RELU || mode == CUDNN_ACTIVATION_IDENTITY,
         "TODO: support more cuDNN activation modes");
@@ -414,7 +414,7 @@ union Constant
   float f;
   double d;
   Constant(cudnnDataType_t dataType, double value) {
-    #if defined(USE_MACA)
+    #if defined(USE_HPCC)
       if (dataType == CUDNN_DATA_HALF || dataType == CUDNN_DATA_FLOAT || dataType == CUDNN_DATA_BFLOAT16) {
     #else
       if (dataType == CUDNN_DATA_HALF || dataType == CUDNN_DATA_FLOAT) {

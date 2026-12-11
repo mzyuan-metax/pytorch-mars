@@ -5,7 +5,7 @@
 #include <c10/cuda/driver_api.h>
 #endif
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
 #include <cuda_runtime_api.h>
 
 size_t getGranularitySize() {
@@ -96,7 +96,7 @@ void CUDAAllocatorConfig::parseArgs(const std::string& env) {
     const auto& key = tokenizer[i];
     if (key == "backend") {
       i = parseAllocatorConfig(tokenizer, i, used_cudaMallocAsync);
-// TODO(): USE_MACA
+// TODO(): USE_HPCC
 //     } else if (config_item_view == "expandable_segments") {
 //       used_native_specific_option = true;
 //       consumeToken(config, ++i, ':');
@@ -109,7 +109,7 @@ void CUDAAllocatorConfig::parseArgs(const std::string& env) {
 //       config_item_view = config[i];
 //       m_expandable_segments = (config_item_view == "True");
 
-// #ifdef USE_MACA
+// #ifdef USE_HPCC
 //       if (m_expandable_segments) {
 //         auto granulariy = getGranularitySize();
 //         if (granulariy != 2 * 1024 * 1024) {

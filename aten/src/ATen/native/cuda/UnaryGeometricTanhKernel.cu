@@ -34,7 +34,7 @@ void tanh_kernel_cuda(TensorIteratorBase& iter) {
 #else
     AT_DISPATCH_COMPLEX_TYPES_AND(
         kComplexHalf, common_dtype, "tanh_name", [&]() {
-          gpu_kernel_maca_arity1(iter, [] GPU_LAMBDA(scalar_t a) -> scalar_t {
+          gpu_kernel_hpcc_arity1(iter, [] GPU_LAMBDA(scalar_t a) -> scalar_t {
             using opmath_t = at::opmath_type<scalar_t>;
             return ::tanh(static_cast<opmath_t>(a));
           });
@@ -47,7 +47,7 @@ void tanh_kernel_cuda(TensorIteratorBase& iter) {
         common_dtype,
         "tanh_cuda",
         [&]() {
-          gpu_kernel_maca_arity1(iter, [] GPU_LAMBDA(scalar_t a) -> scalar_t {
+          gpu_kernel_hpcc_arity1(iter, [] GPU_LAMBDA(scalar_t a) -> scalar_t {
             return ::tanh(a);
           });
         });

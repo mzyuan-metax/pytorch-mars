@@ -35,8 +35,8 @@ target_include_directories(test_lazy PRIVATE ${ATen_CPU_INCLUDE})
 
 if(USE_CUDA)
   target_compile_definitions(test_lazy PRIVATE USE_CUDA)
-  if(USE_MACA)
-    target_compile_definitions(test_lazy PRIVATE USE_MACA NV_ARCH_A100)
+  if(USE_HPCC)
+    target_compile_definitions(test_lazy PRIVATE USE_HPCC NV_ARCH_A100)
   endif()
 elseif(USE_ROCM)
   target_link_libraries(test_lazy PRIVATE

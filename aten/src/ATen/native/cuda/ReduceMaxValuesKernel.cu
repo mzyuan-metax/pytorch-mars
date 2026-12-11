@@ -42,7 +42,7 @@ void max_values_kernel_cuda(TensorIterator& iter) {
 void max_launch_kernel(TensorIterator& iter) {
   AT_DISPATCH_ALL_TYPES_AND3(
       kBFloat16, kHalf, kBool, iter.input_dtype(), "max_cuda", [&]() {
-        gpu_reduce_kernel<scalar_t, scalar_t, 1>(  // USE_MACA: vt0=1 has better performance
+        gpu_reduce_kernel<scalar_t, scalar_t, 1>(  // USE_HPCC: vt0=1 has better performance
             iter,
             MaxOps<scalar_t>{},
             thrust::pair<scalar_t, int64_t>(

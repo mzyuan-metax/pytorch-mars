@@ -166,8 +166,8 @@ class Benchmarker:
         """
         inferred_device: Optional[torch.device] = None
         if device is not None:
-            # USE_MACA
-            if isinstance(device, str) and device == "maca":
+            # USE_HPCC
+            if isinstance(device, str) and device == "hpcc":
                 device = "cuda"
             inferred_device = (
                 torch.device(device) if isinstance(device, str) else device

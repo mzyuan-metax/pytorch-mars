@@ -82,13 +82,13 @@ C10_HOST_DEVICE inline dest_t fetch_and_cast(
   return dest_t(0); // just to avoid compiler warning
 }
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
   template <typename dest_t>
-  C10_HOST_DEVICE inline dest_t fetch_and_cast_maca(
+  C10_HOST_DEVICE inline dest_t fetch_and_cast_hpcc(
       const ScalarType src_type,
       const void* ptr) {
     switch (src_type) {
-      AT_FORALL_SCALAR_TYPES_WITH_COMPLEX_MACA(FETCH_AND_CAST_CASE)
+      AT_FORALL_SCALAR_TYPES_WITH_COMPLEX_HPCC(FETCH_AND_CAST_CASE)
       default:
         ERROR_UNSUPPORTED_CAST
     }
@@ -119,21 +119,21 @@ C10_HOST_DEVICE inline void cast_and_store(
   ERROR_UNSUPPORTED_CAST
 }
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
   template <typename src_t>
-  C10_HOST_DEVICE inline void cast_and_store_maca(
+  C10_HOST_DEVICE inline void cast_and_store_hpcc(
       const ScalarType dest_type,
       void* ptr,
       src_t value) {
     switch (dest_type) {
-      AT_FORALL_SCALAR_TYPES_WITH_COMPLEX_MACA(CAST_AND_STORE_CASE)
+      AT_FORALL_SCALAR_TYPES_WITH_COMPLEX_HPCC(CAST_AND_STORE_CASE)
       default:;
     }
     ERROR_UNSUPPORTED_CAST
   }
 #endif
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
 #define FETCH_AND_CAST_CASE_NULL(type, scalartype) \
   case ScalarType::scalartype:                \
     break;
@@ -169,7 +169,7 @@ C10_HOST_DEVICE inline void cast_and_store_without_assert(
   }
   // ERROR_UNSUPPORTED_CAST
 }
-#endif // USE_MACA
+#endif // USE_HPCC
 
 #define DEFINE_UNCASTABLE(T, scalartype_)                     \
   template <>                                                 \

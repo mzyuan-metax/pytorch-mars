@@ -437,7 +437,7 @@ inline Half::operator float16_t() const {
 inline C10_HOST_DEVICE Half::Half(float value)
     :
 #if defined(__CUDA_ARCH__) || defined(__HIP_DEVICE_COMPILE__) || \
-    defined(__MACA_ARCH__) // USE_MACA
+    defined(__HPCC_ARCH__) // USE_HPCC
       x(__half_as_short(__float2half(value)))
 #elif defined(__SYCL_DEVICE_ONLY__)
       x(c10::bit_cast<uint16_t>(sycl::half(value)))
@@ -454,7 +454,7 @@ inline C10_HOST_DEVICE Half::Half(float value)
 
 inline C10_HOST_DEVICE Half::operator float() const {
 #if defined(__CUDA_ARCH__) || defined(__HIP_DEVICE_COMPILE__) || \
-    defined(__MACA_ARCH__) // USE_MACA
+    defined(__HPCC_ARCH__) // USE_HPCC
   return __half2float(*reinterpret_cast<const __half*>(&x));
 #elif defined(__SYCL_DEVICE_ONLY__)
   return float(c10::bit_cast<sycl::half>(x));
@@ -472,7 +472,7 @@ inline C10_HOST_DEVICE Half::operator float() const {
         */
 
 #if defined(__CUDACC__) || defined(__HIPCC__) || \
-    defined(__MACA_ARCH__) // USE_MACA
+    defined(__HPCC_ARCH__) // USE_HPCC
 inline C10_HOST_DEVICE Half::Half(const __half& value) {
   x = *reinterpret_cast<const unsigned short*>(&value);
 }
@@ -494,7 +494,7 @@ inline C10_HOST_DEVICE Half::operator sycl::half() const {
 
 #if (defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 350)) || \
     (defined(__clang__) && defined(__CUDA__)) || \
-    defined(__MACA_ARCH__) // USE_MACA
+    defined(__HPCC_ARCH__) // USE_HPCC
 inline __device__ Half __ldg(const Half* ptr) {
   return __ldg(reinterpret_cast<const __half*>(ptr));
 }
@@ -521,7 +521,7 @@ inline C10_HOST_DEVICE Half operator/(const Half& a, const Half& b)
 
 inline C10_HOST_DEVICE Half operator-(const Half& a) {
 #if (defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 530) || \
-    defined(__HIP_DEVICE_COMPILE__) || defined(__MACA_ARCH__) // USE_MACA
+    defined(__HIP_DEVICE_COMPILE__) || defined(__HPCC_ARCH__) // USE_HPCC
   return __hneg(a);
 #elif defined(__SYCL_DEVICE_ONLY__)
   return -c10::bit_cast<sycl::half>(a);

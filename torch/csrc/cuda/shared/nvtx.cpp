@@ -4,7 +4,7 @@
 
 #include <cuda_runtime.h>
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
 #include <nvToolsExt.h>
 #else
 #ifndef ROCM_ON_WINDOWS

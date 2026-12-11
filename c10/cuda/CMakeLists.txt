@@ -61,8 +61,8 @@ if(NOT BUILD_LIBTORCHLESS)
   # If building shared library, set dllimport/dllexport proper.
   target_compile_options(c10_cuda PRIVATE "-DC10_CUDA_BUILD_MAIN_LIB")
   # Enable hidden visibility if compiler supports it.
-  if(USE_MACA)
-    target_compile_options(c10_cuda PRIVATE "-DUSE_MACA")
+  if(USE_HPCC)
+    target_compile_options(c10_cuda PRIVATE "-DUSE_HPCC")
     target_compile_options(c10_cuda PRIVATE "-DNV_ARCH_A100")
   endif()
   if(${COMPILER_SUPPORTS_HIDDEN_VISIBILITY})

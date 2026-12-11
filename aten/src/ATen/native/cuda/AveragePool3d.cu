@@ -82,17 +82,17 @@ __global__ void avg_pool3d_cuda_update_output(
     }
 
     int ti, hi, wi;
-#ifdef USE_MACA
+#ifdef USE_HPCC
     #pragma unroll 1
 #endif
     for (ti = tstart; ti < tend; ++ti)
     {
-#ifdef USE_MACA
+#ifdef USE_HPCC
     #pragma unroll 1
 #endif
       for (hi = hstart; hi < hend; ++hi)
       {
-#ifdef USE_MACA
+#ifdef USE_HPCC
     #pragma unroll 1
 #endif
         for (wi = wstart; wi < wend; ++wi)
@@ -160,17 +160,17 @@ __global__ void avg_pool3d_cuda_update_output(
     }
 
     int ti, hi, wi;
-#ifdef USE_MACA
+#ifdef USE_HPCC
     #pragma unroll 1
 #endif
     for (ti = tstart; ti < tend; ++ti)
     {
-#ifdef USE_MACA
+#ifdef USE_HPCC
     #pragma unroll 1
 #endif
       for (hi = hstart; hi < hend; ++hi)
       {
-#ifdef USE_MACA
+#ifdef USE_HPCC
     #pragma unroll 1
 #endif
         for (wi = wstart; wi < wend; ++wi)
@@ -205,7 +205,7 @@ __global__ void avg_pool3d_single_backward_out_frame_stride1(
     const scalar_t *gOut = &gradOutput[slice][max(0, iFrame - kT + 1)]
       [max(0, iRow - kH + 1)][max(0, iCol - kW + 1)];
     int frameOffset = 0;
-#ifdef USE_MACA
+#ifdef USE_HPCC
     #pragma unroll 1
 #endif
     for (int oFrame  = max(0, iFrame - kT + 1);
@@ -213,7 +213,7 @@ __global__ void avg_pool3d_single_backward_out_frame_stride1(
          ++oFrame)
     {
       int rowOffset = frameOffset;
-#ifdef USE_MACA
+#ifdef USE_HPCC
     #pragma unroll 1
 #endif
       for (int oRow = max(0, iRow - kH + 1);
@@ -221,7 +221,7 @@ __global__ void avg_pool3d_single_backward_out_frame_stride1(
            ++oRow)
       {
         int colOffset = rowOffset;
-#ifdef USE_MACA
+#ifdef USE_HPCC
     #pragma unroll 1
 #endif
         for (int oCol = max(0, iCol - kW + 1);
@@ -284,17 +284,17 @@ __global__ void avg_pool3d_cuda_update_grad_input_atomic(
 
     scalar_t val = static_cast<scalar_t>(
       static_cast<accscalar_t>(gradOutput[slice][oFrame][oRow][oCol]) / divide_factor);
-#ifdef USE_MACA
+#ifdef USE_HPCC
     #pragma unroll 1
 #endif
     for (int iFrame = tstart; iFrame < tend; ++iFrame)
     {
-#ifdef USE_MACA
+#ifdef USE_HPCC
     #pragma unroll 1
 #endif
       for (int iRow = hstart; iRow < hend; ++iRow)
       {
-#ifdef USE_MACA
+#ifdef USE_HPCC
     #pragma unroll 1
 #endif
         for (int iCol = wstart; iCol < wend; ++iCol)
@@ -351,17 +351,17 @@ __global__ void avg_pool3d_cuda_update_grad_input(
 
     scalar_t val = static_cast<scalar_t>(
       static_cast<accscalar_t>(gradOutput[slice][oFrame][oRow][oCol]) / divide_factor);
-#ifdef USE_MACA
+#ifdef USE_HPCC
     #pragma unroll 1
 #endif
     for (int iFrame = tstart; iFrame < tend; ++iFrame)
     {
-#ifdef USE_MACA
+#ifdef USE_HPCC
     #pragma unroll 1
 #endif
       for (int iRow = hstart; iRow < hend; ++iRow)
       {
-#ifdef USE_MACA
+#ifdef USE_HPCC
     #pragma unroll 1
 #endif
         for (int iCol = wstart; iCol < wend; ++iCol)

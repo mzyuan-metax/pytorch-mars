@@ -1040,7 +1040,7 @@ bool ProcessGroupNCCL::useNonblocking() {
   // Get environment variable.
   auto nbEnv = c10::utils::check_env("TORCH_NCCL_USE_COMM_NONBLOCKING");
 
-#ifndef USE_MACA // temp solution
+#ifndef USE_HPCC // temp solution
   // 1st priority: Respect the user's setting
   if (options_->config.blocking != NCCL_CONFIG_UNDEF_INT) {
     useNonblocking_ = options_->config.blocking == 0;
@@ -4457,7 +4457,7 @@ c10::intrusive_ptr<Work> ProcessGroupNCCL::allreduce_impl(
       profilingTitle);
 }
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
 c10::intrusive_ptr<Work> ProcessGroupNCCL::allreduce_impl_sdma(
     at::Tensor& tensor,
     const char* profilingTitle,
@@ -4535,7 +4535,7 @@ c10::intrusive_ptr<Work> ProcessGroupNCCL::allreduce(
 }
 
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
 c10::intrusive_ptr<Work> ProcessGroupNCCL::allreduce_sdma(
     std::vector<at::Tensor>& tensors,
     const AllreduceOptions& opts) {
@@ -4639,7 +4639,7 @@ c10::intrusive_ptr<Work> ProcessGroupNCCL::allreduce_coalesced(
       "nccl:allreduce_coalesced");
 }
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
 c10::intrusive_ptr<Work> ProcessGroupNCCL::allreduce_coalesced_sdma(
     std::vector<at::Tensor>& tensors,
     const AllreduceCoalescedOptions& opts) {
@@ -5036,7 +5036,7 @@ c10::intrusive_ptr<Work> ProcessGroupNCCL::allgather_into_tensor_coalesced(
       "nccl:all_gather_into_tensor_coalesced");
 }
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
 c10::intrusive_ptr<Work> ProcessGroupNCCL::allgather_into_tensor_coalesced_sdma(
     std::vector<at::Tensor>& outputs,
     std::vector<at::Tensor>& inputs,
@@ -5249,7 +5249,7 @@ c10::intrusive_ptr<Work> ProcessGroupNCCL::_reduce_scatter_base(
       "nccl:_reduce_scatter_base");
 }
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
 c10::intrusive_ptr<Work> ProcessGroupNCCL::_reduce_scatter_base_sdma(
     at::Tensor& outputTensor,
     at::Tensor& inputTensor,
@@ -5409,7 +5409,7 @@ c10::DeviceIndex ProcessGroupNCCL::guessDeviceId() const {
   return static_cast<c10::DeviceIndex>(devIdx);
 }
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
 c10::intrusive_ptr<Work> ProcessGroupNCCL::reduce_scatter_tensor_coalesced_sdma(
     std::vector<at::Tensor>& outputs,
     std::vector<at::Tensor>& inputs,
@@ -5635,7 +5635,7 @@ c10::intrusive_ptr<Work> ProcessGroupNCCL::alltoall_base(
   }
 }
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
 c10::intrusive_ptr<Work> ProcessGroupNCCL::alltoall_base_sdma(
     at::Tensor& outputTensor,
     at::Tensor& inputTensor,
@@ -5857,7 +5857,7 @@ c10::intrusive_ptr<Work> ProcessGroupNCCL::send(
 }
 
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
 c10::intrusive_ptr<Work> ProcessGroupNCCL::send_ext(
     std::vector<at::Tensor>& tensors,
     int dstRank,
@@ -5956,7 +5956,7 @@ c10::intrusive_ptr<Work> ProcessGroupNCCL::recv(
   return ret;
 }
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
 c10::intrusive_ptr<Work> ProcessGroupNCCL::recv_ext(
     std::vector<at::Tensor>& tensors,
     int srcRank,
@@ -6282,7 +6282,7 @@ c10::intrusive_ptr<Work> ProcessGroupNCCL::_allgather_base(
       "nccl:_all_gather_base");
 }
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
 c10::intrusive_ptr<Work> ProcessGroupNCCL::_allgather_base_sdma(
     at::Tensor& output_tensor,
     at::Tensor& input_tensor,

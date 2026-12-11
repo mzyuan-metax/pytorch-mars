@@ -46,7 +46,7 @@ void sigmoid_backward_kernel_cuda(TensorIteratorBase& iter) {
 #endif
   } else {
     AT_DISPATCH_FLOATING_TYPES_AND2(at::ScalarType::Half, at::ScalarType::BFloat16, dtype, "sigmoid_backward_cuda", [&]() {
-      gpu_kernel_maca_arity2(iter, []GPU_LAMBDA(scalar_t a, scalar_t b) -> scalar_t {
+      gpu_kernel_hpcc_arity2(iter, []GPU_LAMBDA(scalar_t a, scalar_t b) -> scalar_t {
         return a * (scalar_t(1.) - b) * b;
       });
     });
@@ -106,7 +106,7 @@ void tanh_backward_kernel_cuda(TensorIteratorBase& iter) {
     });
 #else
     AT_DISPATCH_COMPLEX_TYPES_AND(kComplexHalf, dtype, "tanh_backward_complex_cuda", [&]() {
-      gpu_kernel_maca_arity2(iter, [] GPU_LAMBDA(scalar_t a, scalar_t b) -> scalar_t {
+      gpu_kernel_hpcc_arity2(iter, [] GPU_LAMBDA(scalar_t a, scalar_t b) -> scalar_t {
         using comp_t = at::opmath_type<scalar_t>;
         const auto one = comp_t{1.};
         const auto comp_b = static_cast<comp_t>(b);
@@ -117,7 +117,7 @@ void tanh_backward_kernel_cuda(TensorIteratorBase& iter) {
 #endif
   } else {
     AT_DISPATCH_FLOATING_TYPES_AND2(at::ScalarType::Half, at::ScalarType::BFloat16, dtype, "tanh_backward_cuda", [&]() {
-      gpu_kernel_maca_arity2(iter, [] GPU_LAMBDA(scalar_t a, scalar_t b) -> scalar_t {
+      gpu_kernel_hpcc_arity2(iter, [] GPU_LAMBDA(scalar_t a, scalar_t b) -> scalar_t {
         return a * (scalar_t{1.} - b * b);
       });
     });

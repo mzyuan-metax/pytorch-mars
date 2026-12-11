@@ -74,8 +74,8 @@ target_include_directories(test_nativert PRIVATE ${ATen_CPU_INCLUDE})
 
 if(USE_CUDA)
   target_compile_definitions(test_nativert PRIVATE USE_CUDA)
-  if(USE_MACA)
-    target_compile_definitions(test_nativert PRIVATE USE_MACA)
+  if(USE_HPCC)
+    target_compile_definitions(test_nativert PRIVATE USE_HPCC)
   endif()
 elseif(USE_ROCM)
   target_link_libraries(test_nativert PRIVATE

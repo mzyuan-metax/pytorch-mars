@@ -17,7 +17,7 @@
 #include <ATen/native/nested/NestedTensorTransformerFunctions.h>
 #include <ATen/native/nested/NestedTensorUtils.h>
 
-#if !defined(USE_ROCM) && !defined(_WIN32) && (defined(CUDA_VERSION) && CUDA_VERSION > 12000) && !defined(USE_MACA)  // USE_MACA
+#if !defined(USE_ROCM) && !defined(_WIN32) && (defined(CUDA_VERSION) && CUDA_VERSION > 12000) && !defined(USE_HPCC)  // USE_HPCC
 #define build_grouped_gemm
 #endif
 
@@ -407,7 +407,7 @@ Tensor bmm_nested_cuda(const Tensor& self, const Tensor& mat2) {
 
   const int64_t *out_offsets_ptr = out_ptr->get_storage_offsets().const_data_ptr<int64_t>();
 
-#if !defined(USE_ROCM) && !defined(USE_MACA)  // USE_MACA
+#if !defined(USE_ROCM) && !defined(USE_HPCC)  // USE_HPCC
 #ifndef _WIN32
   bool success = false;
   AT_DISPATCH_FLOATING_TYPES_AND2(at::ScalarType::Half, at::ScalarType::BFloat16,

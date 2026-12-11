@@ -68,7 +68,7 @@ from .runtime_wrappers import (
     SubclassMeta,
 )
 from .schemas import AOTAutogradCacheInfo, AOTConfig, ViewAndMutationMeta  # noqa: F401
-from torch._utils_internal import USE_MACA # USE_MACA
+from torch._utils_internal import USE_HPCC # USE_HPCC
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -488,8 +488,8 @@ def autograd_cache_key(
             # tracing through the graph with the autograd engine.
             import triton
             
-            # USE_MACA
-            if triton.__version__ < "3.2.0" and not USE_MACA:
+            # USE_HPCC
+            if triton.__version__ < "3.2.0" and not USE_HPCC:
                 raise BypassAOTAutogradCache("AOTAutogradCache requires triton 3.2.0")
         details = AOTAutogradCacheDetails(gm, example_inputs, config, fx_config)
         pickler = AOTAutogradCachePickler(gm)

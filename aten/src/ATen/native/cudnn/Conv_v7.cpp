@@ -554,7 +554,7 @@ class AlgoIterator {
         return;
       } catch (c10::OutOfMemoryError&) {
         std::ignore = cudaGetLastError(); // clear CUDA error
-#ifdef USE_MACA
+#ifdef USE_HPCC
         TORCH_CHECK(false, "Running the CUDNN operator while hitting the cache encountered an OutOfMemoryError");
 #endif
       }
@@ -570,17 +570,17 @@ class AlgoIterator {
         return;
       } catch (c10::OutOfMemoryError&) {
         std::ignore = cudaGetLastError(); // clear CUDA error
-#ifdef USE_MACA
+#ifdef USE_HPCC
         TORCH_CHECK(false, "Running the CUDNN operator while no hit cache encountered an OutOfMemoryError");
 #endif
       } catch (c10::CuDNNError&) {
         std::ignore = cudaGetLastError(); // clear CUDA error
-#ifdef USE_MACA
+#ifdef USE_HPCC
         TORCH_CHECK(false, "Running the CUDNN operator while no hit cache encountered an CuDNNError");
 #endif
       }
     }
-#ifdef USE_MACA
+#ifdef USE_HPCC
     TORCH_CHECK(
         false, "Unable to find a valid cuDNN algorithm to run convolution or running cudnn encountered an error");
 #else
@@ -1250,7 +1250,7 @@ void raw_cudnn_convolution_add_relu_fallback_out(
   output.relu_();
 }
 
-#if defined(USE_MACA)
+#if defined(USE_HPCC)
 template <typename func_t>
 static inline void split_fused_batch_dim_to_32bit_out(
     const at::Tensor& output,
@@ -1368,7 +1368,7 @@ void raw_cudnn_convolution_bias_fused_out_v7(
 }
 #else
   static_assert(0);
-#endif  //USE_MACA
+#endif  //USE_HPCC
 
 } // namespace native
 } // namespace at

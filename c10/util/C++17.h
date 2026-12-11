@@ -8,7 +8,7 @@
 #include <type_traits>
 #include <utility>
 
-#if !defined(__clang__) && !defined(_MSC_VER) && defined(__GNUC__) && !defined(USE_MACA) && \
+#if !defined(__clang__) && !defined(_MSC_VER) && defined(__GNUC__) && !defined(USE_HPCC) && \
     __GNUC__ < 9
 #error \
     "You're trying to build PyTorch with a too old version of GCC. We need GCC 9 or later."
@@ -36,7 +36,7 @@ namespace c10 {
 
 namespace guts {
 
-#if defined(__HIP__) || defined(USE_MACA)
+#if defined(__HIP__) || defined(USE_HPCC)
 
 // Implementation from http://en.cppreference.com/w/cpp/utility/apply (but
 // modified)

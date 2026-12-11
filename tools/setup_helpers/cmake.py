@@ -22,7 +22,7 @@ from .env import (
     IS_64BIT,
     IS_DARWIN,
     IS_WINDOWS,
-    IS_MACA, # USE_MACA
+    IS_HPCC, # USE_HPCC
 )
 
 
@@ -53,7 +53,7 @@ eprint = functools.partial(print, file=sys.stderr, flush=True)
 # Ninja
 # Use ninja if it is on the PATH. Previous version of PyTorch required the
 # ninja python package, but we no longer use it, so we do not have to import it
-USE_NINJA = bool(not check_negative_env_flag("USE_NINJA") and shutil.which("ninja") and not IS_MACA)
+USE_NINJA = bool(not check_negative_env_flag("USE_NINJA") and shutil.which("ninja") and not IS_HPCC)
 if "CMAKE_GENERATOR" in os.environ:
     USE_NINJA = os.environ["CMAKE_GENERATOR"].lower() == "ninja"
 
@@ -93,8 +93,8 @@ class CMake:
         if IS_WINDOWS:
             return "cmake"
 
-        if IS_MACA:  # USE_MACA
-            return "cmake_maca"
+        if IS_HPCC:  # USE_HPCC
+            return "cmake_hpcc"
 
         cmake_versions: list[str] = []
         valid_cmake_versions: dict[str, Version] = {}
@@ -378,10 +378,10 @@ class CMake:
             )
             sys.exit(1)
         build_options.update(cmake__options)
-        if IS_MACA:  # USE_MACA
+        if IS_HPCC:  # USE_HPCC
             build_options.update(
                 {
-                    "USE_MACA": "ON",
+                    "USE_HPCC": "ON",
                 }
             )
 

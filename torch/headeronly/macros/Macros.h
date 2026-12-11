@@ -259,7 +259,7 @@ using namespace c10::xpu;
 #endif
 
 #if defined(__CUDACC__) || defined(__HIPCC__) || \
-    defined(__MACA_ARCH__) // USE_MACA
+    defined(__HPCC_ARCH__) // USE_HPCC
 // Designates functions callable from the host (CPU) and the device (GPU)
 #define C10_HOST_DEVICE __host__ __device__
 #define C10_DEVICE __device__
@@ -357,7 +357,7 @@ static inline int C10_WARP_SIZE_INTERNAL() {
 
 #define C10_WARP_SIZE (C10_WARP_SIZE_INTERNAL())
 #define C10_WARP_SIZE_STATIC 64
-#elif defined(USE_MACA)
+#elif defined(USE_HPCC)
 #define C10_WARP_SIZE 64
 #else // defined(USE_ROCM)
 static_assert(0, "Unexpected branch");
@@ -459,7 +459,7 @@ _Noreturn void __assert_fail(
     const char* func);
 #else // __SYCL_DEVICE_ONLY__
 #if (defined(__CUDA_ARCH__) && !(defined(__clang__) && defined(__CUDA__)) && \
-    !defined(__MACA_ARCH__)) // USE_MACA
+    !defined(__HPCC_ARCH__)) // USE_HPCC
 // CUDA supports __assert_fail function which are common for both device
 // and host side code.
 __host__ __device__

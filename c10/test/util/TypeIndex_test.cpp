@@ -55,7 +55,7 @@ static_assert(
     "");
 
 namespace test_top_level_name {
-#if defined(USE_MACA) && defined(__GNUC__) && __GNUC__ >= 9
+#if defined(USE_HPCC) && defined(__GNUC__) && __GNUC__ >= 9
 static_assert(
     string_view::npos != get_fully_qualified_type_name<Dummy>().find("Dummy"),
     "");
@@ -69,7 +69,7 @@ TEST(TypeIndex, TopLevelName) {
 
 namespace test_nested_name {
 struct Dummy final {};
-#if defined(USE_MACA) && defined(__GNUC__) && __GNUC__ >= 9
+#if defined(USE_HPCC) && defined(__GNUC__) && __GNUC__ >= 9
 static_assert(
     string_view::npos !=
         get_fully_qualified_type_name<Dummy>().find("test_nested_name::Dummy"),
@@ -87,7 +87,7 @@ namespace test_type_template_parameter {
 template <class T>
 struct Outer final {};
 struct Inner final {};
-#if defined(USE_MACA) && defined(__GNUC__) && __GNUC__ >= 9
+#if defined(USE_HPCC) && defined(__GNUC__) && __GNUC__ >= 9
 static_assert(
     string_view::npos !=
         get_fully_qualified_type_name<Outer<Inner>>().find(
@@ -115,7 +115,7 @@ TEST(TypeIndex, TypeTemplateParameter) {
 namespace test_nontype_template_parameter {
 template <size_t N>
 struct Class final {};
-#if defined(USE_MACA) && defined(__GNUC__) && __GNUC__ >= 9
+#if defined(USE_HPCC) && defined(__GNUC__) && __GNUC__ >= 9
 static_assert(
     string_view::npos !=
         get_fully_qualified_type_name<Class<38474355>>().find("38474355"),
@@ -135,7 +135,7 @@ struct Type final {
   using type = const T*;
 };
 
-#if defined(USE_MACA) && defined(__GNUC__) && __GNUC__ >= 9
+#if defined(USE_HPCC) && defined(__GNUC__) && __GNUC__ >= 9
 static_assert(
     string_view::npos !=
         get_fully_qualified_type_name<typename Type<int>::type>().find("int"),
@@ -173,7 +173,7 @@ struct Functor final {
   std::string operator()(int64_t a, const Type<int>& b) const;
 };
 
-#if defined(USE_MACA) && defined(__GNUC__) && __GNUC__ >= 9
+#if defined(USE_HPCC) && defined(__GNUC__) && __GNUC__ >= 9
 static_assert(
     // NOLINTNEXTLINE(misc-redundant-expression)
     get_fully_qualified_type_name<std::string(int64_t, const Type<int>&)>() ==
@@ -193,7 +193,7 @@ TEST(TypeIndex, FunctionTypeComputationsAreResolved) {
 namespace test_function_arguments_and_returns {
 class Dummy final {};
 
-#if defined(USE_MACA) && defined(__GNUC__) && __GNUC__ >= 9
+#if defined(USE_HPCC) && defined(__GNUC__) && __GNUC__ >= 9
 static_assert(
     string_view::npos !=
         get_fully_qualified_type_name<Dummy(int)>().find(

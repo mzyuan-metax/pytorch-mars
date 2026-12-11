@@ -707,8 +707,8 @@ void CuptiActivityProfiler::handleCudaSyncActivity(
           << " type=" << syncTypeString(activity->type)
           << " corrId=" << activity->correlationId
           << " streamId=" << activity->streamId
-#if defined(USE_MACA)
-          << " eventId=" << activity->macaEventId
+#if defined(USE_HPCC)
+          << " eventId=" << activity->hpccEventId
 #else
           << " eventId=" << activity->cudaEventId
 #endif
@@ -723,13 +723,13 @@ void CuptiActivityProfiler::handleCudaSyncActivity(
   int32_t src_stream = -1, src_corrid = -1;
 
   if (isEventSync(activity->type)) {
-#if defined(USE_MACA)
+#if defined(USE_HPCC)
     auto maybe_wait_event_info = getWaitEventInfo(
-        activity->contextId, activity->macaEventId);
+        activity->contextId, activity->hpccEventId);
 #else
     auto maybe_wait_event_info =
         getWaitEventInfo(activity->contextId, activity->cudaEventId);
-#endif  // USE_MACA
+#endif  // USE_HPCC
     if (maybe_wait_event_info) {
       src_stream = maybe_wait_event_info->stream;
       src_corrid = maybe_wait_event_info->correlationId;
@@ -911,7 +911,7 @@ uint32_t contextIdtoDeviceId(uint32_t contextId) {
 }
 
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
 void CuptiActivityProfiler::handleCuptiActivity(
     const CUpti_Activity* record,
     ActivityLogger* logger) {
@@ -1062,7 +1062,7 @@ void CuptiActivityProfiler::handleCuptiActivity(
       break;
   }
 }
-#endif  // USE_MACA
+#endif  // USE_HPCC
 #endif // HAS_CUPTI
 
 #ifdef HAS_ROCTRACER
@@ -1235,7 +1235,7 @@ void CuptiActivityProfiler::configure(
       return system.time_since_epoch().count();
     }));
 #else
-#if !defined(USE_MACA) && CUDA_VERSION >= 11060
+#if !defined(USE_HPCC) && CUDA_VERSION >= 11060
     use_cupti_tsc() = config_->getTSCTimestampFlag();
     if (use_cupti_tsc()) {
       CUPTI_CALL(cuptiActivityRegisterTimestampCallback(
@@ -1384,7 +1384,7 @@ void CuptiActivityProfiler::stopTraceInternal(
     }
     toggleState_.store(false);
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
   if (std::getenv("TORCH_PROFILER_RESTORE_DEFAULT_RELEASE_ORDER")) {
     #ifdef HAS_CUPTI
       cupti_.disableCuptiActivities(derivedConfig_->profileActivityTypes());
@@ -1400,7 +1400,7 @@ void CuptiActivityProfiler::stopTraceInternal(
   #else
       cupti_.disableActivities(derivedConfig_->profileActivityTypes());
   #endif
-#endif //USE_MACA
+#endif //USE_HPCC
 
     if (VLOG_IS_ON(1)) {
       auto t2 = system_clock::now();
@@ -1791,7 +1791,7 @@ void CuptiActivityProfiler::resetTraceData() {
 #endif // !USE_GOOGLE_LOG
 }
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
   void CuptiActivityProfiler::resetTraceData_STOP() {
   #if defined(HAS_CUPTI) || defined(HAS_ROCTRACER)
     if (!cpuOnly_) {

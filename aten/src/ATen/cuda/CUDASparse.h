@@ -15,8 +15,8 @@
 #endif
 
 // cuSparse Generic API spsm function was added in CUDA 11.3.1
-// USE_MACA: CUSPARSE_VERSION is 11500 in maca platform. Here add USE_MACA to enable AT_USE_CUSPARSE_GENERIC_SPSM.
-#if (defined(CUDART_VERSION) && defined(CUSPARSE_VERSION) && (CUSPARSE_VERSION >= 11600)) || defined(USE_MACA)
+// USE_HPCC: CUSPARSE_VERSION is 11500 in hpcc platform. Here add USE_HPCC to enable AT_USE_CUSPARSE_GENERIC_SPSM.
+#if (defined(CUDART_VERSION) && defined(CUSPARSE_VERSION) && (CUSPARSE_VERSION >= 11600)) || defined(USE_HPCC)
 #define AT_USE_CUSPARSE_GENERIC_SPSM() 1
 #else
 #define AT_USE_CUSPARSE_GENERIC_SPSM() 0

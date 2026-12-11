@@ -1432,7 +1432,7 @@ REGISTER_NO_CPU_DISPATCH(lstm_packed_cudnn_stub)
 REGISTER_NO_CPU_DISPATCH(lstm_miopen_stub)
 REGISTER_NO_CPU_DISPATCH(lstm_packed_miopen_stub)
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
 bool lstm_cudnn_is_acceptable(const TensorBase& self) {
   if (!globalContext().userEnabledCuDNN()) return false;
   if (!self.is_cuda()) return false;
@@ -1453,13 +1453,13 @@ std::tuple<Tensor, Tensor, Tensor> lstm(
       TensorList _params, bool has_biases,
       int64_t num_layers, double dropout_p, bool train, bool bidirectional, bool batch_first) {
   TORCH_CHECK(hx.size() == 2, "lstm expects two hidden states");
-#ifdef USE_MACA
-  bool is_cudnn = (at::maca::get_maca_enable_lstm_cudnn_bf16() && lstm_cudnn_is_acceptable(_input))
+#ifdef USE_HPCC
+  bool is_cudnn = (at::hpcc::get_hpcc_enable_lstm_cudnn_bf16() && lstm_cudnn_is_acceptable(_input))
                   || at::cudnn_is_acceptable(_input);
   if (is_cudnn) {
 #else
   if (use_cudnn(_input)) {
-#endif // USE_MACA
+#endif // USE_HPCC
     Tensor output, hy, cy;
     lstm_cudnn_stub(_input.device().type(), output, hy, cy, _input, hx, _params, has_biases,
             num_layers, dropout_p, train, bidirectional, batch_first);
@@ -1520,13 +1520,13 @@ std::tuple<Tensor, Tensor, Tensor> lstm(
       TensorList _params, bool has_biases,
       int64_t num_layers, double dropout_p, bool train, bool bidirectional) {
   TORCH_CHECK(hx.size() == 2, "lstm expects two hidden states");
-#ifdef USE_MACA
-  bool is_cudnn = (at::maca::get_maca_enable_lstm_cudnn_bf16() && lstm_cudnn_is_acceptable(data))
+#ifdef USE_HPCC
+  bool is_cudnn = (at::hpcc::get_hpcc_enable_lstm_cudnn_bf16() && lstm_cudnn_is_acceptable(data))
                   || at::cudnn_is_acceptable(data);
   if (is_cudnn) {
 #else
   if (use_cudnn(data)) {
-#endif // USE_MACA
+#endif // USE_HPCC
     Tensor output, hy, cy;
     lstm_packed_cudnn_stub(data.device().type(), output, hy, cy, data, batch_sizes, hx,
             _params, has_biases, num_layers, dropout_p, train, bidirectional);

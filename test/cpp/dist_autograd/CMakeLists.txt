@@ -13,8 +13,8 @@ if(USE_DISTRIBUTED AND NOT WIN32)
     target_compile_definitions(test_dist_autograd PRIVATE "USE_CUDA")
   endif()
 
-  if(USE_MACA)
-    target_compile_definitions(test_dist_autograd PRIVATE USE_MACA)
+  if(USE_HPCC)
+    target_compile_definitions(test_dist_autograd PRIVATE USE_HPCC)
     target_compile_definitions(test_dist_autograd PRIVATE NV_ARCH_A100)
   endif()
 

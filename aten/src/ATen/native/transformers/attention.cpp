@@ -39,7 +39,7 @@
 #include <ATen/ops/_scaled_dot_product_attention_math_native.h>
 #include <ATen/ops/_scaled_dot_product_efficient_attention.h>
 #include <ATen/ops/_scaled_dot_product_flash_attention.h>
-#ifdef USE_MACA
+#ifdef USE_HPCC
 #include <ATen/ops/slice.h>
 #endif
 #include <ATen/ops/_scaled_dot_product_flash_attention_backward_native.h>
@@ -746,8 +746,8 @@ Tensor scaled_dot_product_attention(
       return std::get<0>(out_lse_softmax);
     }
     case SDPBackend::flash_attention: {
-#ifdef USE_MACA
-      if (at::maca::get_maca_enable_fa_cpp_interface() && query_device_type == DeviceType::CUDA){
+#ifdef USE_HPCC
+      if (at::hpcc::get_hpcc_enable_fa_cpp_interface() && query_device_type == DeviceType::CUDA){
         auto og_scale = sdp::calculate_scale(query_, scale);
         at::Tensor q_padded, k_padded, v_padded;
         const auto sizes = query_.sizes();

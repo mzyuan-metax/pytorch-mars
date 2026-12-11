@@ -21,11 +21,11 @@ constexpr size_t default_signal_pad_size =
     symm_max_nblocks * max_cuda_p2p_domain_size * sizeof(uint32_t);
 
 #if !defined(USE_ROCM) && defined(PYTORCH_C10_DRIVER_API_SUPPORTED)
-#if defined(USE_MACA)
-using HandleType = mcIpcMemHandle_t;
+#if defined(USE_HPCC)
+using HandleType = hcIpcMemHandle_t;
 #else
 using HandleType = CUmemGenericAllocationHandle;
-#endif // USE_MACA
+#endif // USE_HPCC
 #elif defined(USE_ROCM)
 using HandleType = hipMemGenericAllocationHandle_t;
 #else

@@ -19,9 +19,9 @@
 
 #include <ATen/native/cuda/jit_utils.h>
 #include <ATen/native/cuda/KernelUtils.cuh>
-#ifdef USE_MACA
-#include <ATen/native/cuda/maca_kernels/reduce_utils.cuh>
-#include <ATen/native/cuda/maca_kernels/reduce_interface.cuh>
+#ifdef USE_HPCC
+#include <ATen/native/cuda/hpcc_kernels/reduce_utils.cuh>
+#include <ATen/native/cuda/hpcc_kernels/reduce_interface.cuh>
 #endif
 
 namespace at::native {
@@ -1249,7 +1249,7 @@ inline void gpu_reduce_kernel(TensorIterator& iter, const ops_t& ops, ident_t id
       !(is_inp_out_type_half_or_chalf || is_inp_out_type_bfloat16);
 
   bool can_use_32bit_indexing = iter.can_use_32bit_indexing();
-  bool use_maca_kernel = acc_buf_ptr == NULL && can_use_32bit_indexing;
+  bool use_hpcc_kernel = acc_buf_ptr == NULL && can_use_32bit_indexing;
   std::unique_ptr<AccumulationBuffer> owned_buf_ptr;
   // The acc_buf_ptr is a shared pointer. It is create at the first entrance and
   // reused by all recursive function calls.
@@ -1293,19 +1293,19 @@ inline void gpu_reduce_kernel(TensorIterator& iter, const ops_t& ops, ident_t id
   }
   char* acc_data = acc_buf_ptr->get_acc_slice(out_data);
 
-    // USE_MACA
+    // USE_HPCC
   auto can_vectorize = [&](void * ptr, size_t alignment){uint64_t addr = reinterpret_cast<uint64_t>(ptr); return addr % alignment == 0;};
   bool address_can_vectorize = can_vectorize((void *)in_data, sizeof(int32_t)) && can_vectorize((void *)out_data, sizeof(int32_t))
                              && can_vectorize((void *)(out_data_extra.value_or(nullptr)), sizeof(int32_t));
   // max dim of input calculator and output calculator, refer to make_input_calculator() and make_output_calculator()
-  // maca kernel use offset claculator with max_dims=8 for performance considerations (original kernel use max_dims=25 for the consideration of universality)
+  // hpcc kernel use offset claculator with max_dims=8 for performance considerations (original kernel use max_dims=25 for the consideration of universality)
   bool max_dim_le_8 = iter.num_reduce_dims() <= 8 && (iter.ndim()-iter.num_reduce_dims()) <= 8;
-  bool should_launch_maca_opt_kernel = address_can_vectorize && max_dim_le_8 && is_launch_reduce_maca_kernel<scalar_t, out_scalar_t, arg_t, vt0>(iter, use_maca_kernel);
+  bool should_launch_hpcc_opt_kernel = address_can_vectorize && max_dim_le_8 && is_launch_reduce_hpcc_kernel<scalar_t, out_scalar_t, arg_t, vt0>(iter, use_hpcc_kernel);
 
   ReduceConfig config = setReduceConfig<arg_t, scalar_t, vt0, input_vec_size>(iter);
   at::DataPtr buffer;
   at::DataPtr semaphores;
-  if (config.should_global_reduce() && !should_launch_maca_opt_kernel) { // USE_MACA: maca kernels will execute memset before the kernel launch
+  if (config.should_global_reduce() && !should_launch_hpcc_opt_kernel) { // USE_HPCC: hpcc kernels will execute memset before the kernel launch
     auto& allocator = *c10::cuda::CUDACachingAllocator::get();
     buffer = allocator.allocate(config.global_memory_size());
     semaphores = allocator.allocate(config.semaphore_size());
@@ -1334,8 +1334,8 @@ inline void gpu_reduce_kernel(TensorIterator& iter, const ops_t& ops, ident_t id
   reduce.accumulate = iter.should_accumulate();
   reduce.final_output = iter.is_final_output();
 
-  if (maca_unlikely(at::maca::get_maca_enable_print_reduce_kernel())) {
-    ReduceKernelType reduce_type = get_reduce_kernel_type<scalar_t, out_scalar_t, arg_t, vt0>(iter, use_maca_kernel);
+  if (hpcc_unlikely(at::hpcc::get_hpcc_enable_print_reduce_kernel())) {
+    ReduceKernelType reduce_type = get_reduce_kernel_type<scalar_t, out_scalar_t, arg_t, vt0>(iter, use_hpcc_kernel);
     print_reduce_info<scalar_t, out_scalar_t, arg_t>(reduce_type, iter, reduce);
     if (reduce_type ==  ReduceOriginKernel) {
       std::cout << "cuda config: " << config << std::endl;
@@ -1343,8 +1343,8 @@ inline void gpu_reduce_kernel(TensorIterator& iter, const ops_t& ops, ident_t id
   }
 
 
-  if (should_launch_maca_opt_kernel)  {
-    launch_reduce_maca_kernel<scalar_t, out_scalar_t, arg_t, vt0, mnt_wrapper<scalar_t>::MAX_NUM_THREADS>(iter, reduce, use_maca_kernel);
+  if (should_launch_hpcc_opt_kernel)  {
+    launch_reduce_hpcc_kernel<scalar_t, out_scalar_t, arg_t, vt0, mnt_wrapper<scalar_t>::MAX_NUM_THREADS>(iter, reduce, use_hpcc_kernel);
   } else {
     launch_reduce_kernel<mnt_wrapper<scalar_t>::MAX_NUM_THREADS>(config, reduce);
   }

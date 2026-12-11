@@ -39,7 +39,7 @@ bool should_use_sort(const Tensor& self, int64_t dim) {
 #endif
 }
 
-#if defined(USE_MACA)
+#if defined(USE_HPCC)
   #include<sstream>
   void print_topk_info(
     const Tensor& self,
@@ -74,8 +74,8 @@ TORCH_IMPL_FUNC(topk_out_cuda)
    const Tensor& values,
    const Tensor& indices) {
 
-#if defined(USE_MACA)
-    bool is_print = at::maca::get_maca_enable_print_topk_info();
+#if defined(USE_HPCC)
+    bool is_print = at::hpcc::get_hpcc_enable_print_topk_info();
     if (C10_UNLIKELY(is_print)) {
       print_topk_info(self, k, dim, largest, sorted);
     }
@@ -96,7 +96,7 @@ TORCH_IMPL_FUNC(topk_out_cuda)
     return;
   }
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
 {
   bool is_success = launch_gather_topk_kernel_opt(self, k, dim, largest, values, indices);
   if (is_success) return;

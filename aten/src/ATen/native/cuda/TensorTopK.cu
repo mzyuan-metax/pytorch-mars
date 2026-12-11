@@ -15,8 +15,8 @@
 #include <c10/cuda/CUDACachingAllocator.h>
 #include <ATen/cuda/detail/KernelUtils.h>
 
-#ifdef USE_MACA
-#include <ATen/native/cuda/maca_kernels/TensorTopK.cuh>
+#ifdef USE_HPCC
+#include <ATen/native/cuda/hpcc_kernels/TensorTopK.cuh>
 #else
 static_assert(0);
 #endif
@@ -54,7 +54,7 @@ __global__ void gatherTopK(at::cuda::detail::TensorInfo<const T, IndexType> inpu
                            T* kthValues) {
   // Indices are limited to integer fp precision, so counts can fit in
   // int32, regardless of IndexType
-#if defined(USE_ROCM) || defined(USE_MACA)
+#if defined(USE_ROCM) || defined(USE_HPCC)
   __shared__ int smem[64];
 #else
   __shared__ int smem[32]; // one per each warp, up to warp limit
@@ -198,8 +198,8 @@ void launch(
     TORCH_INTERNAL_ASSERT(getGridFromTiles(numInputSlices, grid), "Too many slices for topk");
     int warp_size = at::cuda::warp_size();
     dim3 block(std::min(at::ceil_div((int64_t)inputSliceSize, (int64_t)warp_size) * (int64_t)warp_size, (int64_t)1024));
-#ifdef USE_MACA
-    auto disable_opt = at::maca::get_maca_disable_gatherTopK_opt();
+#ifdef USE_HPCC
+    auto disable_opt = at::hpcc::get_hpcc_disable_gatherTopK_opt();
     if (largest && !disable_opt) {
       gatherTopK_opt<T, IndexType, Dim /* WithKthValues= false*/><<<grid, block, 0, c10::cuda::getCurrentCUDAStream()>>>(
         input,
@@ -228,7 +228,7 @@ static_assert(0);
         indices,
         indicesWithinSliceStride,
         nullptr);
-#ifdef USE_MACA
+#ifdef USE_HPCC
     }
 #else
 static_assert(0);
@@ -635,7 +635,7 @@ int get_items_per_thread(uint64_t num_slices, uint64_t slice_size) {
   constexpr int REGS_PER_BLOCK = REGS_PER_THREAD * BLOCK_THREADS;
   cudaDeviceProp* prop = at::cuda::getCurrentDeviceProperties();
   int mpc = prop->multiProcessorCount;
-#ifdef USE_MACA
+#ifdef USE_HPCC
   int regs_per_mp = prop->regsPerBlock;
   int max_blocks_per_mp = 32;
 #else

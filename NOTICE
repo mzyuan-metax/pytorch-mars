@@ -1,14 +1,14 @@
-MetaX mcPytorch2.10 project is modified from pytorch (https://github.com/pytorch/pytorch), please see the LICENSE for the license for this project.
+Mars pytorch-mars project is modified from pytorch (https://github.com/pytorch/pytorch), please see the LICENSE for the license for this project.
 
-The following files of caffe2 may have been Modified by MetaX Integrated Circuits (Shanghai) Co., Ltd. in 2026  
+The following files of caffe2 may have been Modified by Mars Integrated Circuits (Shanghai) Co., Ltd. in 2026  
 modified:   caffe2/perfkernels/CMakeLists.txt
 modified:   caffe2/CMakeLists.txt
-Modification copyright 2026 MetaX Integrated Circuits (Shanghai) Co.,Ltd. 
+Modification copyright 2026 Mars Integrated Circuits (Shanghai) Co.,Ltd. 
 
-Some files of pytorch may have been Modified by MetaX Integrated Circuits (Shanghai) Co., Ltd. in 2026.  
-Modification copyright 2026 MetaX Integrated Circuits (Shanghai) Co.,Ltd.
+Some files of pytorch may have been Modified by Mars Integrated Circuits (Shanghai) Co., Ltd. in 2026.  
+Modification copyright 2026 Mars Integrated Circuits (Shanghai) Co.,Ltd.
 
-The following files of pytorch third_party may have been Modified by MetaX Integrated Circuits (Shanghai) Co., Ltd. in 2026.  
+The following files of pytorch third_party may have been Modified by Mars Integrated Circuits (Shanghai) Co., Ltd. in 2026.  
 modified:   third_party /gloo/gloo/CMakeLists.txt
 modified:   third_party/kineto/libkineto/CMakeLists.txt
 modified:   third_party/kineto/libkineto/include/ActivityType.h
@@ -22,9 +22,9 @@ modified:   third_party/kineto/libkineto/src/CuptiNvPerfMetric.cpp
 modified:   third_party/kineto/libkineto/src/CuptiRangeProfilerApi.cpp
 modified:   third_party/kineto/libkineto/src/cupti_strings.cpp
 modified:   third_party/kineto/libkineto/src/init.cpp
-Modification copyright 2026 MetaX Integrated Circuits (Shanghai) Co.,Ltd.
+Modification copyright 2026 Mars Integrated Circuits (Shanghai) Co.,Ltd.
 
-The mcPytorch2.10 project contains third-party components with separate copyright notices and license terms. Your use of the source code for these third-party components are subject to the terms and conditions of their licenses.
+The pytorch-mars project contains third-party components with separate copyright notices and license terms. Your use of the source code for these third-party components are subject to the terms and conditions of their licenses.
 
 The following is content of the LICENSE file of pytorch (This is an exact copy of https://github.com/pytorch/pytorch/blob/main/LICENSE)
 From PyTorch:

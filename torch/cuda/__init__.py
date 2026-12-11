@@ -26,7 +26,7 @@ import torch._C
 from torch import device as _device
 from torch._utils import _dummy_type, _LazySeedTracker, classproperty
 
-from .._utils_internal import USE_MACA, PYTORCH_SKIP_NVML_COUNT
+from .._utils_internal import USE_HPCC, PYTORCH_SKIP_NVML_COUNT
 from . import _device_limits, gds
 from ._utils import _get_device_index
 from .graphs import (
@@ -38,7 +38,7 @@ from .graphs import (
 )
 from .green_contexts import GreenContext
 from .streams import Event, ExternalStream, Stream
-from .._utils_internal import USE_MACA
+from .._utils_internal import USE_HPCC
 
 
 if TYPE_CHECKING:
@@ -64,8 +64,8 @@ try:
 
     try:
         if not _version.hip:
-            if USE_MACA: # USE_MACA
-                import pymxsml.mxsml_extension
+            if USE_HPCC: # USE_HPCC
+                import pyhtsml.htsml_extension
             else:
                 import pynvml  # type: ignore[import]
         else:
@@ -259,8 +259,8 @@ def _extract_arch_version(arch_string: str) -> int:
 
 
 def _check_capability():
-    # not check in maca platform
-    if USE_MACA:
+    # not check in hpcc platform
+    if USE_HPCC:
         return
 
     incompatible_gpu_warn = """
@@ -763,8 +763,8 @@ def set_stream(stream: Stream):
 
 def _parse_visible_devices() -> Union[list[int], list[str]]:
     r"""Parse CUDA_VISIBLE_DEVICES environment variable."""
-    # USE_MACA
-    var = os.getenv("MACA_VISIBLE_DEVICES") or os.getenv("CUDA_VISIBLE_DEVICES")
+    # USE_HPCC
+    var = os.getenv("HPCC_VISIBLE_DEVICES") or os.getenv("CUDA_VISIBLE_DEVICES")
 
     if torch.version.hip:
         hip_devices = os.getenv("HIP_VISIBLE_DEVICES")
@@ -852,25 +852,25 @@ def _raw_device_count_nvml() -> int:
     r"""Return number of devices as reported by NVML or negative value if NVML discovery/initialization failed."""
     from ctypes import byref, c_int, CDLL
 
-    if USE_MACA:
-        mxsml_h = CDLL("libmxsml.so")
-        rc = mxsml_h.mxSmlExInit()
+    if USE_HPCC:
+        htsml_h = CDLL("libhtsml.so")
+        rc = htsml_h.htSmlExInit()
         if rc != 0:
-            warnings.warn("Can't initialize MXSML", stacklevel=2)
+            warnings.warn("Can't initialize HTSML", stacklevel=2)
             return -1
         dev_count = c_int(-1)
 
         try:
-            # mxSml new api adapt to new chip interface
-            rc = mxsml_h.mxSmlExMacaDeviceGetCount(byref(dev_count))
+            # htSml new api adapt to new chip interface
+            rc = htsml_h.htSmlExHpccDeviceGetCount(byref(dev_count))
         except Exception as e:
-            # use old mxSml api
-            rc = mxsml_h.mxSmlExDeviceGetCount(byref(dev_count))
+            # use old htSml api
+            rc = htsml_h.htSmlExDeviceGetCount(byref(dev_count))
 
         if rc != 0:
-            warnings.warn("Can't get mxsml device count", stacklevel=2)
+            warnings.warn("Can't get htsml device count", stacklevel=2)
             return -1
-        del mxsml_h
+        del htsml_h
     else:
         nvml_h = CDLL("libnvidia-ml.so.1")
         rc = nvml_h.nvmlInit()
@@ -954,19 +954,19 @@ def _raw_device_uuid_nvml() -> Optional[list[str]]:
     return uuids
 
 
-# USE_MACA
-def _raw_device_uuid_mxml() -> Optional[list[str]]:
-    r"""Return list of device UUID as reported by MXML or None if MXM discovery/initialization failed."""
+# USE_HPCC
+def _raw_device_uuid_html() -> Optional[list[str]]:
+    r"""Return list of device UUID as reported by HTML or None if HTM discovery/initialization failed."""
     from ctypes import byref, c_int, c_void_p, CDLL, create_string_buffer
 
-    mxml_h = CDLL("libmxsml.so")
-    rc = mxml_h.mxSmlExInit()
+    html_h = CDLL("libhtsml.so")
+    rc = html_h.htSmlExInit()
 
     if rc != 0:
-        warnings.warn("Can't initialize MXML")
+        warnings.warn("Can't initialize HTML")
         return None
     dev_count = c_int(-1)
-    rc = mxml_h.mxSmlExDeviceGetCount(byref(dev_count))
+    rc = html_h.htSmlExDeviceGetCount(byref(dev_count))
 
     if rc != 0:
         warnings.warn("Can't get nvml device count")
@@ -975,20 +975,20 @@ def _raw_device_uuid_mxml() -> Optional[list[str]]:
 
     for idx in range(dev_count.value):
         dev_id = c_void_p()
-        rc = mxml_h.mxSmlExGetDeviceHandleByIndex(idx, byref(dev_id))
+        rc = html_h.htSmlExGetDeviceHandleByIndex(idx, byref(dev_id))
 
         if rc != 0:
             warnings.warn("Can't get device handle")
             return None
         buf_len = 96
         buf = create_string_buffer(buf_len)
-        rc = mxml_h.mxSmlExDeviceGetUUID(dev_id, buf, buf_len)
+        rc = html_h.htSmlExDeviceGetUUID(dev_id, buf, buf_len)
 
         if rc != 0:
             warnings.warn("Can't get device UUID")
             return None
         uuids.append(buf.raw.decode("ascii").strip("\0"))
-    del mxml_h
+    del html_h
     return uuids
 
 
@@ -1065,8 +1065,8 @@ def _device_count_nvml() -> int:
             # Skip MIG parsing
             if visible_devices[0].startswith("MIG-"):
                 return -1
-            if USE_MACA: # USE_MACA:
-                uuids = _raw_device_uuid_mxml()
+            if USE_HPCC: # USE_HPCC:
+                uuids = _raw_device_uuid_html()
             else:
                 uuids = _raw_device_uuid_nvml()
             if uuids is None:
@@ -1096,8 +1096,8 @@ def _get_nvml_device_index(device: "Device") -> int:
     idx = _get_device_index(device, optional=True)
     visible_devices = _parse_visible_devices()
     if type(visible_devices[0]) is str:
-        if USE_MACA: # USE_MACA:
-            uuids = _raw_device_uuid_mxml()
+        if USE_HPCC: # USE_HPCC:
+            uuids = _raw_device_uuid_html()
         else:
             uuids = _raw_device_uuid_nvml()
         if uuids is None:
@@ -1317,22 +1317,22 @@ def _get_pynvml_handler(device: "Device" = None):
     handle = pynvml.nvmlDeviceGetHandleByIndex(device)
     return handle
 
-# USE_MACA
-def _get_pymxsml_handler(device: "Device" = None):
+# USE_HPCC
+def _get_pyhtsml_handler(device: "Device" = None):
     if not _HAS_PYNVML:
         raise ModuleNotFoundError(
-            "pymxsml does not seem to be installed or it can't be imported."
+            "pyhtsml does not seem to be installed or it can't be imported."
         ) from _PYNVML_ERR
 
-    from pymxsml.mxsml_extension import  MXSMLEX_ERROR_DRIVER_NOT_LOADED
+    from pyhtsml.htsml_extension import  HTSMLEX_ERROR_DRIVER_NOT_LOADED
 
     try:
-        pymxsml.mxsml_extension.mxSmlExInit()
-    except MXSMLEX_ERROR_DRIVER_NOT_LOADED as e:
+        pyhtsml.htsml_extension.htSmlExInit()
+    except HTSMLEX_ERROR_DRIVER_NOT_LOADED as e:
         raise RuntimeError("cuda driver can't be loaded, is cuda enabled?") from e
 
     device = _get_nvml_device_index(device)
-    handle = pymxsml.mxsml_extension.mxSmlExDeviceGetHandleByIndex(device)
+    handle = pyhtsml.htsml_extension.htSmlExDeviceGetHandleByIndex(device)
     return handle
 
 def _get_amdsmi_handler(device: "Device" = None):
@@ -1435,11 +1435,11 @@ def device_memory_used(device: "Device" = None) -> int:
 
     """
     if not torch.version.hip:
-        if USE_MACA: # USE_MACA
-            handle = _get_pymxsml_handler()
+        if USE_HPCC: # USE_HPCC
+            handle = _get_pyhtsml_handler()
             device = _get_nvml_device_index(device)
-            handle = pymxsml.mxsml_extension.mxSmlExDeviceGetHandleByIndex(device)
-            return pymxsml.mxsml_extension.mxSmlExDeviceGetMemoryInfo(handle).used
+            handle = pyhtsml.htsml_extension.htSmlExDeviceGetHandleByIndex(device)
+            return pyhtsml.htsml_extension.htSmlExDeviceGetMemoryInfo(handle).used
         else:
             handle = _get_pynvml_handler()
             device = _get_nvml_device_index(device)
@@ -1462,11 +1462,11 @@ def memory_usage(device: "Device" = None) -> int:
     depending on the product being queried.
     """
     if not torch.version.hip:
-        if USE_MACA: # USE_MACA
-            handle = _get_pymxsml_handler()
+        if USE_HPCC: # USE_HPCC
+            handle = _get_pyhtsml_handler()
             device = _get_nvml_device_index(device)
-            handle = pymxsml.mxsml_extension.mxSmlExDeviceGetHandleByIndex(device)
-            return pymxsml.mxsml_extension.mxSmlExDeviceGetUtilizationRates(handle).memory
+            handle = pyhtsml.htsml_extension.htSmlExDeviceGetHandleByIndex(device)
+            return pyhtsml.htsml_extension.htSmlExDeviceGetUtilizationRates(handle).memory
         else:
             handle = _get_pynvml_handler()
             device = _get_nvml_device_index(device)
@@ -1489,11 +1489,11 @@ def utilization(device: "Device" = None) -> int:
     depending on the product being queried.
     """
     if not torch.version.hip:
-        if USE_MACA: # USE_MACA
-            handle = _get_pymxsml_handler(device)
+        if USE_HPCC: # USE_HPCC
+            handle = _get_pyhtsml_handler(device)
             device = _get_nvml_device_index(device)
-            handle = pymxsml.mxsml_extension.mxSmlExDeviceGetHandleByIndex(device)
-            return pymxsml.mxsml_extension.mxSmlExDeviceGetUtilizationRates(handle).gpu
+            handle = pyhtsml.htsml_extension.htSmlExDeviceGetHandleByIndex(device)
+            return pyhtsml.htsml_extension.htSmlExDeviceGetUtilizationRates(handle).gpu
         else:
             handle = _get_pynvml_handler(device)
             device = _get_nvml_device_index(device)
@@ -1517,9 +1517,9 @@ def temperature(device: "Device" = None) -> int:
     depending on the product being queried.
     """
     if not torch.version.hip:
-        if USE_MACA: # USE_MACA:
-            handle = _get_pymxsml_handler(device)
-            return pymxsml.mxsml_extension.mxSmlExDeviceGetTemperature(handle, 0)
+        if USE_HPCC: # USE_HPCC:
+            handle = _get_pyhtsml_handler(device)
+            return pyhtsml.htsml_extension.htSmlExDeviceGetTemperature(handle, 0)
         else:
             handle = _get_pynvml_handler(device)
             # 0 refers to the temperature sensor for the GPU die.
@@ -1541,9 +1541,9 @@ def power_draw(device: "Device" = None) -> int:
     depending on the product being queried.
     """
     if not torch.version.hip:
-        if USE_MACA: # USE_MACA:
-            handle = _get_pymxsml_handler(device)
-            return pymxsml.mxsml_extension.mxSmlExDeviceGetPowerUsage(handle)
+        if USE_HPCC: # USE_HPCC:
+            handle = _get_pyhtsml_handler(device)
+            return pyhtsml.htsml_extension.htSmlExDeviceGetPowerUsage(handle)
         else:
             handle = _get_pynvml_handler(device)
             return pynvml.nvmlDeviceGetPowerUsage(handle)
@@ -1563,9 +1563,9 @@ def clock_rate(device: "Device" = None) -> int:
     depending on the product being queried.
     """
     if not torch.version.hip:
-        if USE_MACA: # USE_MACA:
-            handle = _get_pymxsml_handler(device)
-            return pymxsml.mxsml_extension.mxSmlExDeviceGetClockInfo(handle, 1)
+        if USE_HPCC: # USE_HPCC:
+            handle = _get_pyhtsml_handler(device)
+            return pyhtsml.htsml_extension.htSmlExDeviceGetClockInfo(handle, 1)
         else:
             handle = _get_pynvml_handler(device)
             return pynvml.nvmlDeviceGetClockInfo(handle, 1)

@@ -200,7 +200,7 @@ class CuptiActivityProfiler {
     resetInternal();
   }
 
-#ifdef USE_MACA
+#ifdef USE_HPCC
   void resetTraceData_STOP();
 
   void reset_STOP() {
