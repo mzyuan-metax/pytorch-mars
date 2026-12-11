@@ -39,13 +39,13 @@ int device_count_impl(bool fail_if_no_driver) {
         }
         TORCH_CHECK(
             false,
-            "Found no MetaX driver on your system. Please check that you "
+            "Found no Mars driver on your system. Please check that you "
             "have an NVIDIA GPU and installed a driver from "
             "http://www.nvidia.com/Download/index.aspx");
       } else {
         TORCH_CHECK(
             false,
-            "The MetaX driver on your system is too old (found version ",
+            "The Mars driver on your system is too old (found version ",
             version,
             "). Please update your GPU driver by downloading and installing "
             "a new version from the URL: "
