@@ -1011,6 +1011,31 @@ std::tuple<Tensor, Tensor, Tensor, Tensor, c10::SymInt, c10::SymInt, Tensor, Ten
   auto options = at::TensorOptions().device(at::kCUDA).dtype(at::kUInt64);
   return std::make_tuple(tensor_out, softmax_lse, Tensor(), Tensor(), max_seqlen_batch_q, max_seqlen_batch_k, at::empty({2}, options), at::empty({}, options), attn_mask);
 }
+
+// USE_HPCC: the quantized flash-attention SDPA is defined only in the non-HPCC
+// branch below, where it is itself an FA3-requires stub. MetaX's fa_hpcc_api in
+// this tree has no quantized variant, so the USE_HPCC branch above defines only
+// the non-quantized hpcc kernel. The yaml registration
+// (_scaled_dot_product_flash_attention.quantized -> TORCH_FN) materializes this
+// symbol at library-load time, so define it here too -- identical FA3-requires
+// stub behavior as the non-HPCC branch (quantized flash SDPA requires FA3
+// activation either way; normal SDPA uses the hpcc kernel above, unaffected).
+std::tuple<Tensor, Tensor, Tensor, Tensor, c10::SymInt, c10::SymInt, Tensor, Tensor, Tensor> _scaled_dot_product_flash_attention_cuda_quantized(
+  const Tensor& query,
+  const Tensor& key,
+  const Tensor& value,
+  const std::optional<Tensor>& q_descale,
+  const std::optional<Tensor>& k_descale,
+  const std::optional<Tensor>& v_descale,
+  double dropout_p,
+  bool is_causal,
+  bool return_debug_mask,
+  std::optional<double> scale) {
+  TORCH_CHECK(false,
+    "Low-precision flash attention SDPA requires FA3. "
+    "Call torch.nn.attention.activate_flash_attention_impl('FA3') first.");
+  return std::make_tuple(Tensor(), Tensor(), Tensor(), Tensor(), c10::SymInt(0), c10::SymInt(0), Tensor(), Tensor(), Tensor());
+}
 #else
 std::tuple<Tensor, Tensor, Tensor, Tensor, c10::SymInt, c10::SymInt, Tensor, Tensor, Tensor> _scaled_dot_product_flash_attention_cuda(
     const Tensor& query,
