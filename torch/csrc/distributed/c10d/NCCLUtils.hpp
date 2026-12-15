@@ -97,7 +97,13 @@ static_assert(
 #define NCCL_HAS_COMM_OFFLOAD
 #endif
 
-#if NCCL_VERSION_CODE >= NCCL_VERSION(2, 30, 0)
+// USE_HPCC: same root cause as NCCL_HAS_COMM_OFFLOAD above -- cu-bridge maps
+// NCCL_VERSION_CODE to HCCL_VERSION_CODE (satisfies the 2.30.0 threshold), but
+// the cu-bridge ncclConfig_t (hcclConfig_v21400) lacks the maxP2pPeers member
+// (the 18:00 clean build's sole remaining error: init.cpp:3783). Gate it off
+// under hpcc so the max_p2p_peers binding is simply not exposed (feature
+// absent), consistent with the other NCCL_HAS_* capability gates.
+#if NCCL_VERSION_CODE >= NCCL_VERSION(2, 30, 0) && !defined(USE_HPCC)
 #define NCCL_HAS_MAX_P2P_PEERS
 #endif
 
