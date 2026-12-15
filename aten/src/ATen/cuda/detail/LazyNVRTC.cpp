@@ -182,7 +182,7 @@ CUDA_STUB3(cuFuncGetAttribute, int*, CUfunction_attribute, CUfunction)
 CUDA_STUB3(cuPointerGetAttribute, void*, CUpointer_attribute, CUdeviceptr)
 
 
-#if defined(CUDA_VERSION)
+#if defined(CUDA_VERSION) && !defined(USE_HPCC)
 CUresult CUDAAPI
 cuTensorMapEncodeTiled(
     CUtensorMap* tensorMap,
