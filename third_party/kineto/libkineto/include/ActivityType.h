@@ -35,18 +35,21 @@ enum class ActivityType {
   MTIA_INSIGHT, // MTIA Insight Events
   CUDA_SYNC, // synchronization events between runtime and kernels
   CUDA_EVENT, // CUDA event activities (cudaEventRecord, etc.)
+  MTIA_COUNTERS = 17, // MTIA hardware counter events (HBM, cache, DPE, SFU)
 
   // Optional Activity types
   GLOW_RUNTIME, // host side glow runtime events
   CUDA_PROFILER_RANGE, // CUPTI Profiler range for performance metrics
   HPU_OP, // HPU host side runtime event
   XPU_RUNTIME, // host side xpu runtime events
+  XPU_DRIVER = 22, // host side xpu driver events
   COLLECTIVE_COMM, // collective communication
 
   // PRIVATEUSE1 Activity types are used for custom backends.
   // The corresponding device type is `DeviceType::PrivateUse1` in PyTorch.
   PRIVATEUSE1_RUNTIME, // host side privateUse1 runtime events
   PRIVATEUSE1_DRIVER, // host side privateUse1 driver events
+  XPU_SCOPE_PROFILER = 26, // XPUPTI Profiler scope for performance metrics
 
 #ifdef USE_HPCC
     GRAPH_TRACE,
