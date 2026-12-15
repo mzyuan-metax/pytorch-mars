@@ -24,6 +24,7 @@ This file contains some of the auxiliary functions used by both Conv.cpp & Linea
 C10_DIAGNOSTIC_PUSH_AND_IGNORED_IF_DEFINED("-Wsuggest-override")
 #include <cudnn_frontend.h>
 C10_DIAGNOSTIC_POP()
+#endif  // cudnn_frontend >= 9.0 include
 
 #ifndef AT_PER_OPERATOR_HEADERS
 #include <ATen/Functions.h>
