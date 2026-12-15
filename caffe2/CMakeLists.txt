@@ -610,6 +610,22 @@ if(USE_CUDA)
         COMPILE_OPTIONS "-I${PROJECT_SOURCE_DIR}/third_party/cutlass/include")
     endif()
   endif()
+  if(USE_HPCC)
+    # USE_HPCC: GroupMM/ScaledGroupMM need the tree's cutlass 4.4.2 -- in
+    # particular cutlass/util/packed_stride.hpp, which lives in cutlass's
+    # SECOND include root (tools/util/include) and itself pulls in cute +
+    # cutlass/conv headers; cu-bridge's older cutlass has neither util/ nor
+    # conv/. Note aten/src/ATen/CMakeLists.txt gates the tree-cutlass
+    # ATen_CUDA_INCLUDE addition on NOT USE_HPCC, so these TUs get nothing
+    # by default. File-level -I (regular, ahead of the -isystem cu-bridge
+    # includes) gives them the tree's self-consistent cutlass pair (both
+    # roots) without disturbing other TUs (coherent MetaX stack).
+    set_source_files_properties(
+      ${TORCH_ROOT}/aten/src/ATen/native/cuda/GroupMM.cu
+      ${TORCH_ROOT}/aten/src/ATen/native/cuda/ScaledGroupMM.cu
+      PROPERTIES COMPILE_OPTIONS
+        "-I${PROJECT_SOURCE_DIR}/third_party/cutlass/include;-I${PROJECT_SOURCE_DIR}/third_party/cutlass/tools/util/include")
+  endif()
   if(NOT WIN32)
     set_source_files_properties(
       ${TORCH_ROOT}/aten/src/ATen/cuda/CUDAGreenContext.cpp
