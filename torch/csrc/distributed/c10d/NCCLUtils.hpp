@@ -88,7 +88,12 @@ static_assert(
 #endif
 #endif
 
-#if NCCL_VERSION_CODE >= NCCL_VERSION(2, 29, 7)
+// USE_HPCC: cu-bridge maps NCCL_VERSION_CODE to HCCL_VERSION_CODE, which can
+// satisfy the 2.29.7 threshold, but the cu-bridge nccl surface lacks the comm
+// offload API (ncclCommSuspend/ncclCommResume absent; the ncclStatGpuMem* names
+// are unmapped). Gate the feature off under hpcc so suspend()/resume()/
+// getMemoryStats() degrade cleanly (TORCH_CHECK "requires NCCL 2.29.7+").
+#if NCCL_VERSION_CODE >= NCCL_VERSION(2, 29, 7) && !defined(USE_HPCC)
 #define NCCL_HAS_COMM_OFFLOAD
 #endif
 
