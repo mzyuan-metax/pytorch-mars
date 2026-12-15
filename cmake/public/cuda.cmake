@@ -54,7 +54,15 @@ if("${CMAKE_CXX_COMPILER_ID}" MATCHES "Clang")
   set(CMAKE_CUDA_HOST_COMPILER "${CMAKE_CXX_COMPILER}")
 endif()
 enable_language(CUDA)
-if("X${CMAKE_CUDA_STANDARD}" STREQUAL "X" )
+# USE_HPCC: cu-bridge presents CUDA 11.6 (nvcc and cuda.h are both pinned to
+# 11.6; see the version-consistency check below), and CMake's CUDA dialect
+# ceiling for an 11.x compiler is C++17. Upstream 2.13 raises host C++ to 20
+# and inherits it into the CUDA dialect, which CMake rejects at generate time.
+# Force the device dialect to C++17 (host stays C++20, gcc>=11), matching the
+# MetaX reference build environment.
+if(USE_HPCC)
+  set(CMAKE_CUDA_STANDARD 17)
+elseif("X${CMAKE_CUDA_STANDARD}" STREQUAL "X" )
   set(CMAKE_CUDA_STANDARD ${CMAKE_CXX_STANDARD})
 endif()
 set(CMAKE_CUDA_STANDARD_REQUIRED ON)
