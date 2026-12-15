@@ -30,7 +30,7 @@ void silu_kernel(TensorIteratorBase& iter) {
         gpu_kernel_hpcc_arity1(iter, [] GPU_LAMBDA(scalar_t x) -> scalar_t {
           using opmath_t = at::opmath_type<scalar_t>;
           const opmath_t x_acc = static_cast<opmath_t>(x);
-          return x_acc *  __builtin_mxc_rcpf(opmath_t(1) + __expf(-x_acc));
+          return x_acc *  __builtin_htc_rcpf(opmath_t(1) + __expf(-x_acc));
         });
       },
       [&]() {

@@ -993,7 +993,10 @@ elseif(USE_CUDA)
     foreach(tmp ${Caffe2_GPU_CU_SRCS})
       if ("${tmp}" MATCHES ".*cuda/Shape.cu")
         message(${tmp})
-        set_property(SOURCE ${tmp} APPEND PROPERTY COMPILE_OPTIONS -mllvm -htgpu-hoist-else-arrive=true)
+        # [hpcc-3.10.2.6 适配] 该选项会让 htcc 在 Shape.cu 上触发 LLVM 选项解析缺陷：
+        # 编译静默退出 0 但不产出 .o，直到链接 libtorch_cuda.so 才报 no such file。
+        # 上一轮(r4)为该 TU 单独去选项后 44 秒编译成功，此处改为源码级关闭。
+        # set_property(SOURCE ${tmp} APPEND PROPERTY COMPILE_OPTIONS -mllvm -htgpu-hoist-else-arrive=true)
       endif()
     endforeach()
 

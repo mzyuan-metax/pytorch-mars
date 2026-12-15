@@ -75,6 +75,14 @@ static_assert(
 #define NCCL_HAS_NVLS_CTAS
 #endif
 
+// HPCC/HCCL: ncclConfig_t(hcclConfig_v21400) 无 collnetEnable / CTAPolicy / nvlsCTAs，
+// 即使版本宏声称 >= 2.27 也必须关闭这三个能力，否则 c10d/init.cpp 编译失败。
+#ifdef USE_HPCC
+#undef NCCL_HAS_COLLNET
+#undef NCCL_HAS_CTA_POLICY
+#undef NCCL_HAS_NVLS_CTAS
+#endif
+
 #if NCCL_VERSION_CODE >= NCCL_VERSION(2, 27, 0)
 #define NCCL_HAS_COMM_SHRINK
 #endif
