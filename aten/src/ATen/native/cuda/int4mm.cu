@@ -1,8 +1,33 @@
-// USE_HPCC transitional exclusion (documented feature gap, NOT final release):
+// USE_HPCC transitional stub (documented feature gap, NOT final release):
 // int4mm.cu carries NVIDIA mma.sync PTX ('=f' asm constraint) that htcc rejects;
 // the baseline file has no USE_HPCC branch. Pending MetaX int4mm hpcc MMA path.
-// Compiles to an empty TU; no external dispatch references (verified).
-#ifndef USE_HPCC
+// The two yaml-registered CUDA kernels (_convert_weight_to_int4pack_cuda /
+// _weight_int4pack_mm_cuda, native_functions.yaml:4126-4134) are address-
+// materialized at library-load time via torchgen TORCH_FN registration, so they
+// need stub definitions here -- exclusion alone would leave libtorch_cuda.so
+// unloadable (import torch breaks). Real implementation under #else.
+#ifdef USE_HPCC
+#include <ATen/Tensor.h>
+#include <c10/util/Exception.h>
+namespace at::native {
+at::Tensor _weight_int4pack_mm_cuda(
+    const at::Tensor& A,
+    const at::Tensor& B,
+    int64_t qGroupSize,
+    const at::Tensor& qScaleAndZeros) {
+  TORCH_CHECK(false,
+      "_weight_int4pack_mm_cuda unavailable under hpcc: pending MetaX int4mm "
+      "hpcc MMA path (transitional build, not final)");
+}
+at::Tensor _convert_weight_to_int4pack_cuda(
+    const at::Tensor& in,
+    int64_t innerKTiles) {
+  TORCH_CHECK(false,
+      "_convert_weight_to_int4pack_cuda unavailable under hpcc: pending MetaX "
+      "int4mm hpcc MMA path (transitional build, not final)");
+}
+}  // namespace at::native
+#else
 #if defined(USE_ROCM) || (defined(CUDA_VERSION) && (!defined(__CUDA_ARCH__) || (__CUDA_ARCH__ >= 800)))
 #include <cuda_bf16.h>
 #include <cuda_fp16.h>
