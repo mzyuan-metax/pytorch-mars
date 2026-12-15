@@ -712,7 +712,14 @@ void index_put_with_sort_kernel(Tensor & self, const c10::List<std::optional<Ten
 
 #ifdef USE_HPCC
       if(hpcc_unlikely(at::hpcc::get_hpcc_enable_print_indexing_backward_kernel())){
-        print_indexing_backward_kernel(src_, expandedValue, num_indices, sliceSize, strideBefore, nElemBefore, accumulate);
+        // Generation-drift fix: the migration ported the 2.10-era call
+        // (7 args, matching 2.10's Indexing_hpcc.cuh), but Indexing_hpcc.cuh
+        // is wheel-aligned to the 2.13 version whose printer takes
+        // (self, indices, value, accumulate, unsafe). Adapt to the
+        // wheel-aligned signature using this function's own parameters;
+        // sliceSize/strideBefore/nElemBefore have no counterpart in the 2.13
+        // printer and are dropped. Debug-only (env-flag gated, default off).
+        print_indexing_backward_kernel(self, indices, value, accumulate, unsafe);
       }
       bool is_opt = at::hpcc::get_hpcc_enable_indexing_backward_kernel_opt() &&
                     src_.dim() == 2 && src_.sizes()[1] == sliceSize &&
