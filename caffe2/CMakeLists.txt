@@ -1679,6 +1679,17 @@ target_link_libraries(torch_cpu PUBLIC c10)
 target_link_libraries(torch_cpu PUBLIC ${Caffe2_PUBLIC_DEPENDENCY_LIBS})
 target_link_libraries(torch_cpu PRIVATE ${Caffe2_DEPENDENCY_LIBS})
 target_link_libraries(torch_cpu PRIVATE ${Caffe2_DEPENDENCY_WHOLE_LINK_LIBS})
+if(USE_HPCC)
+  # USE_HPCC: kineto's CUDA-activity objects reference wcuda* (cu-bridge maps
+  # cuda* -> wcuda* at header level); libtorch_cpu links libkineto.a (18 wcuda
+  # refs), so these must resolve. cu-bridge's libcuda (CUDA::cuda_driver =
+  # CUDA_DIR/lib64/libcuda.so) exports all wcuda* symbols. torch_cuda already
+  # links the same library -- shared object, no symbol conflict. RW libtorch_cpu
+  # NEEDED has no cu-bridge libs (MetaX kineto resolves wcuda* differently --
+  # inquiry item); this is a link-line detail, kineto is an internal profiler
+  # and not part of the CA-2.1/2.2 comparison surface.
+  target_link_libraries(torch_cpu PRIVATE CUDA::cuda_driver)
+endif()
 if(USE_MPI)
   target_link_libraries(torch_cpu PRIVATE MPI::MPI_CXX)
 endif()
