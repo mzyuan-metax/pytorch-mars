@@ -93,8 +93,8 @@ CUDAPeerAllocInfo::CUDAPeerAllocInfo(
     : alloc_refs_(std::move(alloc_refs)),
       buffers_(std::move(buffers)),
       signal_pads_(std::move(signal_pads)),
-      mc_handle_(mc_handle),
-      mc_addr_(mc_addr),
+      hc_handle_(mc_handle),
+      hc_addr_(mc_addr),
       buffer_size_(buffer_size),
       local_device_idx_(local_device_idx),
       rank_(rank),
@@ -149,14 +149,14 @@ size_t CUDASymmetricMemory::get_buffer_size() {
 }
 
 bool CUDASymmetricMemory::has_multicast_support() {
-  return pai_->mc_addr_ != nullptr;
+  return pai_->hc_addr_ != nullptr;
 }
 
 void* CUDASymmetricMemory::get_multicast_ptr() {
   if (!has_multicast_support()) {
     return nullptr;
   }
-  return static_cast<char*>(pai_->mc_addr_) + offset_;
+  return static_cast<char*>(pai_->hc_addr_) + offset_;
 }
 
 size_t CUDASymmetricMemory::get_offset() {

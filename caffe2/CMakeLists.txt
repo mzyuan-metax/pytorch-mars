@@ -596,6 +596,14 @@ if(USE_CUDA)
     if(CUDA_NVCC_FLAGS MATCHES ".*compute_90.*")
       set_source_files_properties(${ASYNC_MM_FILE} PROPERTIES COMPILE_FLAGS "-gencode arch=compute_90a,code=sm_90a")
     endif()
+    if(USE_HPCC)
+      # USE_HPCC: flash-attention is disabled under hpcc (USE_FLASH_ATTENTION
+      # depends on NOT USE_HPCC), so the PUBLIC cutlass include that block
+      # grants to torch_cuda is absent; AsyncMM.cu is still built under
+      # USE_DISTRIBUTED and needs the cutlass headers.
+      target_include_directories(torch_cuda SYSTEM PRIVATE
+        $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/third_party/cutlass/include>)
+    endif()
   endif()
   if(NOT WIN32)
     set_source_files_properties(
