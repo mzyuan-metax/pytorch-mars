@@ -441,6 +441,14 @@ if(USE_HPCC)
   list(APPEND CUDA_NVCC_FLAGS "-mllvm" "-enable-misched=true")
   list(APPEND CUDA_NVCC_FLAGS "-D__FAST_BLOCK_RED__")
   list(APPEND CUDA_NVCC_FLAGS "-compress")
+  # Upstream 2.13 .cu TUs assume C++20 on the host side (e.g. Resize.h's
+  # ArrayRef==OptionalArrayRef comparison candidate fails under C++17).
+  # CMake's dialect table caps CUDA_STANDARD at 17 for the cu-bridge 11.6
+  # mock compiler, so keep CMAKE_CUDA_STANDARD=17 (above) and forward
+  # -std=c++20 to the host compiler via -Xcompiler. Verified against
+  # mock nvcc/htcc: passthrough works, device side stays on the 11.6-
+  # compatible dialect, and the C++20 host comparison resolves.
+  list(APPEND CUDA_NVCC_FLAGS "-Xcompiler" "-std=c++20")
   if(DEFINED ENV{PYTORCH_KEEP_IR_BYTECODE})
     message(STATUS "HPCC_KEEP_IR_BYTECODE ON")
     list(APPEND CUDA_NVCC_FLAGS "-aop")
