@@ -231,8 +231,8 @@ function main() {
     fi
 
     if [[ -z "${PYTORCH_BUILD_ARCH}" ]]; then
-        export CUCC_TARGETS="xcore1000"
-        echo "PYTORCH_BUILD_ARCH is empty, and CUCC_TARGETS is set by default xcore1000"
+        export CUCC_TARGETS="htcore1000"
+        echo "PYTORCH_BUILD_ARCH is empty, and CUCC_TARGETS is set by default htcore1000"
     else
         export CUCC_TARGETS=${PYTORCH_BUILD_ARCH}
         echo "CUCC_TARGETS is set by $PYTORCH_BUILD_ARCH"
@@ -312,7 +312,7 @@ function main() {
     ### build
     cd ${pytorch_dir}
     if [[ ${skip_build} == 0 ]]; then
-	export TORCH_CUDA_ARCH_LIST="8.0"
+	export TORCH_CUDA_ARCH_LIST="${TORCH_CUDA_ARCH_LIST:-8.0}"
         export BUILD_CAFFE2_OPS=0
         export BUILD_CAFFE2=0
         export USE_OPENMP=1

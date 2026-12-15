@@ -4472,7 +4472,7 @@ c10::intrusive_ptr<Work> ProcessGroupNCCL::allreduce_impl_sdma(
         auto ncclDataType = getNcclDataType(input.scalar_type());
         auto ncclReduceOp =
             getNcclReduceOp(opts.reduceOp, input, ncclDataType, comm);
-        return mcclAllReduceExt(
+        return hcclAllReduceExt(
             input.data_ptr(),
             output.data_ptr(),
             input.numel(),
@@ -4680,7 +4680,7 @@ c10::intrusive_ptr<Work> ProcessGroupNCCL::allreduce_coalesced_sdma(
         auto ncclDataType = getNcclDataType(input.scalar_type());
         auto ncclReduceOp =
             getNcclReduceOp(opts.reduceOp, input, ncclDataType, comm);
-        return mcclAllReduceExt(
+        return hcclAllReduceExt(
             input.data_ptr(),
             output.data_ptr(),
             input.numel(),
@@ -5068,7 +5068,7 @@ c10::intrusive_ptr<Work> ProcessGroupNCCL::allgather_into_tensor_coalesced_sdma(
           at::Tensor& output,
           ncclComm_t comm,
           at::cuda::CUDAStream& stream) {
-        return mcclAllGatherExt(
+        return hcclAllGatherExt(
             input.data_ptr(),
             output.data_ptr(),
             input.numel(),
@@ -5313,7 +5313,7 @@ c10::intrusive_ptr<Work> ProcessGroupNCCL::_reduce_scatter_base_sdma(
         auto ncclDataType = getNcclDataType(input.scalar_type());
         auto ncclReduceOp =
             getNcclReduceOp(opts.reduceOp, input, ncclDataType, comm);
-        return mcclReduceScatterExt(
+        return hcclReduceScatterExt(
             input.data_ptr(),
             output.data_ptr(),
             output.numel(),
@@ -5452,7 +5452,7 @@ c10::intrusive_ptr<Work> ProcessGroupNCCL::reduce_scatter_tensor_coalesced_sdma(
         auto ncclDataType = getNcclDataType(input.scalar_type());
         auto ncclReduceOp =
             getNcclReduceOp(opts.reduceOp, input, ncclDataType, comm);
-        return mcclReduceScatterExt(
+        return hcclReduceScatterExt(
             input.data_ptr(),
             output.data_ptr(),
             output.numel(),
@@ -5893,7 +5893,7 @@ c10::intrusive_ptr<Work> ProcessGroupNCCL::send_ext(
           at::cuda::CUDAStream& stream,
           int dst) {
         auto ncclDataType = getNcclDataType(input.scalar_type());
-        return mcclSendExt(
+        return hcclSendExt(
             input.data_ptr(),
             input.numel(),
             ncclDataType,
@@ -5992,7 +5992,7 @@ c10::intrusive_ptr<Work> ProcessGroupNCCL::recv_ext(
           at::cuda::CUDAStream& stream,
           int src) {
         auto ncclDataType = getNcclDataType(output.scalar_type());
-        return mcclRecvExt(
+        return hcclRecvExt(
             output.data_ptr(),
             output.numel(),
             ncclDataType,
@@ -6341,7 +6341,7 @@ c10::intrusive_ptr<Work> ProcessGroupNCCL::_allgather_base_sdma(
           c10::cuda::CUDACachingAllocator::recordStream(
               output.storage().data_ptr(), stream);
         }
-        return mcclAllGatherExt(
+        return hcclAllGatherExt(
             input.data_ptr(),
             output.data_ptr(),
             input.numel(),

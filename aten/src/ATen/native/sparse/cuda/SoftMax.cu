@@ -230,7 +230,7 @@ Tensor get_offsets(
   cudaStream_t stream = at::cuda::getCurrentCUDAStream();
   at::cuda::ThrustAllocator allocator;
 #ifdef USE_HPCC
-  auto policy = thrust::mc::par(allocator).on(stream);
+  auto policy = thrust::hc::par(allocator).on(stream);
 #else
   auto policy = thrust::cuda::par(allocator).on(stream);
 #endif
@@ -293,7 +293,7 @@ std::tuple<Tensor, Tensor, Tensor, Tensor> compute_pool_max(
   cudaStream_t stream = at::cuda::getCurrentCUDAStream();
   at::cuda::ThrustAllocator allocator;
 #ifdef USE_HPCC
-  auto policy = thrust::mc::par(allocator).on(stream);
+  auto policy = thrust::hc::par(allocator).on(stream);
 #else
   auto policy = thrust::cuda::par(allocator).on(stream);
 #endif
@@ -483,7 +483,7 @@ void cuda_sparse_coo_softmax_backward(
   cudaStream_t stream = at::cuda::getCurrentCUDAStream();
   at::cuda::ThrustAllocator allocator;
 #ifdef USE_HPCC
-  auto policy = thrust::mc::par(allocator).on(stream);
+  auto policy = thrust::hc::par(allocator).on(stream);
 #else
   auto policy = thrust::cuda::par(allocator).on(stream);
 #endif

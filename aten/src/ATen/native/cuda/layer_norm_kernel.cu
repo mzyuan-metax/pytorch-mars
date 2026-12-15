@@ -153,7 +153,7 @@ WelfordDataLN cuWelfordOnlineSum(
 #if defined(USE_ROCM) && !defined(__gfx90a__) && defined(USE_LAYERNORM_FAST_RECIPROCAL)
     U new_mean = curr_sum.mean + delta * __builtin_amdgcn_rcpf(new_count);
 #elif defined(USE_HPCC)
-    U new_mean = curr_sum.mean + delta * __builtin_mxc_rcpf(new_count);
+    U new_mean = curr_sum.mean + delta * __builtin_htc_rcpf(new_count);
 #else
     U new_mean = curr_sum.mean + delta * (1.f/new_count); //proper division is slow, this is less accurate but noticeably faster
 #endif
@@ -178,7 +178,7 @@ WelfordDataLN cuWelfordCombine(
 #if defined(USE_ROCM) && !defined(__gfx90a__) && defined(USE_LAYERNORM_FAST_RECIPROCAL)
       auto coef = __builtin_amdgcn_rcpf(count);
 #elif defined(USE_HPCC)
-      auto coef =  __builtin_mxc_rcpf(count);
+      auto coef =  __builtin_htc_rcpf(count);
 #else
       auto coef = 1.f/count; //NB we don't use --use_fast_math, but this is emulation, 1./count goes to intrinsic, `* coef` is multiplication, instead of slow fp division
 #endif
