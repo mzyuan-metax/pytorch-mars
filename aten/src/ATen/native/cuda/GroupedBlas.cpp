@@ -700,12 +700,22 @@ std::optional<c10::ScalarType> out_dtype) {
   bool use_fast_path = _scaled_mm_allowed_device(/*sm90_only*/true, /*sm100_only*/true) && a_b_and_out_are_bf16;
   const auto out_dtype_ = _resolve_grouped_mm_out_dtype(mat_a, mat_b, out_dtype);
   Tensor out = create_grouped_gemm_output_tensor(mat_a, mat_b, offs, out_dtype_);
+#ifdef USE_HPCC
+  // USE_HPCC transitional: GroupMM.cu is excluded (cutlass htcc adaptation
+  // gap -- red.gpu "l" asm). The bf16 fast path is unavailable; route to the
+  // generic fallback (GroupedMMUtils.h is cutlass-free, htcc-clean). The
+  // _grouped_mm schema stays registered (CA-2.1); this is a documented
+  // feature gap pending MetaX source, not final behavior.
+  (void)use_fast_path;
+  _grouped_mm_fallback(mat_a, mat_b, offs, bias, out_dtype, out);
+#else
   if (use_fast_path) {
     // fast path, no d2h sync needed
     at::cuda::detail::bf16bf16_grouped_mm(mat_a, mat_b, offs, bias, out);
   } else {
     _grouped_mm_fallback(mat_a, mat_b, offs, bias, out_dtype, out);
   }
+#endif
 #else
   // On ROCm fast path routes to group_gemm_ck and slow path to _grouped_mm_fallback.
   // Keep use_fast_path as false till ck kernel perf is optimal.

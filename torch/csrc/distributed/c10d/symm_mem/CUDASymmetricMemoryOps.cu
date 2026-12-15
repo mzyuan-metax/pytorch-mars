@@ -21,6 +21,36 @@
 #include <torch/csrc/distributed/c10d/symm_mem/CUDASymmetricMemory-inl.cuh>
 #include <torch/csrc/distributed/c10d/symm_mem/CUDASymmetricMemory.hpp>
 
+#ifdef USE_HPCC
+// USE_HPCC transitional: AsyncMM.cu is excluded (cutlass htcc adaptation
+// gap). Stub the c10d async-input-mm entry points so the _async_input_mm op
+// registration below still links (schema preserved for CA-2.1) and degrades
+// with a clean error at runtime. Documented feature gap pending MetaX source;
+// signatures match AsyncMM.cuh exactly. Not final behavior.
+#include <c10/util/Exception.h>  // TORCH_CHECK
+namespace c10d::cuda::detail {
+at::Tensor async_input_mm(
+    at::Tensor a,
+    at::Tensor b,
+    at::Tensor a_chunk_signals,
+    int64_t begin_chunk) {
+  TORCH_CHECK(false,
+      "c10d async_input_mm unavailable under hpcc: pending MetaX cutlass htcc "
+      "adaptation source (transitional build, not final)");
+}
+at::Tensor async_input_mm_out(
+    at::Tensor a,
+    at::Tensor b,
+    at::Tensor a_chunk_signals,
+    int64_t begin_chunk,
+    at::Tensor out) {
+  TORCH_CHECK(false,
+      "c10d async_input_mm_out unavailable under hpcc: pending MetaX cutlass htcc "
+      "adaptation source (transitional build, not final)");
+}
+}  // namespace c10d::cuda::detail
+#endif  // USE_HPCC
+
 #if defined(USE_ROCM) || (defined(CUDART_VERSION) && CUDART_VERSION >= 12030) || defined(USE_HPCC)
 
 #define INT_SWITCH_CASE(name, val, ...) \

@@ -1,3 +1,8 @@
+// USE_HPCC transitional exclusion (documented feature gap, NOT final release):
+// ScaledGroupMM.cu needs tree cutlass 4.4.2 (red.gpu 'l' asm) that htcc rejects.
+// Pending MetaX cutlass htcc adaptation source. No external dispatch references
+// (verified), so exclusion leaves no dangling symbols.
+#ifndef USE_HPCC
 #define TORCH_ASSERT_ONLY_METHOD_OPERATORS
 #include <ATen/Dispatch.h>
 #include <ATen/core/Tensor.h>
@@ -550,3 +555,4 @@ void f8f8bf16_grouped_mm(
 }
 
 } // namespace at::cuda::detail
+#endif  // USE_HPCC

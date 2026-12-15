@@ -1,3 +1,8 @@
+// USE_HPCC transitional exclusion (documented feature gap, NOT final release):
+// int4mm.cu carries NVIDIA mma.sync PTX ('=f' asm constraint) that htcc rejects;
+// the baseline file has no USE_HPCC branch. Pending MetaX int4mm hpcc MMA path.
+// Compiles to an empty TU; no external dispatch references (verified).
+#ifndef USE_HPCC
 #if defined(USE_ROCM) || (defined(CUDA_VERSION) && (!defined(__CUDA_ARCH__) || (__CUDA_ARCH__ >= 800)))
 #include <cuda_bf16.h>
 #include <cuda_fp16.h>
@@ -1358,3 +1363,4 @@ at::Tensor _convert_weight_to_int4pack_cuda(
 
 
 } // namespace at::native
+#endif  // USE_HPCC
