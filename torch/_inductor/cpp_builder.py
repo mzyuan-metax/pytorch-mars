@@ -30,6 +30,7 @@ from torch._dynamo.utils import dynamo_timed
 from torch._inductor import config, exc
 from torch._inductor.cpu_vec_isa import invalid_vec_isa, VecISA
 from torch._inductor.runtime.runtime_utils import cache_dir
+from torch._utils_internal import USE_HPCC
 from torch.torch_version import TorchVersion
 from torch.utils._ordered_set import OrderedSet
 
@@ -83,6 +84,8 @@ log = logging.getLogger(__name__)
 def cpp_compiler_search(search: str) -> str:
     from torch._inductor.codecache import get_lock_dir, LOCK_TIMEOUT
 
+    if USE_HPCC:
+        return os.path.join(os.getenv("HPCC_PATH"), "tools", "cu-bridge", "bin", "cucc")
     for cxx in search:
         try:
             if cxx is None:
@@ -1212,6 +1215,13 @@ class CppOptions(BuildOptionsBase):
         self._finalize_options()
 
 
+def _get_use_hpcc_macros():
+    if USE_HPCC:
+        return ["USE_HPCC"]
+    else:
+        return []
+
+
 def _get_torch_cpp_wrapper_definition() -> list[str]:
     defs = ["TORCH_INDUCTOR_CPP_WRAPPER", "STANDALONE_TORCH_HEADER"]
     if config.cpp_cache_precompile_headers:
@@ -1677,6 +1687,7 @@ def get_cpp_torch_options(
         + fb_macro_passthrough_args
         + mmap_self_macros
         + caching_allocator_macros
+        + _get_use_hpcc_macros()  # USE_HPCC as cpu/cuda all need this macro, so add here
     )
     include_dirs = (
         sys_libs_include_dirs
@@ -2039,6 +2050,8 @@ def get_cpp_torch_device_options(
     )
     if device_type == "cuda":
         definitions.append(" USE_ROCM" if torch.version.hip else " USE_CUDA")
+        if USE_HPCC:
+            definitions.append(" USE_HPCC")
 
         if torch.version.hip is not None:
             if config.is_fbcode() or not link_libtorch:
@@ -2050,6 +2063,8 @@ def get_cpp_torch_device_options(
         else:
             if config.is_fbcode() or not link_libtorch:
                 libraries += ["cuda"]
+            if USE_HPCC:
+                libraries += ["c10_cuda", "torch_cuda"]
             else:
                 libraries += ["cuda", "torch_cuda"]
             if config.aot_inductor.cross_target_platform == "windows":

@@ -6338,7 +6338,7 @@ def _in_projection(
     return linear(q, w_q, b_q), linear(k, w_k, b_k), linear(v, w_v, b_v)
 
 
-scaled_dot_product_attention = _add_docstr(
+_scaled_dot_product_attention = _add_docstr(
     torch._C._nn.scaled_dot_product_attention,
     r"""scaled_dot_product_attention(query, key, value, attn_mask=None, dropout_p=0.0,
         is_causal=False, scale=None, enable_gqa=False) -> Tensor:
@@ -6512,6 +6512,51 @@ scaled_dot_product_attention = _add_docstr(
     """,
 )
 
+
+# USE_HPCC
+def scaled_dot_product_attention(query, key, value, attn_mask = None, dropout_p = 0, is_causal = False, scale = None, enable_gqa = False):
+    r"""
+    Introduce two ways to implement MHA:
+    scaled_dot_product_attention: default setting in pytorch, input layout: [batch_size, nheads, seqlen, headdim]
+    flash_attn_func: import form flash_attn, input layout: [batch_size, seqlen, nheads, headdim]
+    """
+    use_flash_attn = (not torch.disable_flash_attn) and (torch.backends.cuda.flash_sdp_enabled() or\
+                                                  torch.backends.cuda.mem_efficient_sdp_enabled())
+    shapes = query.shape
+    autocast_dtype = torch.get_autocast_dtype("cuda")
+    enable_amp_flash_attn = (not torch.disable_amp_flash_attn) and torch.is_autocast_enabled("cuda") and (autocast_dtype == torch.half or autocast_dtype == torch.bfloat16)
+
+    if use_flash_attn and len(shapes) == 4 and (query.dtype == torch.half or\
+            query.dtype == torch.bfloat16 or enable_amp_flash_attn) and query.is_cuda and shapes[-1] <= 256 and \
+            ((query.shape[-1] == key.shape[-1] == value.shape[-1]) or (query.shape[-1] == key.shape[-1] == 192 and value.shape[-1] == 128)):
+        # 'torch.amp' do not take effect before calling this function,
+        # result in being unable to call flash_attn_func while using 'torch.amp' and the original dtype is not 16-bit.
+        if enable_amp_flash_attn:
+            query = query.to(dtype=autocast_dtype)
+            key = key.to(dtype=autocast_dtype)
+            value = value.to(dtype=autocast_dtype)
+
+        # need transpose according to different layout.
+        from flash_attn import flash_attn_func
+        query_t = query.transpose(-2, -3)
+        key_t = key.transpose(-2, -3)
+        value_t = value.transpose(-2, -3)
+        if attn_mask is not None:
+            if attn_mask.dtype == torch.bool:
+                attn_mask_t = torch.zeros(attn_mask.shape, device=query_t.device)
+                attn_mask_t = attn_mask_t.masked_fill(attn_mask.logical_not(), float('-inf'))
+                output = flash_attn_func(query_t, key_t, value_t, dropout_p = dropout_p, causal = is_causal, attn_mask=attn_mask_t.to(dtype=query_t.dtype), softmax_scale=scale)
+            else:
+                output = flash_attn_func(query_t, key_t, value_t, dropout_p = dropout_p, causal = is_causal, attn_mask=attn_mask.to(dtype=query_t.dtype), softmax_scale=scale)
+        else:
+            output = flash_attn_func(query_t, key_t, value_t, dropout_p = dropout_p, causal = is_causal, softmax_scale=scale)
+
+        if autocast_dtype == torch.float32:
+            output = output.to(dtype=autocast_dtype)
+
+        return output.transpose(-2, -3)
+    else:
+        return _scaled_dot_product_attention(query, key, value, attn_mask, dropout_p, is_causal, scale = scale, enable_gqa = enable_gqa)
 
 def _mha_shape_check(
     query: Tensor,

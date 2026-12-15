@@ -1087,10 +1087,10 @@ void atomic_add_vec(
 }
 
 template <typename T, bool atomic_add>
-struct transpose_mxn_helper;
+struct transpose_htn_helper;
 
 template <typename T>
-struct transpose_mxn_helper<T, true> {
+struct transpose_htn_helper<T, true> {
   static void call(
       const T* src,
       int64_t ld_src,
@@ -1107,7 +1107,7 @@ struct transpose_mxn_helper<T, true> {
 };
 
 template <typename T>
-struct transpose_mxn_helper<T, false> {
+struct transpose_htn_helper<T, false> {
   static void call(
       const T* src,
       int64_t ld_src,
@@ -1115,28 +1115,28 @@ struct transpose_mxn_helper<T, false> {
       int64_t ld_dst,
       int M,
       int N) {
-    at::vec::transpose_mxn<T>(src, ld_src, dst, ld_dst, M, N);
+    at::vec::transpose_htn<T>(src, ld_src, dst, ld_dst, M, N);
   }
 };
 
 template <typename T, bool atomic_add>
-inline void transpose_mxn(
+inline void transpose_htn(
     const T* src,
     int64_t ld_src,
     T* dst,
     int64_t ld_dst,
     int M,
     int N) {
-  transpose_mxn_helper<T, atomic_add>::call(src, ld_src, dst, ld_dst, M, N);
+  transpose_htn_helper<T, atomic_add>::call(src, ld_src, dst, ld_dst, M, N);
 }
 
 template <typename T, int M, int N, bool atomic_add>
-inline void transpose_mxn(
+inline void transpose_htn(
     const T* src,
     int64_t ld_src,
     T* dst,
     int64_t ld_dst) {
-  transpose_mxn<T, atomic_add>(src, ld_src, dst, ld_dst, M, N);
+  transpose_htn<T, atomic_add>(src, ld_src, dst, ld_dst, M, N);
 }
 #endif
 
@@ -1334,10 +1334,10 @@ void _mm_get_cache_blocking(
     Kc_blocks = (int64_t)std::floor(L1 / (Kr * Nr * num_byte_B));
   }
 
-  constexpr int64_t min_Mc_ratio = 2;
-  const int64_t min_Mc_blocks = (min_Mc_ratio * Mr + Nr - 1) / Nr;
+  constexpr int64_t min_Hc_ratio = 2;
+  const int64_t min_Hc_blocks = (min_Hc_ratio * Mr + Nr - 1) / Nr;
   auto Kt_bytes = Kt_blocks * Kr * num_byte_A;
-  if (min_Mc_blocks * Mr * Kt_bytes < L2) {
+  if (min_Hc_blocks * Mr * Kt_bytes < L2) {
     Mc_blocks = std::min(Mt_blocks, (int64_t)std::floor(L2 / (Mr * Kt_bytes)));
     Nc_blocks = 1;
   } else {

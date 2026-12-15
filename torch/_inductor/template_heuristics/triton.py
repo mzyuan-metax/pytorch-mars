@@ -44,6 +44,7 @@ from ..utils import (
 from ..virtualized import V
 from .gemm import GemmMaxAutotuneTemplateConfigHeuristics
 from .registry import register_template_heuristic
+from torch._utils_internal import USE_HPCC
 
 
 if TYPE_CHECKING:
@@ -333,6 +334,9 @@ class BaseConfigHeuristic(metaclass=BaseHeuristicSingleton):
             GemmConfig(128, 256, 64, 4, 8),
         ]
 
+        if USE_HPCC:
+            self.mm_configs: list[BaseConfig] = []
+
         # Exhaustive search for mm configs
         self.exhaustive_configs: list[BaseConfig] = [
             GemmConfig(
@@ -363,6 +367,9 @@ class BaseConfigHeuristic(metaclass=BaseHeuristicSingleton):
             GemmConfig(128, 128, 64, 3, 8),
             GemmConfig(128, 128, 64, 5, 4),
         ]
+
+        if USE_HPCC:
+            self.extra_mm_configs: list[BaseConfig] = []
 
         self.int8_mm_configs: list[BaseConfig] = [
             GemmConfig(64, 64, 32, 2, 4),
@@ -651,6 +658,9 @@ class BaseConfigHeuristic(metaclass=BaseHeuristicSingleton):
             GemmConfig(256, 128, 128, 2, 8),
         ]
 
+        if USE_HPCC:
+            self.scaled_mm_configs: list[BaseConfig] = []
+
         self.scaled_persistent_mm_configs: list[BaseConfig] = [
             GemmConfig(128, 128, 64, 3, 8),
             GemmConfig(128, 128, 128, 3, 8),
@@ -698,6 +708,9 @@ class BaseConfigHeuristic(metaclass=BaseHeuristicSingleton):
             GemmConfig(32, 32, 16, 1, 2),
         ]
 
+        if USE_HPCC:
+            self.mm_plus_mm_configs: list[BaseConfig] = []
+
         self.conv_configs: list[BaseConfig] = [
             # BLOCK_K=16 configs
             ConvConfig(64, 256, 16, 2, 4),
@@ -721,6 +734,9 @@ class BaseConfigHeuristic(metaclass=BaseHeuristicSingleton):
             ConvConfig(256, 128, 128, 2, 8),
             ConvConfig(128, 256, 128, 2, 8),
         ]
+
+        if USE_HPCC:
+            self.conv_configs: list[BaseConfig] = []
 
         # Depthwise conv1d configs: BLOCK_N x BLOCK_L x BLOCK_C tiling
         # Derived from autotuning results on H100 for depthwise conv1d

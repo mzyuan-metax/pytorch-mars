@@ -21,6 +21,9 @@ IS_64BIT = struct.calcsize("P") == 8
 
 BUILD_DIR = "build"
 
+# USE_HPCC
+IS_HPCC = True if os.getenv("HPCC_PATH") else False
+
 
 def check_env_flag(name: str, default: str = "") -> bool:
     return os.getenv(name, default).upper() in ["ON", "1", "YES", "TRUE", "Y"]

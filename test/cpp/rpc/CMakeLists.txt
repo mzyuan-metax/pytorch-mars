@@ -36,6 +36,11 @@ if(USE_CUDA)
   target_compile_definitions(test_cpp_rpc PRIVATE "USE_CUDA")
 endif()
 
+if(USE_HPCC)
+  target_compile_definitions(test_cpp_rpc PRIVATE USE_HPCC)
+  target_compile_definitions(test_cpp_rpc PRIVATE NV_ARCH_A100)
+endif()
+
 if(INSTALL_TEST)
   set_target_properties(test_cpp_rpc PROPERTIES INSTALL_RPATH "${CMAKE_INSTALL_RPATH}:${_rpath_portable_origin}/../lib")
   install(TARGETS test_cpp_rpc DESTINATION bin)

@@ -5,6 +5,10 @@
 
 #include <c10/util/Exception.h>
 
+#ifdef USE_HPCC
+  #include <htsml/HtSml.h>
+#endif
+
 #define C10_CUDA_DRIVER_CHECK(EXPR)                                        \
   do {                                                                     \
     CUresult __err = EXPR;                                                 \
@@ -66,6 +70,30 @@
 // newer version of the function with different behavior, potentially breaking
 // PyTorch.
 
+#ifdef USE_HPCC
+  #define C10_LIBCUDA_DRIVER_API_REQUIRED(_)                           \
+    _(cuDeviceGet, wcuDeviceGetAttribute)                              \
+    _(cuDeviceGetAttribute, wcuDeviceGetAttribute)                     \
+    _(cuMemAddressReserve, wcuMemAddressReserve)                       \
+    _(cuMemRelease, wcuMemRelease)                                     \
+    _(cuMemMap, wcuMemMap)                                             \
+    _(cuMemAddressFree, wcuMemAddressFree)                             \
+    _(cuMemSetAccess, wcuMemSetAccess)                                 \
+    _(cuMemUnmap, wcuMemUnmap)                                         \
+    _(cuMemCreate, wcuMemCreate)                                       \
+    _(cuMemGetAllocationGranularity, wcuMemGetAllocationGranularity)   \
+    _(cuMemExportToShareableHandle, wcuMemExportToShareableHandle)      \
+    _(cuMemImportFromShareableHandle, wcuMemImportFromShareableHandle) \
+    _(cuMemsetD32Async, wcuMemsetD32Async)                             \
+    _(cuStreamWriteValue32, wcuStreamWriteValue32)                     \
+    _(cuGetErrorString, wcuGetErrorString)
+
+// TODO:HPCC
+/*
+    _(cuMemRetainAllocationHandle, 12000)
+    _(cuMemGetAllocationPropertiesFromHandle, 12000)
+*/
+#else
 #define C10_LIBCUDA_DRIVER_API_REQUIRED(_)         \
   _(cuDeviceGet, 12000)                            \
   _(cuDeviceGetAttribute, 12000)                   \
@@ -85,6 +113,7 @@
   _(cuMemsetD32Async, 12000)                       \
   _(cuStreamWriteValue32, 12000)                   \
   _(cuGetErrorString, 12000)
+#endif // USE_HPCC
 
 #if defined(CUDA_VERSION) && (CUDA_VERSION >= 12080)
 #define C10_LIBCUDA_DRIVER_API_OPTIONAL(_) \
@@ -113,6 +142,17 @@
 #define C10_LIBCUDA_DRIVER_API_OPTIONAL(_)
 #endif
 
+#ifdef USE_HPCC
+#define C10_NVML_DRIVER_API(_)            \
+  _(nvmlInit_v2, htSmlInit)                                                         \
+  _(nvmlDeviceGetHandleByPciBusId_v2, htSmlExDeviceGetHandleByUUID)                 \
+  _(nvmlDeviceGetNvLinkRemoteDeviceType, htSmlExDeviceGetMarsLinkRemoteDeviceType) \
+  _(nvmlDeviceGetNvLinkRemotePciInfo_v2, htSmlExDeviceGetMarsLinkRemotePciInfo_v2) \
+  _(nvmlDeviceGetComputeRunningProcesses, htSmlExDeviceGetComputeRunningProcesses)  \
+  _(nvmlSystemGetCudaDriverVersion_v2, htSmlExSystemGetDriverVersion)
+
+  #define C10_NVML_DRIVER_API_OPTIONAL(_) _(nvmlDeviceGetGpuFabricInfoV, htSmlExDeviceGetGpuFabricInfoV)
+#else
 #define C10_NVML_DRIVER_API(_)            \
   _(nvmlInit_v2)                          \
   _(nvmlDeviceGetHandleByPciBusId_v2)     \
@@ -126,9 +166,20 @@
 #else
 #define C10_NVML_DRIVER_API_OPTIONAL(_)
 #endif
-
+#endif  // USE_HPCC
 namespace c10::cuda {
 
+#ifdef USE_HPCC
+struct DriverAPI {
+#define CREATE_MEMBER(name,name1) decltype(&name1) name##_;
+  C10_LIBCUDA_DRIVER_API_REQUIRED(CREATE_MEMBER)
+  C10_NVML_DRIVER_API_OPTIONAL(CREATE_MEMBER)
+  C10_NVML_DRIVER_API(CREATE_MEMBER)
+#undef CREATE_MEMBER
+  static DriverAPI* get();
+  static void* get_nvml_handle();
+};
+#else
 struct DriverAPI {
 #define CREATE_MEMBER_VERSIONED(name, version) decltype(&name) name##_;
 #define CREATE_MEMBER(name) decltype(&name) name##_;
@@ -136,11 +187,13 @@ struct DriverAPI {
   C10_LIBCUDA_DRIVER_API_OPTIONAL(CREATE_MEMBER_VERSIONED)
   C10_NVML_DRIVER_API(CREATE_MEMBER)
   C10_NVML_DRIVER_API_OPTIONAL(CREATE_MEMBER)
+
 #undef CREATE_MEMBER_VERSIONED
 #undef CREATE_MEMBER
 
   static DriverAPI* get();
   static void* get_nvml_handle();
 };
+#endif // USE_HPCC
 
 } // namespace c10::cuda

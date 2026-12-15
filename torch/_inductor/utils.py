@@ -97,6 +97,8 @@ if TYPE_CHECKING:
     from .output_code import CompiledFxGraph
     from .scheduler import BaseSchedulerNode, SchedulerBuffer
 
+from torch._utils_internal import USE_HPCC
+from torch._inductor.config import hpcc
 
 GPU_TYPES = ["cuda", "mps", "xpu", "mtia"]
 T = TypeVar("T")
@@ -2086,6 +2088,7 @@ def use_triton_template(
             or (layout.device.type == "cpu" and layout.dtype in layout_dtypes)
         )
         # some callers handle max-autotune checking externally
+        and hpcc.enable_triton_mm  # USE_HPCC: add A switch to control whether triton_mm kernel tuning
         and (config.max_autotune or config.max_autotune_gemm or not check_max_autotune)
         and _use_autotune_backend("TRITON")
         and has_backend_feature(layout.device, BackendFeature.TRITON_TEMPLATES)
@@ -2434,6 +2437,9 @@ def use_blackwell_cutedsl_grouped_mm(
 
 def use_cutlass_template(layout: Layout, m: int, n: int, k: int) -> bool:
     from .virtualized import V
+    if USE_HPCC:
+        # log.warning(f"Forcing disable 'CUTLASS' backend as it is not supported in hpcc platform.")
+        return False
 
     gemm_size = V.graph.sizevars.optimization_hint(m * n * k, fallback=-1)
     if gemm_size <= 0 or gemm_size < config.cutlass.cutlass_backend_min_gemm_size:

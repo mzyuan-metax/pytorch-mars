@@ -24,3 +24,14 @@
 #define CUB_V3_4_PLUS() false
 #define CUB_V3_PLUS() false
 #endif
+
+
+#if defined(USE_HPCC)
+// cub support for scan by key is added to cub 1.15
+// in https://github.com/NVIDIA/cub/pull/376
+#if CUB_VERSION >= 101500
+#define CUB_SUPPORTS_SCAN_BY_KEY() 1
+#else
+#define CUB_SUPPORTS_SCAN_BY_KEY() 0
+#endif
+#endif 

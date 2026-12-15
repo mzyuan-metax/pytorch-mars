@@ -374,7 +374,7 @@ def _cvt_e8m0_rceil_aten(inp: Tensor) -> Tensor:
     Convert float to e8m0 format with ceiling rounding and satfinite semantics.
 
     e8m0 format: 8-bit biased exponent (bias=127), no mantissa.
-    For MX format scaling, this extracts the exponent with ceiling rounding.
+    For HT format scaling, this extracts the exponent with ceiling rounding.
     Uses satfinite semantics: inf is saturated to 254 (max finite e8m0).
     Accepts float32, float16, or bfloat16 (upcasted to float32 internally).
     """

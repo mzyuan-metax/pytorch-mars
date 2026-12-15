@@ -170,6 +170,16 @@ class TORCH_API Backend : public torch::CustomClassHolder {
         c10::str("Backend ", getBackendName(), " does not support allreduce"));
   }
 
+#ifdef USE_HPCC
+ virtual c10::intrusive_ptr<Work> allreduce_sdma(
+      std::vector<at::Tensor>& /* tensors */,
+      const AllreduceOptions& /* opts */ = AllreduceOptions()) {
+    TORCH_CHECK(
+        false,
+        c10::str("Backend ", getBackendName(), " does not support allreduce_sdma"));
+  }
+#endif
+
   virtual c10::intrusive_ptr<Work> allreduce_sparse(
       std::vector<at::Tensor>& /* tensors */,
       const AllreduceOptions& /* opts */ = AllreduceOptions()) {
@@ -192,6 +202,20 @@ class TORCH_API Backend : public torch::CustomClassHolder {
             getBackendName(),
             " does not support allreduce_coalesced"));
   }
+
+#ifdef USE_HPCC
+  virtual c10::intrusive_ptr<Work> allreduce_coalesced_sdma(
+      std::vector<at::Tensor>& /* tensors */,
+      const AllreduceCoalescedOptions& /* opts */ =
+          AllreduceCoalescedOptions()) {
+    TORCH_CHECK(
+        false,
+        c10::str(
+            "Backend ",
+            getBackendName(),
+            " does not support allreduce_coalesced_sdma"));
+  }
+#endif
 
   virtual c10::intrusive_ptr<Work> reduce(
       std::vector<at::Tensor>& /* tensors */,
@@ -224,6 +248,18 @@ class TORCH_API Backend : public torch::CustomClassHolder {
             "Backend ", getBackendName(), " does not support _allgather_base"));
   }
 
+#ifdef USE_HPCC
+  virtual c10::intrusive_ptr<Work> _allgather_base_sdma(
+      at::Tensor& /* outputBuffer */,
+      at::Tensor& /* inputBuffer */,
+      const AllgatherOptions& /* opts */ = AllgatherOptions()) {
+    TORCH_CHECK(
+        false,
+        c10::str(
+            "Backend ", getBackendName(), " does not support _allgather_base_sdma"));
+  }
+#endif
+
   // This function is deprecated and will be moved out of Backend to comms:
   // * do not add dependencies on this function,
   // * do not implement it in your Backend, implement _allgather_base
@@ -254,6 +290,20 @@ class TORCH_API Backend : public torch::CustomClassHolder {
             getBackendName(),
             " does not support allgather_into_tensor_coalesced"));
   }
+
+#ifdef USE_HPCC
+  virtual c10::intrusive_ptr<Work> allgather_into_tensor_coalesced_sdma(
+      std::vector<at::Tensor>& /* outputs */,
+      std::vector<at::Tensor>& /* inputs */,
+      const AllgatherOptions& /* opts */ = AllgatherOptions()) {
+    TORCH_CHECK(
+        false,
+        c10::str(
+            "Backend ",
+            getBackendName(),
+            " does not support allgather_into_tensor_coalesced_sdma"));
+  }
+#endif
 
   virtual c10::intrusive_ptr<Work> gather(
       std::vector<std::vector<at::Tensor>>& /* outputTensors */,
@@ -295,6 +345,20 @@ class TORCH_API Backend : public torch::CustomClassHolder {
             " does not support _reduce_scatter_base"));
   }
 
+#ifdef USE_HPCC
+  virtual c10::intrusive_ptr<Work> _reduce_scatter_base_sdma(
+      at::Tensor& /* outputBuffer */,
+      at::Tensor& /* inputBuffer */,
+      const ReduceScatterOptions& /* opts */ = ReduceScatterOptions()) {
+    TORCH_CHECK(
+        false,
+        c10::str(
+            "Backend ",
+            getBackendName(),
+            " does not support _reduce_scatter_base_sdma"));
+  }
+#endif
+
   // This function is a coalesced version of `reduce_scatter_tensor` (currently
   // still named as `_reduce_scatter_base`). Each tensor in the vector
   // corresponds to an input/output of one `reduce_scatter_tensor` operation.
@@ -310,6 +374,20 @@ class TORCH_API Backend : public torch::CustomClassHolder {
             " does not support reduce_scatter_tensor_coalesced"));
   }
 
+#ifdef USE_HPCC
+  virtual c10::intrusive_ptr<Work> reduce_scatter_tensor_coalesced_sdma(
+      std::vector<at::Tensor>& /* outputs */,
+      std::vector<at::Tensor>& /* inputs */,
+      const ReduceScatterOptions& /* opts */ = ReduceScatterOptions()) {
+    TORCH_CHECK(
+        false,
+        c10::str(
+            "Backend ",
+            getBackendName(),
+            " does not support reduce_scatter_tensor_coalesced"));
+  }
+#endif
+
   virtual c10::intrusive_ptr<Work> alltoall_base(
       at::Tensor& /* outputBuffer */,
       at::Tensor& /* inputBuffer */,
@@ -321,6 +399,20 @@ class TORCH_API Backend : public torch::CustomClassHolder {
         c10::str(
             "Backend ", getBackendName(), " does not support alltoall_base"));
   }
+
+#ifdef USE_HPCC
+  virtual c10::intrusive_ptr<Work> alltoall_base_sdma(
+      at::Tensor& /* outputBuffer */,
+      at::Tensor& /* inputBuffer */,
+      std::vector<int64_t>& /* outputSplitSizes */,
+      std::vector<int64_t>& /* inputSplitSizes */,
+      const AllToAllOptions& /* opts */ = AllToAllOptions()) {
+    TORCH_CHECK(
+        false,
+        c10::str(
+            "Backend ", getBackendName(), " does not support alltoall_base_sdma"));
+  }
+#endif
 
   virtual c10::intrusive_ptr<Work> alltoall(
       std::vector<at::Tensor>& /* outputTensors */,
@@ -378,6 +470,17 @@ class TORCH_API Backend : public torch::CustomClassHolder {
         c10::str("Backend ", getBackendName(), " does not support send"));
   }
 
+#ifdef USE_HPCC
+  virtual c10::intrusive_ptr<Work> send_ext(
+      std::vector<at::Tensor>& /* tensors */,
+      int /* dstRank */,
+      int /* tag */) {
+    TORCH_CHECK(
+        false,
+        c10::str("Backend ", getBackendName(), " does not support send_ext"));
+  }
+#endif
+
   virtual c10::intrusive_ptr<Work> recv(
       std::vector<at::Tensor>& /* tensors */,
       int /* srcRank */,
@@ -386,6 +489,17 @@ class TORCH_API Backend : public torch::CustomClassHolder {
         false,
         c10::str("Backend ", getBackendName(), " does not support recv"));
   }
+
+#ifdef USE_HPCC
+virtual c10::intrusive_ptr<Work> recv_ext(
+      std::vector<at::Tensor>& /* tensors */,
+      int /* srcRank */,
+      int /* tag */) {
+    TORCH_CHECK(
+        false,
+        c10::str("Backend ", getBackendName(), " does not support recv_ext"));
+  }
+#endif
 
   virtual c10::intrusive_ptr<Work> recvAnysource(
       std::vector<at::Tensor>& /* tensors */,

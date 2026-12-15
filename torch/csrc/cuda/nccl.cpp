@@ -764,7 +764,7 @@ void all2all_single_equal_split(
   const auto* sendbuff = reinterpret_cast<const char*>(input.const_data_ptr());
   auto* recvbuff = reinterpret_cast<char*>(output.mutable_data_ptr());
   auto comm = to_nccl_comm(_comm);
-#if defined(USE_ROCM) || defined(NCCL_ALLTOALL_SUPPORTED)
+#if defined(USE_ROCM) || defined(NCCL_ALLTOALL_SUPPORTED) || defined(USE_HPCC)
   // NCCL_ALLTOALL_SUPPORTED is used so NCCL can differentiate send/recv
   // operations issued as a part of the collective (e.g. alltoall) vs those
   // inside traditional p2p operations.
@@ -790,6 +790,56 @@ void all2all_single_equal_split(
 #endif
 }
 
+#ifdef USE_HPCC
+void all2all_single_equal_split_sdma(
+    at::Tensor& input,
+    at::Tensor& output,
+    int size,
+    ncclComm_t _comm,
+    at::cuda::CUDAStream& stream) {
+#ifdef USE_NCCL
+#if defined(NCCL_MAJOR) && \
+    ((NCCL_MAJOR > 2) || ((NCCL_MAJOR == 2) && (NCCL_MINOR >= 7)))
+  using namespace torch::cuda::nccl::detail;
+
+  auto type = to_nccl_data_type(input);
+  size_t count = input.numel() / size;
+  size_t rankdiff = input.nbytes() / size;
+  const auto* sendbuff = reinterpret_cast<const char*>(input.const_data_ptr());
+  auto* recvbuff = reinterpret_cast<char*>(output.data_ptr());
+  auto comm = to_nccl_comm(_comm);
+#if defined(USE_ROCM) || defined(NCCL_ALLTOALL_SUPPORTED) || defined(USE_HPCC)
+  // NCCL_ALLTOALL_SUPPORTED is used so NCCL can differentiate send/recv
+  // operations issued as a part of the collective (e.g. alltoall) vs those
+  // inside traditional p2p operations.
+  NCCL_CHECK(hcclAllToAllExt(sendbuff, recvbuff, count, type, comm, stream));
+#else
+  int numranks = 0;
+  NCCL_CHECK(ncclCommCount(comm, &numranks));
+  NCCL_CHECK(ncclGroupStart());
+  for (const auto r : c10::irange(numranks)) {
+    if (_nccl_should_send_recv(count)) {
+      NCCL_CHECK(
+          hcclSendExt(sendbuff + r * rankdiff, count, type, r, comm, stream));
+      NCCL_CHECK(
+          hcclRecvExt(recvbuff + r * rankdiff, count, type, r, comm, stream));
+    }
+  }
+#ifndef NCCL_HAS_COMM_NONBLOCKING
+  NCCL_CHECK(ncclGroupEnd());
+#else
+  NCCL_CHECK_TIMEOUT(ncclGroupEnd(), _comm);
+#endif
+#endif
+#else
+  TORCH_CHECK(false, "all2all is only supported for NCCL lib version >= 2.7.0");
+#endif
+#else
+  TORCH_CHECK(false, "PyTorch built without NCCL support");
+#endif
+}
+#endif
+
 void all2all_single_unequal_split(
     void* sendbuff,
     const size_t* sendcounts,
@@ -806,7 +856,7 @@ void all2all_single_unequal_split(
 
   auto type = to_nccl_data_type(_type);
   auto comm = to_nccl_comm(_comm);
-#if defined(USE_ROCM) || defined(NCCL_ALLTOALLV_SUPPORTED)
+#if defined(USE_ROCM) || defined(NCCL_ALLTOALLV_SUPPORTED) || defined(USE_HPCC)
   // NCCL_ALLTOALLV_SUPPORTED is used so NCCL can differentiate send/recv
   // operations issued as a part of the collective (e.g. alltoallv) vs those
   // inside traditional p2p operations.
@@ -850,6 +900,78 @@ void all2all_single_unequal_split(
   TORCH_CHECK(false, "PyTorch built without NCCL support");
 #endif
 }
+
+#ifdef USE_HPCC
+void all2all_single_unequal_split_sdma(
+    void* sendbuff,
+    const size_t* sendcounts,
+    const size_t* senddispls,
+    void* recvbuff,
+    const size_t* recvcounts,
+    const size_t* recvdispls,
+    size_t size,
+    c10::ScalarType _type,
+    ncclComm_t _comm,
+    at::cuda::CUDAStream& stream) {
+#ifdef USE_NCCL
+#if defined(NCCL_MAJOR) && \
+    ((NCCL_MAJOR > 2) || ((NCCL_MAJOR == 2) && (NCCL_MINOR >= 7)))
+  using namespace torch::cuda::nccl::detail;
+
+  auto type = to_nccl_data_type(_type);
+  auto comm = to_nccl_comm(_comm);
+#if defined(USE_ROCM) || defined(NCCL_ALLTOALLV_SUPPORTED) || defined(USE_HPCC)
+  // NCCL_ALLTOALLV_SUPPORTED is used so NCCL can differentiate send/recv
+  // operations issued as a part of the collective (e.g. alltoallv) vs those
+  // inside traditional p2p operations.
+  NCCL_CHECK(hcclAllToAllvExt(
+      sendbuff,
+      sendcounts,
+      senddispls,
+      recvbuff,
+      recvcounts,
+      recvdispls,
+      type,
+      comm,
+      stream.stream()));
+#else
+  int numranks = 0;
+  NCCL_CHECK(ncclCommCount(comm, &numranks));
+  NCCL_CHECK(ncclGroupStart());
+  for (const auto r : c10::irange(numranks)) {
+    if (_nccl_should_send_recv(sendcounts[r])) {
+      NCCL_CHECK(hcclSendExt(
+          ((char*)sendbuff) + senddispls[r] * size,
+          sendcounts[r],
+          type,
+          r,
+          comm,
+          stream));
+    }
+    if (_nccl_should_send_recv(recvcounts[r])) {
+      NCCL_CHECK(hcclRecvExt(
+          ((char*)recvbuff) + recvdispls[r] * size,
+          recvcounts[r],
+          type,
+          r,
+          comm,
+          stream));
+    }
+  }
+#ifndef NCCL_HAS_COMM_NONBLOCKING
+  NCCL_CHECK(ncclGroupEnd());
+#else
+  NCCL_CHECK_TIMEOUT(ncclGroupEnd(), _comm);
+#endif
+#endif
+#else
+  TORCH_CHECK(false, "all2all is only supported for NCCL lib version >= 2.7.0");
+#endif
+#else
+  TORCH_CHECK(false, "PyTorch built without NCCL support");
+#endif
+}
+#endif
 
 void all2all(
     std::vector<at::Tensor>& outputTensors,
@@ -911,6 +1033,44 @@ void send(
 #endif
 }
 
+#ifdef USE_HPCC
+void send_ext(
+    const at::Tensor& input,
+    ncclComm_t comm,
+    at::cuda::CUDAStream stream,
+    int dst) {
+#ifdef USE_NCCL
+#if defined(NCCL_MAJOR) && \
+    ((NCCL_MAJOR > 2) || ((NCCL_MAJOR == 2) && (NCCL_MINOR >= 7)))
+  using namespace torch::cuda::nccl::detail;
+#ifndef NCCL_HAS_COMM_NONBLOCKING
+  NCCL_CHECK(hcclSendExt(
+      input.data_ptr(),
+      input.numel(),
+      to_nccl_data_type(input),
+      dst,
+      to_nccl_comm(comm),
+      stream.stream()));
+#else
+  NCCL_CHECK_TIMEOUT(
+      hcclSendExt(
+          input.data_ptr(),
+          input.numel(),
+          to_nccl_data_type(input),
+          dst,
+          to_nccl_comm(comm),
+          stream.stream()),
+      comm);
+#endif
+#else
+  TORCH_CHECK(false, "Send is only supported for NCCL lib version >= 2.7.0");
+#endif
+#else
+  TORCH_CHECK(false, "PyTorch built without NCCL support");
+#endif
+}
+#endif
+
 void recv(
     at::Tensor& output,
     ncclComm_t comm,
@@ -931,6 +1091,44 @@ void recv(
   TORCH_CHECK(false, "PyTorch built without NCCL support");
 #endif
 }
+
+#ifdef USE_HPCC
+void recv_ext(
+    at::Tensor& output,
+    ncclComm_t comm,
+    at::cuda::CUDAStream stream,
+    int src) {
+#ifdef USE_NCCL
+#if defined(NCCL_MAJOR) && \
+    ((NCCL_MAJOR > 2) || ((NCCL_MAJOR == 2) && (NCCL_MINOR >= 7)))
+  using namespace torch::cuda::nccl::detail;
+#ifndef NCCL_HAS_COMM_NONBLOCKING
+  NCCL_CHECK(hcclRecvExt(
+      output.data_ptr(),
+      output.numel(),
+      to_nccl_data_type(output),
+      src,
+      to_nccl_comm(comm),
+      stream.stream()));
+#else
+  NCCL_CHECK_TIMEOUT(
+      hcclRecvExt(
+          output.data_ptr(),
+          output.numel(),
+          to_nccl_data_type(output),
+          src,
+          to_nccl_comm(comm),
+          stream.stream()),
+      comm);
+#endif
+#else
+  TORCH_CHECK(false, "Recv is only supported for NCCL lib version >= 2.7.0");
+#endif
+#else
+  TORCH_CHECK(false, "PyTorch built without NCCL support");
+#endif
+}
+#endif
 
 void gather(
     const at::Tensor& inputs,

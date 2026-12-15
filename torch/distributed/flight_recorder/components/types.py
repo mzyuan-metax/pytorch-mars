@@ -425,7 +425,7 @@ class Op:
             "gloo",
             "rccl",
             "rcclx",
-            "mccl",
+            "hccl",
             "hccl",
         }
         if comm_lib_backend not in _SUPPORTED_BACKENDS:

@@ -1505,7 +1505,7 @@ inline Vectorized<T> flip(const Vectorized<T>& data) {
 // `ld_src` is the leading dimension of `src` and `ld_dst` is the leading
 // dimension of `dst`.
 template <typename T>
-inline void transpose_mxn(
+inline void transpose_htn(
     const T* src,
     int64_t ld_src,
     T* dst,
@@ -1520,12 +1520,12 @@ inline void transpose_mxn(
 }
 
 template <typename T, int M, int N>
-inline void transpose_mxn(
+inline void transpose_htn(
     const T* src,
     int64_t ld_src,
     T* dst,
     int64_t ld_dst) {
-  transpose_mxn<T>(src, ld_src, dst, ld_dst, M, N);
+  transpose_htn<T>(src, ld_src, dst, ld_dst, M, N);
 }
 
 inline std::ostream& operator<<(std::ostream& stream, const c10::qint32& val) {

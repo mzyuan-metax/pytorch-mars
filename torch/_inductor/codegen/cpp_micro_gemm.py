@@ -2182,7 +2182,7 @@ def create_micro_gemm(
                 # Criteria on the ranking of configurations
                 # 1. ISA: AMX > VNNI > VEC
                 # 2. Dividable by block sizes (block_m, block_n, block_k)
-                # 3. Number of mxn blocks is large enough to occupy all the threads
+                # 3. Number of htn blocks is large enough to occupy all the threads
                 # 4. Register blocks are larger
                 isa_score = 0
                 if config.vec_isa_cls == VecAMX:
@@ -2198,10 +2198,10 @@ def create_micro_gemm(
                     dividable_score += 1
                 occupancy_score = 0
                 n_blocks = (n + block_n - 1) // block_n
-                total_mxn_blocks = n_blocks * ((m + block_m - 1) // block_m)
+                total_htn_blocks = n_blocks * ((m + block_m - 1) // block_m)
                 if n_blocks >= num_threads:
                     occupancy_score += 1
-                if total_mxn_blocks >= num_threads:
+                if total_htn_blocks >= num_threads:
                     occupancy_score += 1
                 register_bytes = (
                     block_m * block_n * config.compute_dtype.itemsize
@@ -2209,7 +2209,7 @@ def create_micro_gemm(
                     * config.input_dtype.itemsize
                 )
                 size_score = register_bytes
-                # if number of mxn blocks can not occupy all the threads,
+                # if number of htn blocks can not occupy all the threads,
                 # we favor smaller register blocks.
                 if occupancy_score == 0:
                     size_score = 0 - register_bytes

@@ -70,7 +70,7 @@ endif()
 message(STATUS "PyTorch: CUDA detected: " ${CUDA_VERSION})
 message(STATUS "PyTorch: CUDA nvcc is: " ${CUDA_NVCC_EXECUTABLE})
 message(STATUS "PyTorch: CUDA toolkit directory: " ${CUDA_TOOLKIT_ROOT_DIR})
-if(CUDA_VERSION VERSION_LESS 12.1)
+if(CUDA_VERSION VERSION_LESS 12.1 AND NOT USE_HPCC)
   message(FATAL_ERROR "PyTorch requires CUDA 12.1 or above.")
 endif()
 
@@ -97,16 +97,20 @@ if(CUDA_FOUND)
     "}\n"
     )
   if(NOT CMAKE_CROSSCOMPILING)
-    try_run(run_result compile_result ${PROJECT_RANDOM_BINARY_DIR} ${file}
-      CMAKE_FLAGS "-DINCLUDE_DIRECTORIES=${CUDA_INCLUDE_DIRS}"
-      LINK_LIBRARIES ${CUDA_LIBRARIES}
-      RUN_OUTPUT_VARIABLE cuda_version_from_header
-      COMPILE_OUTPUT_VARIABLE output_var
-      )
-    if(NOT compile_result)
-      message(FATAL_ERROR "PyTorch: Couldn't determine version from header: " ${output_var})
+    if (NOT USE_HPCC)
+      try_run(run_result compile_result ${PROJECT_RANDOM_BINARY_DIR} ${file}
+        CMAKE_FLAGS "-DINCLUDE_DIRECTORIES=${CUDA_INCLUDE_DIRS}"
+        LINK_LIBRARIES ${CUDA_LIBRARIES}
+        RUN_OUTPUT_VARIABLE cuda_version_from_header
+        COMPILE_OUTPUT_VARIABLE output_var
+        )
+      if(NOT compile_result)
+        message(FATAL_ERROR "PyTorch: Couldn't determine version from header: " ${output_var})
+      endif()
+    else()
+      set(cuda_version_from_header ${CUDA_VERSION_STRING})
+      message(STATUS "Caffe2: Header version now is: " ${cuda_version_from_header})
     endif()
-    message(STATUS "PyTorch: Header version is: " ${cuda_version_from_header})
     if(NOT cuda_version_from_header STREQUAL ${CUDA_VERSION_STRING})
       # Force CUDA to be processed for again next time
       # TODO: I'm not sure if this counts as an implementation detail of
@@ -123,6 +127,42 @@ if(CUDA_FOUND)
         "Perhaps, try re-running this command again with PATH=${CUDA_TOOLKIT_ROOT_DIR}/bin:$PATH.  "
         "See above log messages for more diagnostics, and see https://github.com/pytorch/pytorch/issues/8092 for more details.")
     endif()
+  endif()
+endif()
+
+# set HPCC_VERSION
+if(USE_HPCC)
+  if(DEFINED ENV{HPCC_VERSION})
+      set(HPCC_VERSION $ENV{HPCC_VERSION})
+      message(STATUS "Using HPCC_VERSION from environment variable: ${HPCC_VERSION}")
+  else()
+      if(DEFINED ENV{HPCC_PATH})
+        if(EXISTS "$ENV{HPCC_PATH}")
+          if(EXISTS "$ENV{HPCC_PATH}/Version.txt")
+              file(READ "$ENV{HPCC_PATH}/Version.txt" VERSION_FILE_CONTENT)
+              # The format of ${HPCC_PATH}/Version.txt should be "Version:xxx"
+              string(REGEX MATCH "Version:([^\n]+)" _ ${VERSION_FILE_CONTENT})
+              if(CMAKE_MATCH_1)
+                  set(HPCC_VERSION ${CMAKE_MATCH_1})
+                  message(STATUS "Found version in version.txt: ${HPCC_VERSION}")
+              else()
+                  message(WARNING "$ENV{HPCC_PATH}/Version.txt does not contain valid Version: information")
+              endif()
+          else()
+              message(WARNING "Version.txt not found in $ENV{HPCC_PATH}")
+          endif()
+        else()
+            message(WARNING "Directory $ENV{HPCC_PATH} does not exist")
+        endif()
+      else()
+          message(WARNING "Neither HPCC_VERSION nor HPCC_PATH environment variables are defined")
+      endif()
+  endif()
+
+  if(DEFINED HPCC_VERSION)
+      message(STATUS "Final HPCC_VERSION value: ${HPCC_VERSION}")
+  else()
+      message(WARNING "HPCC_VERSION variable was not set")
   endif()
 endif()
 
@@ -203,8 +243,10 @@ if(CAFFE2_USE_CUDNN)
       "Cannot find cuDNN library. Turning the option off")
     set(CAFFE2_USE_CUDNN OFF)
   else()
-    if(CUDNN_VERSION VERSION_LESS "8.1.0")
-      message(FATAL_ERROR "PyTorch requires cuDNN 8.1 and above.")
+    if(NOT USE_HPCC)
+      if(CUDNN_VERSION VERSION_LESS "8.1.0")
+        message(FATAL_ERROR "PyTorch requires cuDNN 8.1 and above.")
+      endif()
     endif()
   endif()
 
@@ -386,6 +428,25 @@ list(APPEND CUDA_NVCC_FLAGS "--expt-relaxed-constexpr")
 
 # Set expt-extended-lambda to support lambda on device
 list(APPEND CUDA_NVCC_FLAGS "--expt-extended-lambda")
+
+if(USE_HPCC)
+  list(APPEND CUDA_NVCC_FLAGS "-mllvm" "-enable-misched=true")
+  list(APPEND CUDA_NVCC_FLAGS "-mllvm" "-htgpu-disable-bsm-offset=1")
+  list(APPEND CUDA_NVCC_FLAGS "-mllvm" "-htgpu-inlinescope=2")
+  list(APPEND CUDA_NVCC_FLAGS "-mllvm" "-htgpu-hoist-arrive=true")
+  list(APPEND CUDA_NVCC_FLAGS "-D__FAST_BLOCK_RED__")
+  list(APPEND CUDA_NVCC_FLAGS "-compress")
+  if(DEFINED ENV{PYTORCH_KEEP_IR_BYTECODE})
+    message(STATUS "HPCC_KEEP_IR_BYTECODE ON")
+    list(APPEND CUDA_NVCC_FLAGS "-aop")
+    list(APPEND CUDA_NVCC_FLAGS "--keep")
+    list(APPEND CUDA_NVCC_FLAGS "--save-temps")
+    list(APPEND CUDA_NVCC_FLAGS "-lineinfo")
+  endif()
+  if(DEFINED ENV{PYTORCH_ADDITION_KERNEL_INFO})
+    list(APPEND CUDA_NVCC_FLAGS "--addition-kernel-info")
+  endif()
+endif()
 
 foreach(FLAG ${CUDA_NVCC_FLAGS})
   string(FIND "${FLAG}" " " flag_space_position)

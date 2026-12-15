@@ -227,6 +227,34 @@ TORCH_API void record_kernel_function_dtype(std::string name);
   AT_DISPATCH_CASE(SCALARTYPE1, __VA_ARGS__)                                \
   AT_DISPATCH_CASE(SCALARTYPE2, __VA_ARGS__)
 
+#ifdef USE_HPCC
+
+#define AT_DISPATCH_FLOATING_TYPES_AND2_DOUBLE_SPECIAL(             \
+    SCALARTYPE1, SCALARTYPE2, TYPE, NAME, NORMAL_FUNC, DOUBLE_FUNC) \
+  AT_DISPATCH_SWITCH(                                               \
+      TYPE,                                                         \
+      NAME,                                                         \
+      AT_DISPATCH_CASE(at::ScalarType::Float, NORMAL_FUNC)          \
+      AT_DISPATCH_CASE(at::ScalarType::Double, DOUBLE_FUNC)         \
+      AT_DISPATCH_CASE(SCALARTYPE1, NORMAL_FUNC)                    \
+      AT_DISPATCH_CASE(SCALARTYPE2, NORMAL_FUNC))
+
+#define AT_DISPATCH_ALL_TYPES_AND_COMPLEX_AND4_OPT_TYPE(                                   \
+    SCALARTYPE1, SCALARTYPE2, SCALARTYPE3, SCALARTYPE4, TYPE, NAME, NORMAL_FUNC, OPT_FUNC) \
+    AT_DISPATCH_SWITCH(                                                                    \
+      TYPE,                                                                                \
+      NAME,                                                                                \
+      AT_DISPATCH_CASE(SCALARTYPE1, NORMAL_FUNC)                                           \
+      AT_DISPATCH_CASE(SCALARTYPE2, OPT_FUNC)                                              \
+      AT_DISPATCH_CASE(SCALARTYPE3, OPT_FUNC)                                              \
+      AT_DISPATCH_CASE(SCALARTYPE4, NORMAL_FUNC)                                           \
+      AT_DISPATCH_CASE_COMPLEX_TYPES(NORMAL_FUNC)                                          \
+      AT_DISPATCH_CASE_INTEGRAL_TYPES(NORMAL_FUNC)                                         \
+      AT_DISPATCH_CASE(at::ScalarType::Double, NORMAL_FUNC)                                \
+      AT_DISPATCH_CASE(at::ScalarType::Float, OPT_FUNC))
+
+#endif
+
 #define AT_DISPATCH_FLOATING_TYPES_AND2(       \
     SCALARTYPE1, SCALARTYPE2, TYPE, NAME, ...) \
   AT_DISPATCH_SWITCH(                          \

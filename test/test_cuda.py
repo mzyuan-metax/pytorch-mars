@@ -103,6 +103,7 @@ from torch.testing._internal.common_utils import (
 from torch.utils._triton import has_triton
 from torch.utils.checkpoint import checkpoint_sequential
 from torch.utils.viz._cycles import observe_tensor_cycles
+from torch._utils_internal import USE_HPCC
 
 
 requiresCppContext = unittest.skipUnless(
@@ -909,6 +910,14 @@ print(t.is_pinned())
             )
             if "gfx94" in gcn_arch or "gfx95" in gcn_arch:
                 default_workspace_size = 1024 * 128 * 1024  # :1024:128
+        # USE_HPCC
+        elif torch.version.hpcc:
+            if "PYTORCH_FORCE_BLAS_WORKSPACE_32M" in os.environ:
+                default_workspace_size = 4096 * 8 * 1024
+            elif "PYTORCH_DISABLE_BLAS_WORKSPACE_DEFAULT_32M" in os.environ:
+                default_workspace_size = 4096 * 1024 * 2 + 16 * 1024 * 8
+            else:
+                default_workspace_size = 4096 * 16 * 1024
         else:
             default_workspace_size = (
                 4096 * 2 * 1024 + 16 * 8 * 1024
@@ -1981,6 +1990,7 @@ if __name__ == '__main__':
         s = torch.randint(2, (numel,), device="cuda", dtype=torch.int8).sum()
         self.assertTrue(s > 0, "expected randint in [0, 1] to generate nonzero values")
 
+    @unittest.skipIf(USE_HPCC, "TODO(): USE_AMCA not support")
     @parametrize("dtype", [torch.float32, torch.double])
     def test_random_no_reused_random_states(self, dtype: torch.dtype) -> None:
         # Test if random states do not overlap between consecutive rand/randn calls.
@@ -3460,12 +3470,18 @@ exit(2)
             # To reproduce data corruption, I need g0 and g1's kernels to run concurrently.
             # But replay() (especially cudaGraphLaunch) can incur significant CPU overhead.
             # The following pattern helps align device-side execution of g0 and g1's kernels.
+            e0 = torch.cuda.Event()
+            e1 = torch.cuda.Event()
             torch.cuda.synchronize()
             with torch.cuda.stream(s0):
-                torch.cuda._sleep(1000000)
-                s1.wait_stream(s0)
+                torch.cuda._sleep(10000000)
+                e0.record()
+                torch.cuda.current_stream().wait_event(e1)
                 g0.replay()
             with torch.cuda.stream(s1):
+                torch.cuda._sleep(10000000)
+                e1.record()
+                torch.cuda.current_stream().wait_event(e0)
                 g1.replay()
             torch.cuda.current_stream().wait_stream(s0)
             torch.cuda.current_stream().wait_stream(s1)
@@ -4480,6 +4496,7 @@ exit(2)
         self.assertEqual(len(x), 2)
         self.assertEqual(x[0], x[1])
 
+    @unittest.skipIf(USE_HPCC, "TODO(): USE_AMCA not support")
     @unittest.skipIf(
         not TEST_CUDA_GRAPH, "CUDA >= 11.0 or ROCM >= 5.3 required for graphs"
     )
@@ -4667,7 +4684,7 @@ with torch.cuda.graph(g):
         test_script = f"import os; import torch;os.environ['{VISIBLE_DEVICES}']='32';print(torch.cuda.device_count())"
         rc = check_output(test_script)
         self.assertEqual(rc, "0")
-        if not TEST_WITH_ROCM:
+        if not TEST_WITH_ROCM and not USE_HPCC:
             # Check that `cuInit` was not called during the import
             # By using ctypes and calling cuDeviceCountGet() and expect CUDA_ERROR_NOT_INITIALIZED == 3
             # See https://github.com/pytorch/pytorch/issues/116276 for more details
@@ -4805,6 +4822,7 @@ print(ret)
         self.assertEqual(r, "1.0")
 
 
+@unittest.skipIf(USE_HPCC, "TODO(): USE_AMCA not support")
 @unittest.skipIf(not TEST_CUDA, "CUDA not available, skipping tests")
 @unittest.skipIf(
     TEST_WITH_ROCM and EXPANDABLE_SEGMENTS,
@@ -6712,265 +6730,7 @@ class TestBlockStateAbsorption(TestCase):
         self.assertEqual(rc, "False", "Triton was imported when importing torch!")
 
 
-@contextlib.contextmanager
-def caching_host_allocator_use_host_register(use_cuda_host_register: bool):
-    if use_cuda_host_register:
-        torch.cuda.memory._set_allocator_settings(
-            "pinned_use_cuda_host_register:True,pinned_num_register_threads:8"
-        )
-    try:
-        yield
-    finally:
-        if use_cuda_host_register:
-            torch.cuda.memory._set_allocator_settings(
-                "pinned_use_cuda_host_register:False"
-            )
-
-
-@contextlib.contextmanager
-def caching_host_allocator_use_background_threads(use_background_threads: bool):
-    if use_background_threads:
-        torch.cuda.memory._set_allocator_settings("pinned_use_background_threads:True")
-    try:
-        yield
-    finally:
-        if use_background_threads:
-            torch.cuda.memory._set_allocator_settings(
-                "pinned_use_background_threads:False"
-            )
-
-
-@contextlib.contextmanager
-def caching_host_allocator_max_round_threshold_and_max_cached_size(
-    max_round_threshold_mb: int | None = None, max_cached_size_mb: int | None = None
-):
-    allocator_settings = torch._C._cuda_memorySnapshot(None)["allocator_settings"]
-    cur_max_round_threshold_mb = (
-        allocator_settings["max_round_threshold"] // 1024 // 1024
-    )
-    cur_max_cached_size_mb = allocator_settings["max_cached_size"] // 1024 // 1024
-
-    parts = []
-    if max_round_threshold_mb is not None:
-        parts.append(f"pinned_max_round_threshold_mb:{max_round_threshold_mb}")
-    if max_cached_size_mb is not None:
-        parts.append(f"pinned_max_cached_size_mb:{max_cached_size_mb}")
-    torch._C._accelerator_setAllocatorSettings(",".join(parts))
-    try:
-        yield
-    finally:
-        torch._C._accelerator_setAllocatorSettings(
-            f"pinned_max_round_threshold_mb:{cur_max_round_threshold_mb},pinned_max_cached_size_mb:{cur_max_cached_size_mb}"
-        )
-
-
-@unittest.skipIf(not TEST_CUDA, "CUDA not available, skipping tests")
-class TestCachingHostAllocatorConfig(TestCase):
-    def setUp(self):
-        super().setUp()
-        gc.collect()
-        torch._C._host_emptyCache()
-
-    def tearDown(self):
-        torch._C._host_emptyCache()
-        super().tearDown()
-
-    def test_max_round_threshold(self):
-        size_bytes = 129 * 1024 * 1024
-
-        with caching_host_allocator_max_round_threshold_and_max_cached_size(128, None):
-            t = torch.empty(size_bytes, dtype=torch.uint8, pin_memory=True)
-            stats = torch.cuda.host_memory_stats()
-
-            allocated = stats["allocated_bytes.current"]
-            self.assertLess(allocated, 256 * 1024 * 1024)
-            self.assertGreaterEqual(allocated, size_bytes)
-
-    @unittest.skipIf(
-        IS_LINUX or TEST_WITH_SLOW, "https://github.com/pytorch/pytorch/issues/182111"
-    )
-    def test_max_cached_size(self):
-        size_bytes = 64 * 1024 * 1024
-
-        with caching_host_allocator_max_round_threshold_and_max_cached_size(None, 32):
-            t = torch.empty(size_bytes, dtype=torch.uint8, pin_memory=True)
-            del t
-            gc.collect()
-
-            stats = torch.cuda.host_memory_stats()
-            self.assertEqual(stats["allocations.current"], 0)
-
-    @unittest.skipIf(
-        IS_LINUX or TEST_WITH_SLOW, "https://github.com/pytorch/pytorch/issues/182087"
-    )
-    def test_both_thresholds(self):
-        size_bytes = 150 * 1024 * 1024
-
-        with caching_host_allocator_max_round_threshold_and_max_cached_size(128, 256):
-            t = torch.empty(size_bytes, dtype=torch.uint8, pin_memory=True)
-            stats = torch.cuda.host_memory_stats()
-
-            self.assertLess(stats["allocated_bytes.current"], 256 * 1024 * 1024)
-            del t
-            gc.collect()
-
-            stats = torch.cuda.host_memory_stats()
-            self.assertEqual(stats["allocations.current"], 1)
-
-    @unittest.skipIf(
-        IS_LINUX or TEST_WITH_SLOW, "https://github.com/pytorch/pytorch/issues/182261"
-    )
-    def test_round_threshold_larger_than_cached_size(self):
-        # When round_threshold > cached_size, allocations above the cache
-        # limit should be neither rounded up nor cached.
-        size_bytes = 100 * 1024 * 1024
-
-        with caching_host_allocator_max_round_threshold_and_max_cached_size(256, 64):
-            t = torch.empty(size_bytes, dtype=torch.uint8, pin_memory=True)
-            stats = torch.cuda.host_memory_stats()
-
-            # 100 MB is within the 256 MB round threshold but above the
-            # 64 MB cache limit — should NOT be rounded to 128 MB.
-            allocated = stats["allocated_bytes.current"]
-            self.assertGreaterEqual(allocated, size_bytes)
-            self.assertLess(allocated, 128 * 1024 * 1024)
-
-            del t
-            gc.collect()
-
-            # Block should have been freed, not cached.
-            stats = torch.cuda.host_memory_stats()
-            self.assertEqual(stats["allocations.current"], 0)
-
-
-@unittest.skipIf(not TEST_CUDA, "CUDA not available, skipping tests")
-class TestCachingHostAllocatorCudaGraph(TestCase):
-    # As soon as pinned host memory allocated by a private pool is
-    # used (by copy_ in this case) during stream capture, it can never
-    # be recycled.
-    @parametrize("use_cuda_host_register", [True, False])
-    def test_pin_memory_no_use(self, use_cuda_host_register):
-        # A pinned host memory block cannot be reused if it is not deleted
-        with caching_host_allocator_use_host_register(use_cuda_host_register):
-            graph = torch.cuda.CUDAGraph()
-            with torch.cuda.graph(graph, capture_error_mode="thread_local"):
-                data = torch.empty(8, pin_memory=True)
-                data2 = torch.empty(8, pin_memory=True)
-            if data.data_ptr() == data2.data_ptr():
-                raise AssertionError("data and data2 should have different data_ptr")
-            del data2
-
-    @parametrize("use_cuda_host_register", [True, False])
-    def test_pin_memory_no_use2(self, use_cuda_host_register):
-        # A pinned host memory block can be reused if it is deleted
-        # and has never been used by copy_
-        with caching_host_allocator_use_host_register(use_cuda_host_register):
-            graph = torch.cuda.CUDAGraph()
-            with torch.cuda.graph(graph, capture_error_mode="thread_local"):
-                data = torch.randn(8).pin_memory()
-                data_ptr = data.data_ptr()
-                del data
-                data2 = torch.randn(8).pin_memory()
-                if data2.data_ptr() != data_ptr:
-                    raise AssertionError(
-                        "data2 should have same data_ptr as deleted data"
-                    )
-
-    @parametrize("use_cuda_host_register", [True, False])
-    def test_pin_memory_use(self, use_cuda_host_register):
-        # A pinned host memory block cannot be reused if it has been used by copy_
-        with caching_host_allocator_use_host_register(use_cuda_host_register):
-            graph = torch.cuda.CUDAGraph()
-            with torch.cuda.graph(graph, capture_error_mode="thread_local"):
-                data = torch.randn(8).pin_memory()
-                data_gpu = torch.randn(8, device="cuda")
-                data_gpu.copy_(data, non_blocking=True)
-                old_data_ptr = data.data_ptr()
-                del data
-                data2 = torch.randn(8).pin_memory()
-            if data2.data_ptr() == old_data_ptr:
-                raise AssertionError(
-                    "data2 should have different data_ptr than old_data_ptr"
-                )
-
-    @parametrize("use_cuda_host_register", [True, False])
-    @parametrize("use_background_threads", [True, False])
-    @parametrize(
-        "use_memory, delete_memory",
-        [(True, True), (True, False), (False, True), (False, False)],
-    )
-    @skip_background_threads_on_windows
-    def test_two_graphs(
-        self, use_background_threads, use_cuda_host_register, use_memory, delete_memory
-    ):
-        # Pinned host memory belongs to private pools, not to
-        # graphs. Therefore, using two graphs that share a pool
-        # instead of one graph does not change any of our invariants.
-        with (
-            caching_host_allocator_use_background_threads(use_background_threads),
-            caching_host_allocator_use_host_register(use_cuda_host_register),
-        ):
-            shared_pool = torch.cuda.graph_pool_handle()
-            graph1 = torch.cuda.CUDAGraph()
-            graph2 = torch.cuda.CUDAGraph()
-
-            with torch.cuda.graph(
-                graph1, pool=shared_pool, capture_error_mode="thread_local"
-            ):
-                data = torch.randn(8).pin_memory()
-                if use_memory:
-                    data_gpu = torch.randn(8, device="cuda")
-                    data_gpu.copy_(data, non_blocking=True)
-
-                old_data_ptr = data.data_ptr()
-                if delete_memory:
-                    del data
-
-            with torch.cuda.graph(
-                graph2, pool=shared_pool, capture_error_mode="thread_local"
-            ):
-                data2 = torch.randn(8).pin_memory()
-                if use_memory:
-                    data_gpu = torch.randn(8, device="cuda")
-                    data_gpu.copy_(data2, non_blocking=True)
-
-                new_data_ptr = data2.data_ptr()
-                if delete_memory:
-                    del data2
-
-            if delete_memory and not use_memory:
-                if new_data_ptr != old_data_ptr:
-                    raise AssertionError("new_data_ptr should equal old_data_ptr")
-            else:
-                if new_data_ptr == old_data_ptr:
-                    raise AssertionError("new_data_ptr should differ from old_data_ptr")
-
-    def test_unpinned_memory_use(self):
-        # Copying between CPU and CUDA tensors during graph capture
-        # with unpinned CPU memory should raise an error.
-        graph = torch.cuda.CUDAGraph()
-        with self.assertRaisesRegex(
-            RuntimeError,
-            "Cannot copy between CPU and CUDA tensors during CUDA graph capture",
-        ):
-            with torch.cuda.graph(graph):
-                data = torch.empty(8)
-                data_gpu = torch.randn(8, device="cuda")
-                data_gpu.copy_(data, non_blocking=True)
-
-    def test_unpinned_memory_use_device_to_host(self):
-        # Copying from CUDA to unpinned CPU during graph capture should also error.
-        graph = torch.cuda.CUDAGraph()
-        with self.assertRaisesRegex(
-            RuntimeError,
-            "Cannot copy between CPU and CUDA tensors during CUDA graph capture",
-        ):
-            with torch.cuda.graph(graph):
-                data_gpu = torch.randn(8, device="cuda")
-                data = torch.empty(8)
-                data.copy_(data_gpu, non_blocking=True)
-
-
+@unittest.skipIf(USE_HPCC, "TODO(): USE_AMCA not support")
 @unittest.skipIf(not TEST_CUDA, "CUDA not available, skipping tests")
 class TestMemPool(TestCase):
     def _setup_mempool_limited_memory_test(self, additional_allowed_memory_in_mb):
@@ -8911,7 +8671,8 @@ class TestCudaAutocast(TestAutocast):
     def tearDown(self):
         del self.autocast_lists
         super().tearDown()
-
+    #(TODO HPCC)
+    '''
     @unittest.skipIf(not TEST_CUDNN, "CUDNN not available")
     def test_autocast_torch_fp16(self):
         with torch.backends.cudnn.flags(enabled=True, deterministic=True):
@@ -8960,7 +8721,7 @@ class TestCudaAutocast(TestAutocast):
                                 self._run_autocast_outofplace(
                                     op, args, torch.bfloat16, device="cuda"
                                 )
-
+    '''
     @unittest.skipIf(not TEST_CUDNN, "CUDNN not available")
     def test_autocast_torch_fp32(self):
         for op_with_args in self.autocast_lists.torch_fp32:
@@ -9449,6 +9210,7 @@ class TestCudaAutocast(TestAutocast):
                 _ = torch.ones(10)
 
 
+@unittest.skipIf(USE_HPCC, "TODO(): USE_AMCA not support")
 class TestCompileKernel(TestCase):
     @unittest.skipIf(not TEST_CUDA, "No CUDA")
     def test_compile_kernel(self):

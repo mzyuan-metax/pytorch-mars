@@ -254,7 +254,22 @@ Tensor _to_copy(
   // memory_format is handled separately due to MemoryFormat::Preserve logic
   options = self.options().merge_in(options).memory_format(std::nullopt);
   auto memory_format = optional_memory_format.value_or(MemoryFormat::Preserve);
-
+#ifdef USE_HPCC
+  auto default_nchw = at::hpcc::get_hpcc_default_nchw_memory_format();
+  auto default_ndhwc = at::hpcc::get_hpcc_default_ndhwc_memory_format();
+  auto default_nlc = at::hpcc::get_hpcc_default_nlc_memory_format();
+  bool channels_last_1d = false;
+  if ((options.layout() == c10::kStrided) && self.is_contiguous() && self.is_cpu() && options.device().is_cuda()
+        && self.dim() >= 3 && self.size(1) > 1) {
+    if (!default_nchw && self.dim() == 4) {
+      memory_format = MemoryFormat::ChannelsLast;
+    } else if (default_ndhwc && self.dim() == 5) {
+      memory_format = MemoryFormat::ChannelsLast3d;
+    } else if (default_nlc && self.dim() == 3) {
+      channels_last_1d = true;
+    }
+  }
+#endif // USE_HPCC
   // TODO: Use the dispatcher for this.
   // Currently there are unenumerated extensibility issues preventing this.
   if (self.layout() == kSparse) {
@@ -357,8 +372,24 @@ Tensor _to_copy(
           r.copy_(self, non_blocking);
           set_quantizer_(r, quantizer);
         } else {
-          r = at::empty_strided(
-              self.sizes(), self.strides(), options.pinned_memory(pin_out));
+#ifdef USE_HPCC
+          if (channels_last_1d) {
+            int64_t self_1 = self.size(1);
+            int64_t self_2 = self.size(2);
+            r = at::empty_strided(
+              self.sizes(),
+              self.strides(),
+              options.pinned_memory(pin_out));
+            r.as_strided_(self.sizes(), {self_1 * self_2, 1, self_1});
+          } else {
+#endif // USE_HPCC
+            r = at::empty_strided(
+                self.sizes(),
+                self.strides(),
+                options.pinned_memory(pin_out));
+#ifdef USE_HPCC
+          }
+#endif // USE_HPCC
           r.copy_(self, non_blocking);
         }
         return r;

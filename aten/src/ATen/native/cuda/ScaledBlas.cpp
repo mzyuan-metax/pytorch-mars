@@ -70,6 +70,9 @@ namespace at::native {
 namespace{
 
 bool _scaled_mm_allowed_device(bool sm90_only=false, bool sm100_only=false) {
+#ifdef USE_HPCC
+  return true;
+#endif
 #ifdef USE_ROCM
     static const std::vector<std::string> archs = {
         "gfx942",

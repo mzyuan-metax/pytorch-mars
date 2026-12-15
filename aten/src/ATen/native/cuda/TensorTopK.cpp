@@ -74,11 +74,48 @@ bool should_use_sort(const Tensor& self, int64_t dim) {
 #endif
 }
 
+#if defined(USE_HPCC)
+  #include<sstream>
+  void print_topk_info(
+    const Tensor& self,
+    int64_t k,
+    int64_t dim,
+    bool largest,
+    bool sorted
+  ) {
+    using namespace std;
+    std::ostringstream oss;
+
+    oss << "topk:";
+    oss << "self shape(";
+    for (int64_t i = 0; i < self.dim(); ++i)
+        oss << to_string(self.size(i)) << ",";
+    oss << ") stride(";
+    for (int64_t i = 0; i < self.dim(); ++i)
+        oss << to_string(self.stride(i)) << ",";
+    oss << ") dtype:" << c10::str(self.scalar_type()) <<",";
+
+    oss << "k:" << to_string(k) << ",";
+    oss << "dim:" << to_string(dim) << ",";
+    oss << "largest:" << to_string(largest) << ",";
+    oss << "sorted:" << to_string(sorted) << "\n";
+    printf("%s", oss.str().c_str());
+  }
+#endif
+
 TORCH_IMPL_FUNC(topk_out_cuda)
   (const Tensor& self,
    int64_t k, int64_t dim, bool largest, bool sorted,
    const Tensor& values,
    const Tensor& indices) {
+
+#if defined(USE_HPCC)
+    bool is_print = at::hpcc::get_hpcc_enable_print_topk_info();
+    if (C10_UNLIKELY(is_print)) {
+      print_topk_info(self, k, dim, largest, sorted);
+    }
+#endif
+
   TensorArg topK_arg{values, "topK", 1}, indices_arg{indices, "indices", 2}, input_arg{self, "self", 3};
   checkAllSameGPU(__func__, {topK_arg, indices_arg, input_arg});
 
@@ -93,6 +130,13 @@ TORCH_IMPL_FUNC(topk_out_cuda)
   if (k == 0) {
     return;
   }
+
+#ifdef USE_HPCC
+{
+  bool is_success = launch_gather_topk_kernel_opt(self, k, dim, largest, values, indices);
+  if (is_success) return;
+}
+#endif
 
   launch_gather_topk_kernel(self, k, dim, largest, values, indices);
 

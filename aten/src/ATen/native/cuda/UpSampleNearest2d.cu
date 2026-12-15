@@ -93,9 +93,13 @@ __global__ void upsample_nearest2d_nhwc_out_frame(
     float width_scale,
     const size_t out_numel) {
 
-    const int64_t index = ((int64_t) blockIdx.x) * blockDim.x + threadIdx.x;
-
-    if (index < out_numel) {
+#ifdef USE_HPCC
+  int64_t index = blockIdx.x * blockDim.x + threadIdx.x;
+  for( ; index < out_numel; index += gridDim.x * blockDim.x){
+#else
+  const int64_t index = blockIdx.x * blockDim.x + threadIdx.x;
+  if (index < out_numel) {
+#endif
     const auto c = index % channels;
     const auto w2 = (index / channels) % width2;
     const auto h2 = (index / channels / width2) % height2;
@@ -244,8 +248,18 @@ static void upsample_nearest2d_out_cuda_template(
     TORCH_CHECK(output.numel() < std::numeric_limits<int64_t>::max(),
       "upsample_nearest_nhwc only supports output tensors with less than 2^63 - 1 elements, but got ", output.sizes());
 
+#ifdef USE_HPCC
+    int64_t num_kernels = output.numel();
+    const int64_t num_threads = std::min(at::cuda::getCurrentDeviceProperties()->maxThreadsPerBlock, 1024);
+    const int64_t max_num_blocks = pow(2, 32) - 1;
+
+    while(num_kernels > max_num_blocks){
+      num_kernels /= 2;
+    }
+#elif
     const int64_t num_kernels = output.numel();
     const int64_t num_threads = std::min(at::cuda::getCurrentDeviceProperties()->maxThreadsPerBlock, 1024);
+#endif
 
     AT_DISPATCH_FLOATING_TYPES_AND3(ScalarType::Half, ScalarType::BFloat16, ScalarType::Byte, input.scalar_type(), "upsample_nearest2d_nhwc_out_frame", [&] {
       const scalar_t* idata = input.const_data_ptr<scalar_t>();

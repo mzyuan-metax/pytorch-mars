@@ -7469,7 +7469,7 @@ def _check_scaled_mm_sizes_v2(
                 and swizzle_a[0] == expected_swizzle
                 and swizzle_b[0] == expected_swizzle,
                 lambda: (
-                    f"for MX scaling scale_a must have {expected_scale_a_elems} (got: {scale_a[0].numel()}) "
+                    f"for HT scaling scale_a must have {expected_scale_a_elems} (got: {scale_a[0].numel()}) "
                     f"and scale_b must have {expected_scale_b_elems} (got: {scale_b[0].numel()}). Scales must "
                     f"have types {torch.float8_e8m0fnu} (for self: {scale_a[0].dtype}, mat_b: {scale_b[0].dtype}) "
                     f"Must have swizzle type {expected_swizzle} (got self: {swizzle_a[0]}, mat_b: {swizzle_b[0]})"

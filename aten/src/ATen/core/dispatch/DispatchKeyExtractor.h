@@ -169,6 +169,12 @@ struct TORCH_API DispatchKeyExtractor final {
         }
       }
     });
+#ifdef USE_HPCC
+    if(C10_UNLIKELY(supportHpccOpt_ && ks.has_backend(BackendComponent::CUDABit)))
+    {
+      ks = ks.add(DispatchKey::HpccOpt);
+    }
+#endif // USE_HPCC
     // Keys that are fallthrough should be skipped
     if (requiresBitsetPerBackend_) {
       c10::impl::LocalDispatchKeySet tls =
@@ -185,6 +191,12 @@ struct TORCH_API DispatchKeyExtractor final {
   template <class... Args>
   DispatchKeySet getDispatchKeySetUnboxed(const Args&... args) const {
     auto ks = detail::multi_dispatch_key_set(args...);
+#ifdef USE_HPCC
+    if(C10_UNLIKELY(supportHpccOpt_ && ks.has_backend(BackendComponent::CUDABit)))
+    {
+      ks = ks.add(DispatchKey::HpccOpt);
+    }
+#endif // USE_HPCC
     // Keys that are fallthrough should be skipped
     if (requiresBitsetPerBackend_) {
       c10::impl::LocalDispatchKeySet tls =
@@ -202,6 +214,11 @@ struct TORCH_API DispatchKeyExtractor final {
 
   std::string dumpState() const;
   void checkInvariants(const FunctionSchema& schema) const;
+
+#ifdef USE_HPCC
+  void setSupportHpccOpt(const bool supportHpccOPt) {supportHpccOpt_ = supportHpccOPt;}
+  bool getSupportHpccOpt() {return supportHpccOpt_;}
+#endif // USE_HPCC
 
  private:
   static bool isDispatchType(const Type& type) {
@@ -275,6 +292,11 @@ struct TORCH_API DispatchKeyExtractor final {
   // path), or if we need to fall back to the slower path and check
   // nonFallthroughKeysPerBackend_
   bool requiresBitsetPerBackend_{false};
+
+#ifdef USE_HPCC
+  // Flag to tell us whether kernel is registered to HpccOpt key or not
+  bool supportHpccOpt_{false};
+#endif // USE_HPCC
 };
 
 } // namespace c10

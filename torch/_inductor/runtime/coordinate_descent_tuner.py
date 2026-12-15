@@ -21,6 +21,9 @@ if TYPE_CHECKING:
     from .triton_compat import triton
 
 
+from torch._utils_internal import USE_HPCC
+
+
 log = logging.getLogger(__name__)
 
 

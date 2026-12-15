@@ -777,7 +777,7 @@ Vectorized<float> inline fnmsub(
 // Used by Inductor CPP codegen for micro gemm
 // Code referred to FBGEMM:
 // https://github.com/pytorch/FBGEMM/blob/39a423e4ad1a04b77fea81c7d09c3e6f8984fae9/src/UtilsAvx512.cc#L230-L304
-// kernel for transposing mxn where m, n <= 16
+// kernel for transposing htn where m, n <= 16
 // (M + 1) / 2 * 2 + (M + 3) / 4 * 4 + (M + 7) / 8 * 8 + N instructions
 inline void transpose_block(
     at::vec::VectorizedN<float, 16>& input,
@@ -839,16 +839,16 @@ inline void transpose_block(
 // Used by Inductor CPP codegen
 // Code referred to FBGEMM:
 // https://github.com/pytorch/FBGEMM/blob/39a423e4ad1a04b77fea81c7d09c3e6f8984fae9/src/UtilsAvx512.cc#L230-L304
-// kernel for transposing mxn where m, n <= 16
+// kernel for transposing htn where m, n <= 16
 // M + (M + 1) / 2 * 2 + (M + 3) / 4 * 4 + (M + 7) / 8 * 8 + 2 * N instructions
-inline void transpose_mxn_16x16(
+inline void transpose_htn_16x16(
     const float* src,
     int64_t ld_src,
     float* dst,
     int64_t ld_dst,
     int M,
     int N) {
-  TORCH_CHECK(M <= 16 && N <= 16, "transpose_mxn<float> expects M, N <= 16.");
+  TORCH_CHECK(M <= 16 && N <= 16, "transpose_htn<float> expects M, N <= 16.");
   // load from src to registers
   at::vec::VectorizedN<float, 16> input;
   int i;
@@ -885,7 +885,7 @@ inline void transpose_mxn_16x16(
 }
 
 template <>
-inline void transpose_mxn<float>(
+inline void transpose_htn<float>(
     const float* src,
     int64_t ld_src,
     float* dst,
@@ -896,13 +896,13 @@ inline void transpose_mxn<float>(
   for (; i < M / 16 * 16; i += 16) {
     int64_t j = 0;
     for (; j < N / 16 * 16; j += 16) {
-      transpose_mxn_16x16(
+      transpose_htn_16x16(
           src + i * ld_src + j, ld_src, dst + j * ld_dst + i, ld_dst, 16, 16);
     }
     // handle remainder j
     int nrem = N - j;
     if (nrem > 0) {
-      transpose_mxn_16x16(
+      transpose_htn_16x16(
           src + i * ld_src + j, ld_src, dst + j * ld_dst + i, ld_dst, 16, nrem);
     }
   }
@@ -911,12 +911,12 @@ inline void transpose_mxn<float>(
   if (mrem > 0) {
     int j = 0;
     for (; j < N / 16 * 16; j += 16) {
-      transpose_mxn_16x16(
+      transpose_htn_16x16(
           src + i * ld_src + j, ld_src, dst + j * ld_dst + i, ld_dst, mrem, 16);
     }
     // handle remainder j
     int nrem = N - j;
-    transpose_mxn_16x16(
+    transpose_htn_16x16(
         src + i * ld_src + j, ld_src, dst + j * ld_dst + i, ld_dst, mrem, nrem);
   }
 }
@@ -926,12 +926,12 @@ template <
     int M,
     int N,
     typename std::enable_if_t<std::is_same_v<T, float>, int> = 0>
-inline void transpose_mxn(
+inline void transpose_htn(
     const float* src,
     int64_t ld_src,
     float* dst,
     int64_t ld_dst) {
-  transpose_mxn<float>(src, ld_src, dst, ld_dst, M, N);
+  transpose_htn<float>(src, ld_src, dst, ld_dst, M, N);
 }
 
 #endif

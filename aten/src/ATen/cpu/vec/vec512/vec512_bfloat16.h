@@ -1087,7 +1087,7 @@ Vectorized<BFloat16> inline fmadd(
   return cvtfp32_bf16(o1, o2);
 }
 
-static inline void _transpose_mxn_half_16_16(__m256i t[], __m512i u[]) {
+static inline void _transpose_htn_half_16_16(__m256i t[], __m512i u[]) {
   __m512i r[8];
   // a0a1 a2a3 a4a5 a6a7 a8a9 a10a11 a12a13 a14a15   e0e1 e2e3 e4e5 e6e7 e8e9
   // e10e11 e12e13 e14e15 b0-b15  f0-f15 c0-c15  g0-g15 d0-d15  h0-h15 i0-i15
@@ -1181,11 +1181,11 @@ static inline void _transpose_mxn_half_16_16(__m256i t[], __m512i u[]) {
   }
 }
 
-// TODO(Leslie): Add the AVX2 Version of transpose_mxn for BFloat16 and Float16
+// TODO(Leslie): Add the AVX2 Version of transpose_htn for BFloat16 and Float16
 // Code referred to FBGEMM:
 // https://github.com/pytorch/FBGEMM/blob/39a423e4ad1a04b77fea81c7d09c3e6f8984fae9/src/UtilsAvx512.cc#L1483-L1607
 template <>
-inline void transpose_mxn<BFloat16, 16, 16>(
+inline void transpose_htn<BFloat16, 16, 16>(
     const BFloat16* src,
     int64_t ld_src,
     BFloat16* dst,
@@ -1217,7 +1217,7 @@ inline void transpose_mxn<BFloat16, 16, 16>(
   }
 
   __m512i u[8];
-  _transpose_mxn_half_16_16(t, u);
+  _transpose_htn_half_16_16(t, u);
 
 #ifndef __msvc_cl__
 #pragma unroll(8)
@@ -1235,14 +1235,14 @@ inline void transpose_mxn<BFloat16, 16, 16>(
 // Code referred to FBGEMM:
 // https://github.com/pytorch/FBGEMM/blob/39a423e4ad1a04b77fea81c7d09c3e6f8984fae9/src/UtilsAvx512.cc#L1483-L1607
 template <>
-inline void transpose_mxn<Half, 16, 16>(
+inline void transpose_htn<Half, 16, 16>(
     const Half* src,
     int64_t ld_src,
     Half* dst,
     int64_t ld_dst) {
   __m256i t[16];
   // load from src to registers
-  // Same matrix indices as above transpose_mxn<BFloat16, 16, 16>
+  // Same matrix indices as above transpose_htn<BFloat16, 16, 16>
 #ifndef __msvc_cl__
 #pragma unroll(16)
 #endif
@@ -1252,7 +1252,7 @@ inline void transpose_mxn<Half, 16, 16>(
   }
 
   __m512i u[8];
-  _transpose_mxn_half_16_16(t, u);
+  _transpose_htn_half_16_16(t, u);
 
 #ifndef __msvc_cl__
 #pragma unroll(8)
@@ -1267,7 +1267,7 @@ inline void transpose_mxn<Half, 16, 16>(
   }
 }
 
-static inline void _transpose_mxn_half_32_32(__m512i r[], __m512i d[]) {
+static inline void _transpose_htn_half_32_32(__m512i r[], __m512i d[]) {
   // t[0]: 0 32 1 33 2 34 3 35 8 40 9 41 10 42 11 43 16 ... 59
   // t[1]: 4 36 5 37 6 38 7 39 12 44 13 45 14 46 15 47 20 ... 63
   // t[2]: 64 96 65 97 66 98 67 99 72 104 73 105 74 106 75 ... 123
@@ -1467,7 +1467,7 @@ static inline void _transpose_mxn_half_32_32(__m512i r[], __m512i d[]) {
 // Code referred to FBGEMM:
 // https://github.com/pytorch/FBGEMM/blob/39a423e4ad1a04b77fea81c7d09c3e6f8984fae9/src/UtilsAvx512.cc#LL19C6-L19C6
 template <>
-inline void transpose_mxn<BFloat16>(
+inline void transpose_htn<BFloat16>(
     const BFloat16* src,
     int64_t ld_src,
     BFloat16* dst,
@@ -1476,7 +1476,7 @@ inline void transpose_mxn<BFloat16>(
     int N) {
   // load from src
   TORCH_CHECK(
-      M <= 32 && N <= 32, "transpose_mxn<BFloat16> expects M, N <= 32.");
+      M <= 32 && N <= 32, "transpose_htn<BFloat16> expects M, N <= 32.");
   __m512i r[32];
   int i;
   if (N == 32) {
@@ -1494,7 +1494,7 @@ inline void transpose_mxn<BFloat16>(
   }
 
   __m512i d[32];
-  _transpose_mxn_half_32_32(r, d);
+  _transpose_htn_half_32_32(r, d);
 
   // store to dst
   if (M == 32) {
@@ -1517,23 +1517,23 @@ template <
         std::is_same_v<T, BFloat16> &&
             ((M <= 32 && M != 16) || (N <= 32 && N != 16)),
         int> = 0>
-inline void transpose_mxn(
+inline void transpose_htn(
     const BFloat16* src,
     int64_t ld_src,
     BFloat16* dst,
     int64_t ld_dst) {
-  transpose_mxn<BFloat16>(src, ld_src, dst, ld_dst, M, N);
+  transpose_htn<BFloat16>(src, ld_src, dst, ld_dst, M, N);
 }
 
 template <>
-inline void transpose_mxn<Half>(
+inline void transpose_htn<Half>(
     const Half* src,
     int64_t ld_src,
     Half* dst,
     int64_t ld_dst,
     int M,
     int N) {
-  TORCH_CHECK(M <= 32 && N <= 32, "transpose_mxn<Half> expects M, N <= 32.");
+  TORCH_CHECK(M <= 32 && N <= 32, "transpose_htn<Half> expects M, N <= 32.");
   // load from src
   __m512i r[32];
   int i;
@@ -1552,7 +1552,7 @@ inline void transpose_mxn<Half>(
   }
 
   __m512i d[32];
-  _transpose_mxn_half_32_32(r, d);
+  _transpose_htn_half_32_32(r, d);
 
   // store to dst
   if (M == 32) {
@@ -1575,12 +1575,12 @@ template <
         std::is_same_v<T, Half> &&
             ((M <= 32 && M != 16) || (N <= 32 && N != 16)),
         int> = 0>
-inline void transpose_mxn(
+inline void transpose_htn(
     const Half* src,
     int64_t ld_src,
     Half* dst,
     int64_t ld_dst) {
-  transpose_mxn<Half>(src, ld_src, dst, ld_dst, M, N);
+  transpose_htn<Half>(src, ld_src, dst, ld_dst, M, N);
 }
 
 template <>

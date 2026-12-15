@@ -23,22 +23,46 @@ TORCH_LIBRARY(c10d, m) {
       "broadcast_(Tensor[] tensors, __torch__.torch.classes.c10d.ProcessGroup process_group, int root_rank, int root_tensor, bool async_op=True, int timeout=-1) -> (Tensor[], __torch__.torch.classes.c10d.Work)");
   m.def(
       "allreduce_(Tensor[] tensors, __torch__.torch.classes.c10d.ProcessGroup process_group, __torch__.torch.classes.c10d.ReduceOp reduce_op, Tensor? sparse_indices, bool async_op=True, int timeout=-1) -> (Tensor[], __torch__.torch.classes.c10d.Work)");
+#ifdef USE_HPCC
+  m.def(
+      "allreduce_sdma_(Tensor[] tensors, __torch__.torch.classes.c10d.ProcessGroup process_group, __torch__.torch.classes.c10d.ReduceOp reduce_op, Tensor? sparse_indices, int timeout) -> (Tensor[], __torch__.torch.classes.c10d.Work)");
+#endif
   m.def(
       "allreduce_coalesced_(Tensor[] tensors, __torch__.torch.classes.c10d.ProcessGroup process_group, __torch__.torch.classes.c10d.ReduceOp reduce_op, bool async_op=True, int timeout=-1) -> __torch__.torch.classes.c10d.Work");
+#ifdef USE_HPCC
+  m.def(
+      "allreduce_coalesced_sdma_(Tensor[] tensors, __torch__.torch.classes.c10d.ProcessGroup process_group, __torch__.torch.classes.c10d.ReduceOp reduce_op, int timeout) -> __torch__.torch.classes.c10d.Work");
+#endif
   m.def(
       "allgather_(Tensor[][] output_tensors, Tensor[] input_tensors, __torch__.torch.classes.c10d.ProcessGroup process_group, bool async_op=True, int timeout=-1) -> (Tensor[][], __torch__.torch.classes.c10d.Work)");
   m.def(
       "_allgather_base_(Tensor output_tensor, Tensor input_tensor, __torch__.torch.classes.c10d.ProcessGroup process_group, bool async_op=True, int timeout=-1) -> (Tensor, __torch__.torch.classes.c10d.Work)");
+#ifdef USE_HPCC
+  m.def(
+      "_allgather_base_sdma_(Tensor output_tensor, Tensor input_tensor, __torch__.torch.classes.c10d.ProcessGroup process_group, bool asyncOp, int timeout) -> (Tensor, __torch__.torch.classes.c10d.Work)");
+#endif
   m.def(
       "allgather_coalesced_(Tensor[][] output_lists, Tensor[] input_list, __torch__.torch.classes.c10d.ProcessGroup process_group, bool async_op=True) -> __torch__.torch.classes.c10d.Work");
   m.def(
       "allgather_into_tensor_coalesced_(Tensor[] outputs, Tensor[] inputs, __torch__.torch.classes.c10d.ProcessGroup process_group, bool async_op=True) -> __torch__.torch.classes.c10d.Work");
+#ifdef USE_HPCC
+  m.def(
+      "allgather_into_tensor_coalesced_sdma_(Tensor[] outputs, Tensor[] inputs, __torch__.torch.classes.c10d.ProcessGroup process_group) -> __torch__.torch.classes.c10d.Work");
+#endif
   m.def(
       "reduce_scatter_(Tensor[] output_tensors, Tensor[][] input_tensors, __torch__.torch.classes.c10d.ProcessGroup process_group, __torch__.torch.classes.c10d.ReduceOp reduce_op, bool async_op=True, int timeout=-1) -> (Tensor[], __torch__.torch.classes.c10d.Work)");
   m.def(
       "_reduce_scatter_base_(Tensor output_tensor, Tensor input_tensor, __torch__.torch.classes.c10d.ProcessGroup process_group, __torch__.torch.classes.c10d.ReduceOp reduce_op, bool async_op=True, int timeout=-1) -> (Tensor, __torch__.torch.classes.c10d.Work)");
+#ifdef USE_HPCC
+  m.def(
+      "_reduce_scatter_base_sdma_(Tensor output_tensor, Tensor input_tensor, __torch__.torch.classes.c10d.ProcessGroup process_group, __torch__.torch.classes.c10d.ReduceOp reduce_op, bool asyncOp, int timeout) -> (Tensor, __torch__.torch.classes.c10d.Work)");
+#endif
   m.def(
       "reduce_scatter_tensor_coalesced_(Tensor[] outputs, Tensor[] inputs, __torch__.torch.classes.c10d.ProcessGroup process_group, __torch__.torch.classes.c10d.ReduceOp reduce_op, bool async_op=True, int timeout=-1) -> __torch__.torch.classes.c10d.Work");
+#ifdef USE_HPCC
+  m.def(
+      "reduce_scatter_tensor_coalesced_sdma_(Tensor[] outputs, Tensor[] inputs, __torch__.torch.classes.c10d.ProcessGroup process_group, __torch__.torch.classes.c10d.ReduceOp reduce_op, int timeout) -> __torch__.torch.classes.c10d.Work");
+#endif
   m.def(
       "reduce_(Tensor[] tensors, __torch__.torch.classes.c10d.ProcessGroup process_group, __torch__.torch.classes.c10d.ReduceOp reduce_op, int root_rank, int root_tensor, bool async_op=True, int timeout=-1) -> __torch__.torch.classes.c10d.Work");
   m.def(
@@ -49,14 +73,26 @@ TORCH_LIBRARY(c10d, m) {
       "alltoall_(Tensor[] output_tensors, Tensor[] input_tensors, __torch__.torch.classes.c10d.ProcessGroup process_group, bool async_op=True, int timeout=-1) -> (Tensor[], __torch__.torch.classes.c10d.Work)");
   m.def(
       "alltoall_base_(Tensor output, Tensor input, __torch__.torch.classes.c10d.ProcessGroup process_group, int[] output_split_sizes, int[] input_split_sizes, bool async_op=True, int timeout=-1) -> __torch__.torch.classes.c10d.Work");
+#ifdef USE_HPCC
+  m.def(
+      "alltoall_base_sdma_(Tensor output, Tensor input, __torch__.torch.classes.c10d.ProcessGroup process_group, int[] output_split_sizes, int[] input_split_sizes, int timeout) -> __torch__.torch.classes.c10d.Work");
+#endif
   m.def(
       "barrier(Tensor tensor, __torch__.torch.classes.c10d.ProcessGroup process_group, int[] device_ids, bool async_op=True, int timeout=-1) -> __torch__.torch.classes.c10d.Work");
   m.def(
       "monitored_barrier_(Tensor tensor, __torch__.torch.classes.c10d.ProcessGroup process_group, int[] device_ids, int timeout, bool wait_all_ranks) -> ()");
   m.def(
       "send(Tensor[] tensors, __torch__.torch.classes.c10d.ProcessGroup process_group, int dst, int tag) -> __torch__.torch.classes.c10d.Work");
+#ifdef USE_HPCC
+  m.def(
+      "send_ext(Tensor[] tensors, __torch__.torch.classes.c10d.ProcessGroup process_group, int dst, int tag) -> __torch__.torch.classes.c10d.Work");
+#endif
   m.def(
       "recv_(Tensor[] tensors, __torch__.torch.classes.c10d.ProcessGroup process_group, int src, int tag) -> __torch__.torch.classes.c10d.Work");
+#ifdef USE_HPCC
+  m.def(
+      "recv_ext_(Tensor[] tensors, __torch__.torch.classes.c10d.ProcessGroup process_group, int src, int tag) -> __torch__.torch.classes.c10d.Work");
+#endif
   m.def(
       "recv_any_source_(Tensor[] tensors, __torch__.torch.classes.c10d.ProcessGroup process_group, int tag) -> __torch__.torch.classes.c10d.Work");
   m.def("check_for_nan(Tensor tensor) -> ()");
@@ -86,6 +122,23 @@ IMPL_SEND(CPU)
 IMPL_SEND(CUDA)
 IMPL_SEND(PrivateUse1)
 
+#ifdef USE_HPCC
+#define IMPL_SEND_SDMA(DEV)                                                        \
+  c10::intrusive_ptr<Work> send_ext##DEV(                                         \
+      at::TensorList tensors,                                                 \
+      const c10::intrusive_ptr<ProcessGroup>& process_group,                  \
+      int64_t dstRank,                                                        \
+      int64_t tag) {                                                          \
+    auto tensor_vec = tensors.vec();                                          \
+    return process_group->getBackend(c10::DeviceType::DEV)                    \
+        ->send_ext(tensor_vec, static_cast<int>(dstRank), static_cast<int>(tag)); \
+  }
+
+IMPL_SEND_SDMA(CPU)
+IMPL_SEND_SDMA(CUDA)
+IMPL_SEND_SDMA(PrivateUse1)
+#endif
+
 #define IMPL_RECV(DEV)                                                        \
   c10::intrusive_ptr<Work> recv_##DEV(                                        \
       at::TensorList tensors,                                                 \
@@ -100,6 +153,23 @@ IMPL_SEND(PrivateUse1)
 IMPL_RECV(CPU)
 IMPL_RECV(CUDA)
 IMPL_RECV(PrivateUse1)
+
+#ifdef USE_HPCC
+#define IMPL_RECV_SDMA(DEV)                                                        \
+  c10::intrusive_ptr<Work> recv_ext_##DEV(                                        \
+      at::TensorList tensors,                                                 \
+      const c10::intrusive_ptr<ProcessGroup>& process_group,                  \
+      int64_t srcRank,                                                        \
+      int64_t tag) {                                                          \
+    auto tensor_vec = tensors.vec();                                          \
+    return process_group->getBackend(c10::DeviceType::DEV)                    \
+        ->recv_ext(tensor_vec, static_cast<int>(srcRank), static_cast<int>(tag)); \
+  }
+
+IMPL_RECV_SDMA(CPU)
+IMPL_RECV_SDMA(CUDA)
+IMPL_RECV_SDMA(PrivateUse1)
+#endif
 
 #define IMPL_RECV_ANY_SOURCE(DEV)                            \
   c10::intrusive_ptr<Work> recv_any_source_##DEV(            \
@@ -194,6 +264,34 @@ IMPL_ALLREDUCE(CPU)
 IMPL_ALLREDUCE(CUDA)
 IMPL_ALLREDUCE(PrivateUse1)
 
+#ifdef USE_HPCC
+// Return input tensors as output tensors to make inplace allreduce look like
+// a functional API, so that make_fx can correctly build the dependencies in
+// the graph later.
+#define IMPL_ALLREDUCE_SDMA(DEV)                                                 \
+  std::tuple<std::vector<at::Tensor>, c10::intrusive_ptr<Work>>             \
+      allreduce_sdma_##DEV(                                                      \
+          at::TensorList tensors,                                           \
+          const c10::intrusive_ptr<ProcessGroup>& process_group,            \
+          const c10::intrusive_ptr<ReduceOp>& reduce_op,                    \
+          const std::optional<at::Tensor>& sparse_indices,                  \
+          int64_t timeout) {                                                \
+    auto tensor_vec = tensors.vec();                                        \
+    auto work =                                                             \
+        process_group->getBackend(c10::DeviceType::DEV)                     \
+            ->allreduce_sdma(                                                    \
+                tensor_vec,                                                 \
+                AllreduceOptions{                                           \
+                    *reduce_op.get(), std::chrono::milliseconds(timeout)}); \
+    return std::tuple<std::vector<at::Tensor>, c10::intrusive_ptr<Work>>(   \
+        std::move(tensor_vec), work);                                       \
+  }
+
+IMPL_ALLREDUCE_SDMA(CPU)
+IMPL_ALLREDUCE_SDMA(CUDA)
+IMPL_ALLREDUCE_SDMA(PrivateUse1)
+#endif
+
 #define IMPL_ALLREDUCE_COALESCED(DEV)                             \
   c10::intrusive_ptr<Work> allreduce_coalesced_##DEV(             \
       at::TensorList tensors,                                     \
@@ -213,6 +311,26 @@ IMPL_ALLREDUCE(PrivateUse1)
 IMPL_ALLREDUCE_COALESCED(CPU)
 IMPL_ALLREDUCE_COALESCED(CUDA)
 IMPL_ALLREDUCE_COALESCED(PrivateUse1)
+
+#ifdef USE_HPCC
+#define IMPL_ALLREDUCE_COALESCED_SDMA(DEV)                             \
+  c10::intrusive_ptr<Work> allreduce_coalesced_sdma_##DEV(             \
+      at::TensorList tensors,                                     \
+      const c10::intrusive_ptr<ProcessGroup>& process_group,      \
+      const c10::intrusive_ptr<ReduceOp>& reduce_op,              \
+      int64_t timeout) {                                          \
+    auto tensor_vec = tensors.vec();                              \
+    AllreduceCoalescedOptions opts = AllreduceCoalescedOptions{}; \
+    opts.reduceOp = *reduce_op.get();                             \
+    opts.timeout = std::chrono::milliseconds(timeout);            \
+    return process_group->getBackend(c10::DeviceType::DEV)        \
+        ->allreduce_coalesced_sdma(tensor_vec, opts);                  \
+  }
+
+IMPL_ALLREDUCE_COALESCED_SDMA(CPU)
+IMPL_ALLREDUCE_COALESCED_SDMA(CUDA)
+IMPL_ALLREDUCE_COALESCED_SDMA(PrivateUse1)
+#endif
 
 // Copy output tensors (not storage) so that this can be used in a functional
 // manner
@@ -263,6 +381,28 @@ IMPL__ALLGATHER_BASE(CPU)
 IMPL__ALLGATHER_BASE(CUDA)
 IMPL__ALLGATHER_BASE(PrivateUse1)
 
+#ifdef USE_HPCC
+#define IMPL__ALLGATHER_BASE_SDMA(DEV)                                           \
+  std::tuple<at::Tensor, c10::intrusive_ptr<Work>> _allgather_base_sdma_##DEV(   \
+      at::Tensor& output_tensor,                                            \
+      at::Tensor& input_tensor,                                             \
+      const c10::intrusive_ptr<ProcessGroup>& process_group,                \
+      bool asyncOp,                                                         \
+      int64_t timeout) {                                                    \
+    auto work =                                                             \
+        process_group->getBackend(c10::DeviceType::DEV) -> _allgather_base_sdma( \
+            output_tensor,                                                  \
+            input_tensor,                                                   \
+            AllgatherOptions{std::chrono::milliseconds(timeout), asyncOp}); \
+    return std::tuple<at::Tensor, c10::intrusive_ptr<Work>>(                \
+        output_tensor, work);                                               \
+  }
+
+IMPL__ALLGATHER_BASE_SDMA(CPU)
+IMPL__ALLGATHER_BASE_SDMA(CUDA)
+IMPL__ALLGATHER_BASE_SDMA(PrivateUse1)
+#endif
+
 #define IMPL_ALLGATHER_COALESCED(DEV)                                        \
   c10::intrusive_ptr<Work> allgather_coalesced_##DEV(                        \
       const std::vector<std::vector<at::Tensor>>& output_lists,              \
@@ -300,6 +440,23 @@ IMPL_ALLGATHER_COALESCED(PrivateUse1)
 IMPL_ALLGATHER_INTO_TENSOR_COALESCED(CPU)
 IMPL_ALLGATHER_INTO_TENSOR_COALESCED(CUDA)
 IMPL_ALLGATHER_INTO_TENSOR_COALESCED(PrivateUse1)
+
+#ifdef USE_HPCC
+#define IMPL_ALLGATHER_INTO_TENSOR_COALESCED_SDMA(DEV)                       \
+  c10::intrusive_ptr<c10d::Work> allgather_into_tensor_coalesced_sdma_##DEV( \
+      at::TensorList outputs,                                           \
+      at::TensorList inputs,                                            \
+      const c10::intrusive_ptr<ProcessGroup>& process_group) {          \
+    auto output_vec = outputs.vec();                                    \
+    auto input_vec = inputs.vec();                                      \
+    return process_group->getBackend(c10::DeviceType::DEV)              \
+        ->allgather_into_tensor_coalesced_sdma(output_vec, input_vec);       \
+  }
+
+IMPL_ALLGATHER_INTO_TENSOR_COALESCED_SDMA(CPU)
+IMPL_ALLGATHER_INTO_TENSOR_COALESCED_SDMA(CUDA)
+IMPL_ALLGATHER_INTO_TENSOR_COALESCED_SDMA(PrivateUse1)
+#endif
 
 #define IMPL_REDUCE_SCATTER(DEV)                                           \
   std::tuple<std::vector<at::Tensor>, c10::intrusive_ptr<Work>>            \
@@ -352,6 +509,32 @@ IMPL__REDUCE_SCATTER_BASE(CPU)
 IMPL__REDUCE_SCATTER_BASE(CUDA)
 IMPL__REDUCE_SCATTER_BASE(PrivateUse1)
 
+#ifdef USE_HPCC
+#define IMPL__REDUCE_SCATTER_BASE_SDMA(DEV)                                         \
+  std::tuple<at::Tensor, c10::intrusive_ptr<Work>> _reduce_scatter_base_sdma_##DEV( \
+      at::Tensor& output_tensor,                                               \
+      at::Tensor& input_tensor,                                                \
+      const c10::intrusive_ptr<ProcessGroup>& process_group,                   \
+      const c10::intrusive_ptr<ReduceOp>& reduce_op,                           \
+      bool asyncOp,                                                            \
+      int64_t timeout) {                                                       \
+    auto work = process_group->getBackend(c10::DeviceType::DEV)                \
+                    -> _reduce_scatter_base_sdma(                                   \
+                        output_tensor,                                         \
+                        input_tensor,                                          \
+                        ReduceScatterOptions{                                  \
+                            *reduce_op.get(),                                  \
+                            std::chrono::milliseconds(timeout),                \
+                            asyncOp});                                         \
+    return std::tuple<at::Tensor, c10::intrusive_ptr<Work>>(                   \
+        output_tensor, work);                                                  \
+  }
+
+IMPL__REDUCE_SCATTER_BASE_SDMA(CPU)
+IMPL__REDUCE_SCATTER_BASE_SDMA(CUDA)
+IMPL__REDUCE_SCATTER_BASE_SDMA(PrivateUse1)
+#endif
+
 #define IMPL_REDUCE_SCATTER_TENSOR_COALESCED(DEV)                       \
   c10::intrusive_ptr<c10d::Work> reduce_scatter_tensor_coalesced_##DEV( \
       at::TensorList outputs,                                           \
@@ -375,6 +558,29 @@ IMPL__REDUCE_SCATTER_BASE(PrivateUse1)
 IMPL_REDUCE_SCATTER_TENSOR_COALESCED(CPU)
 IMPL_REDUCE_SCATTER_TENSOR_COALESCED(CUDA)
 IMPL_REDUCE_SCATTER_TENSOR_COALESCED(PrivateUse1)
+
+#ifdef USE_HPCC
+#define IMPL_REDUCE_SCATTER_TENSOR_COALESCED_SDMA(DEV)                       \
+  c10::intrusive_ptr<c10d::Work> reduce_scatter_tensor_coalesced_sdma_##DEV( \
+      at::TensorList outputs,                                           \
+      at::TensorList inputs,                                            \
+      const c10::intrusive_ptr<ProcessGroup>& process_group,            \
+      const c10::intrusive_ptr<ReduceOp>& reduce_op,                    \
+      int64_t timeout) {                                                \
+    auto output_vec = outputs.vec();                                    \
+    auto input_vec = inputs.vec();                                      \
+    return process_group->getBackend(c10::DeviceType::DEV)              \
+        ->reduce_scatter_tensor_coalesced_sdma(                              \
+            output_vec,                                                 \
+            input_vec,                                                  \
+            ReduceScatterOptions{                                       \
+                *reduce_op.get(), std::chrono::milliseconds(timeout)}); \
+  }
+
+IMPL_REDUCE_SCATTER_TENSOR_COALESCED_SDMA(CPU)
+IMPL_REDUCE_SCATTER_TENSOR_COALESCED_SDMA(CUDA)
+IMPL_REDUCE_SCATTER_TENSOR_COALESCED_SDMA(PrivateUse1)
+#endif
 
 #define IMPL_GATHER(DEV)                                                       \
   c10::intrusive_ptr<Work> gather_##DEV(                                       \
@@ -468,6 +674,29 @@ IMPL_ALLTOALL_BASE(CPU)
 IMPL_ALLTOALL_BASE(CUDA)
 IMPL_ALLTOALL_BASE(PrivateUse1)
 
+#ifdef USE_HPCC
+#define IMPL_ALLTOALL_BASE_SDMA(DEV)                                   \
+  c10::intrusive_ptr<Work> alltoall_base_sdma_##DEV(                   \
+      at::Tensor& output,                                         \
+      at::Tensor& input,                                          \
+      const c10::intrusive_ptr<ProcessGroup>& process_group,      \
+      std::vector<int64_t> output_split_sizes,                    \
+      std::vector<int64_t> input_split_sizes,                     \
+      int64_t timeout) {                                          \
+    return process_group->getBackend(c10::DeviceType::DEV)        \
+        ->alltoall_base_sdma(                                          \
+            output,                                               \
+            input,                                                \
+            output_split_sizes,                                   \
+            input_split_sizes,                                    \
+            AllToAllOptions{std::chrono::milliseconds(timeout)}); \
+  }
+
+IMPL_ALLTOALL_BASE_SDMA(CPU)
+IMPL_ALLTOALL_BASE_SDMA(CUDA)
+IMPL_ALLTOALL_BASE_SDMA(PrivateUse1)
+#endif
+
 // NOLINTBEGIN(performance-unnecessary-value-param)
 #define IMPL_BARRIER(DEV)                                                  \
   c10::intrusive_ptr<Work> barrier##DEV(                                   \
@@ -546,22 +775,47 @@ namespace {
 
 REGISTER_C10D_OP(send)
 REGISTER_C10D_OP(recv_)
+#ifdef USE_HPCC
+REGISTER_C10D_OP(send_ext)
+REGISTER_C10D_OP(recv_ext_)
+#endif
 REGISTER_C10D_OP(recv_any_source_)
 REGISTER_C10D_OP(reduce_)
 REGISTER_C10D_OP(broadcast_)
 REGISTER_C10D_OP(allreduce_)
+#ifdef USE_HPCC
+REGISTER_C10D_OP(allreduce_sdma_)
+#endif
 REGISTER_C10D_OP(allreduce_coalesced_)
+#ifdef USE_HPCC
+REGISTER_C10D_OP(allreduce_coalesced_sdma_)
+#endif
 REGISTER_C10D_OP(allgather_)
 REGISTER_C10D_OP(_allgather_base_)
+#ifdef USE_HPCC
+REGISTER_C10D_OP(_allgather_base_sdma_)
+#endif
 REGISTER_C10D_OP(allgather_coalesced_)
 REGISTER_C10D_OP(allgather_into_tensor_coalesced_)
+#ifdef USE_HPCC
+REGISTER_C10D_OP(allgather_into_tensor_coalesced_sdma_)
+#endif
 REGISTER_C10D_OP(reduce_scatter_)
 REGISTER_C10D_OP(_reduce_scatter_base_)
+#ifdef USE_HPCC
+REGISTER_C10D_OP(_reduce_scatter_base_sdma_)
+#endif
 REGISTER_C10D_OP(reduce_scatter_tensor_coalesced_)
+#ifdef USE_HPCC
+REGISTER_C10D_OP(reduce_scatter_tensor_coalesced_sdma_)
+#endif
 REGISTER_C10D_OP(gather_)
 REGISTER_C10D_OP(scatter_)
 REGISTER_C10D_OP(alltoall_)
 REGISTER_C10D_OP(alltoall_base_)
+#ifdef USE_HPCC
+REGISTER_C10D_OP(alltoall_base_sdma_)
+#endif
 REGISTER_C10D_OP(barrier)
 
 // The following ops are specialized, register them separately

@@ -6,7 +6,7 @@ This file contains some of the auxiliary functions used by both Conv.cpp & Linea
 #ifdef USE_CUDA
 #include <ATen/cuda/CUDAConfig.h>  // for the definition of AT_CUDNN_ENABLED
 
-#if AT_CUDNN_ENABLED()
+#if AT_CUDNN_ENABLED() && !defined(USE_HPCC)
 
 #include <ATen/cudnn/Types.h>
 #include <ATen/Tensor.h>

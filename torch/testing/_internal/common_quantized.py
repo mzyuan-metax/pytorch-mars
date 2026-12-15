@@ -458,11 +458,11 @@ def _floatx_unpacked_to_f32(x: Tensor, ebits: int, mbits: int) -> Tensor:
 
     return result.view(torch.float)
 
-# copied from https://github.com/drisspg/transformer_nuggets/blob/main/transformer_nuggets/mx/to_blocked.py
+# copied from https://github.com/drisspg/transformer_nuggets/blob/main/transformer_nuggets/ht/to_blocked.py
 def ceil_div(a, b):
     return (a + b - 1) // b
 
-# NVIDIA Blackwell HW requires scales for MX/NV blocked formats to be in a 128x4 tile layout,
+# NVIDIA Blackwell HW requires scales for HT/NV blocked formats to be in a 128x4 tile layout,
 # with a weird 32x4x4 internal layout of that tile. If we want to take swizzled scales and use them
 # for non-gemm purposes (like testing), we need to de-swizzle them, then they can be applied much
 # more naturally.
@@ -574,7 +574,7 @@ def _bfloat16_to_float4_e2m1fn_x2(x):
     return x
 
 
-# This function is extracted from https://github.com/pytorch/ao/blob/v0.12.0/torchao/prototype/mx_formats/mx_tensor.py#L142
+# This function is extracted from https://github.com/pytorch/ao/blob/v0.12.0/torchao/prototype/ht_formats/ht_tensor.py#L142
 def to_mxfp(
     data_hp: torch.Tensor,
     block_size: int = 32,
@@ -607,7 +607,7 @@ def to_mxfp(
         max_pos = F4E2M1_MAX
 
     # RCEIL
-    def _to_mx_rceil(
+    def _to_ht_rceil(
         data_hp: torch.Tensor,
         max_abs: torch.Tensor,
         max_pos: float,
@@ -638,7 +638,7 @@ def to_mxfp(
         data_lp = torch.clamp(data_hp * descale_fp, min=-1 * max_pos, max=max_pos)
         return exponent, data_lp
 
-    scale_e8m0_biased, data_lp = _to_mx_rceil(data_hp, max_abs, max_pos)
+    scale_e8m0_biased, data_lp = _to_ht_rceil(data_hp, max_abs, max_pos)
 
     # cast to target dtype
     if format == "mxfp8":

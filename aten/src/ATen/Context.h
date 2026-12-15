@@ -34,7 +34,11 @@
 #include <mutex>
 #include <unordered_map>
 
-namespace at {
+#ifdef USE_HPCC
+#include <ATen/native/cuda/hpcc_kernels/Context.h>
+#endif // USE_HPCC
+
+namespace at{
 
 class Tensor;
 
@@ -384,6 +388,10 @@ class TORCH_API Context {
       Float32Precision p);
   bool allowTF32CuDNN(std::optional<Float32Op> op = std::nullopt) const;
   void setAllowTF32CuDNN(bool /*b*/);
+#ifdef USE_HPCC
+  bool allowNcclSDMA() const;
+  void setAllowNcclSDMA(bool);
+#endif
   bool allowTF32OneDNN() const;
   void setAllowTF32OneDNN(bool /*b*/);
   bool allowTF32CuBLAS() const;
@@ -497,7 +505,14 @@ class TORCH_API Context {
       ? at::Float32MatmulPrecision::HIGH
       : at::Float32MatmulPrecision::HIGHEST;
   int benchmark_limit_cudnn = 10;
+//TODO: disable it by default as hcdnn tf32 precision lower than cudnn
+#ifdef USE_HPCC
+  bool allow_tf32_cudnn = hpcc_unlikely(at::hpcc::get_hpcc_disable_cuda_cudnn_tf32()) ? false : true;
+  bool allow_nccl_sdma  = false;
+#else
+  static_assert(0);
   bool allow_tf32_cudnn = true;
+#endif // USE_HPCC
   CuBLASReductionOption allow_fp16_reduction_cublas =
       CuBLASReductionOption::AllowReducedPrecisionWithSplitK;
   CuBLASReductionOption allow_bf16_reduction_cublas =
@@ -546,8 +561,13 @@ class TORCH_API Context {
       {{Float32Backend::MKLDNN, Float32Op::RNN}, Float32Precision::NONE},
       {{Float32Backend::MKLDNN, Float32Op::MATMUL}, Float32Precision::NONE},
       {{Float32Backend::CUDA, Float32Op::ALL}, Float32Precision::NONE},
+#ifdef USE_HPCC
+      {{Float32Backend::CUDA, Float32Op::CONV}, allow_tf32_cudnn ? Float32Precision::TF32 : Float32Precision::NONE},
+      {{Float32Backend::CUDA, Float32Op::RNN}, allow_tf32_cudnn ? Float32Precision::TF32 : Float32Precision::NONE},
+#else
       {{Float32Backend::CUDA, Float32Op::CONV}, Float32Precision::DEFAULT},
       {{Float32Backend::CUDA, Float32Op::RNN}, Float32Precision::DEFAULT},
+#endif
       {{Float32Backend::CUDA, Float32Op::MATMUL},
        float32_matmul_precision == at::Float32MatmulPrecision::HIGHEST
            ? Float32Precision::NONE

@@ -226,13 +226,13 @@ def split_by_tags(
         node_to_component[node] = comp
 
         # Max order of upperstream components.
-        mx = max((c.order for c in upstream_components), default=0)
+        ht = max((c.order for c in upstream_components), default=0)
 
         # Expect the component for `node` has higher order then its upstream components.
-        if comp.order < mx:
+        if comp.order < ht:
             raise AssertionError(
                 f"Component {comp.name} order must be >= max of its upstream components, "
-                f"order={comp.order} and max={mx}"
+                f"order={comp.order} and max={ht}"
             )
 
         # Map an input of `node` to nodes in the component's graph.

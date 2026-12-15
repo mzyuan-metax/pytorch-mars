@@ -51,7 +51,13 @@ AllocationRef::~AllocationRef() {
   }
   c10::cuda::CUDAGuard guard(device_idx);
   C10_CUDA_CHECK(cudaDeviceSynchronize());
-#if !defined(USE_ROCM) && defined(PYTORCH_C10_DRIVER_API_SUPPORTED)
+#if !defined(USE_ROCM) && defined(PYTORCH_C10_DRIVER_API_SUPPORTED) 
+#ifdef USE_HPCC
+if(!ptr){
+  C10_CUDA_CHECK(hcIpcCloseMemHandle(ptr));
+  C10_CUDA_CHECK(hcFree(ptr));
+}
+#else
   // Leak the cuda allocations during static deinitialization
   auto driver_api = c10::cuda::DriverAPI::get();
   C10_CUDA_DRIVER_CHECK(
@@ -63,6 +69,7 @@ AllocationRef::~AllocationRef() {
   }
 #endif
   C10_CUDA_DRIVER_CHECK(driver_api->cuMemRelease_(handle));
+#endif // USE_HPCC
 #elif defined(USE_ROCM)
   C10_CUDA_CHECK(hipMemUnmap(reinterpret_cast<hipDeviceptr_t>(ptr), block_size));
   C10_CUDA_CHECK(hipMemRelease(handle));
@@ -430,8 +437,14 @@ void* CUDASymmetricMemoryAllocator::alloc(
   block_size = at::round_up(block_size, granularity);
 
   HandleType handle;
+#if defined(USE_HPCC)
+  void* ptr = nullptr;
+  C10_CUDA_CHECK(hcExtMallocWithFlags(&ptr, block_size, hcDeviceMallocFinegrained));
+  C10_CUDA_CHECK(cudaIpcGetMemHandle(&handle, ptr));
+  // printf("##### device_index: %d, malloc ptr: %p\n", device_idx, ptr);
+#else
   C10_CUDA_DRIVER_CHECK(driver_api->cuMemCreate_(&handle, block_size, &prop, 0));
-
+#endif
 #elif defined(USE_ROCM)
   handle_type_ = Expandable_Segments_Handle_Type::POSIX_FD;
   hipMemAllocationProp prop = {};
@@ -457,9 +470,10 @@ void* CUDASymmetricMemoryAllocator::alloc(
   TORCH_CHECK(
       false, "CUDASymmetricMemory requires PYTORCH_C10_DRIVER_API_SUPPORTED");
 #endif
+#ifndef USE_HPCC
   void* ptr = nullptr;
   map_block(&ptr, handle, block_size, device_idx);
-
+#endif
   AT_CUDA_CHECK(cudaMemset(ptr, 0, block_size));
 
   auto alloc_ref =
@@ -706,7 +720,9 @@ check_all:
   }
 
   // Phase 5: Map to virtual memory
+#ifndef USE_HPCC
   map_block(&mc_addr, mc_handle, block->block_size, block->device_idx);
+#endif
 #endif
 }
 
@@ -718,11 +734,17 @@ c10::intrusive_ptr<CUDAPeerAllocInfo> make_peer_alloc_info(
     const std::string& group_name) {
 #if defined(USE_ROCM)
   using BlockHandleType = int;
+#elif defined(USE_HPCC)
+  using BlockHandleType = cudaIpcMemHandle_t;
 #else
   using BlockHandleType =
       std::conditional_t<use_fabric_handle, CUmemFabricHandle, int>;
 #endif
+#if defined(USE_HPCC)
+  BlockHandleType& block_handle = block->alloc_ref->handle;
+#else
   BlockHandleType block_handle;
+#endif
   c10::cuda::CUDAGuard guard(block->device_idx);
   if constexpr (!use_fabric_handle) {
     LOG(INFO) << "using posix fd to import symmetric memory handles.";
@@ -743,6 +765,7 @@ c10::intrusive_ptr<CUDAPeerAllocInfo> make_peer_alloc_info(
   using IpcChannelType = std::conditional_t<use_fabric_handle, int, IpcChannel>;
   IpcChannelType ipc_channel;
 
+#ifndef USE_HPCC
 #if !defined(USE_ROCM) && defined(PYTORCH_C10_DRIVER_API_SUPPORTED)
   auto driver_api = c10::cuda::DriverAPI::get();
   // using the CUDA Driver API to export a GPU memory block as a
@@ -763,6 +786,7 @@ c10::intrusive_ptr<CUDAPeerAllocInfo> make_peer_alloc_info(
   TORCH_CHECK(
       false, "CUDASymmetricMemory requires PYTORCH_C10_DRIVER_API_SUPPORTED");
 #endif
+#endif // USE_HPCC
 
   auto local_req = RendezvousRequest{
       .device_idx = block->device_idx,
@@ -792,6 +816,7 @@ c10::intrusive_ptr<CUDAPeerAllocInfo> make_peer_alloc_info(
   }
 
   std::vector<BlockHandleType> imported_handles;
+#ifndef USE_HPCC
   if constexpr (!use_fabric_handle) {
     imported_handles = ipc_channel.all_gather_fds(rank, pids, block_handle);
   } else {
@@ -799,8 +824,16 @@ c10::intrusive_ptr<CUDAPeerAllocInfo> make_peer_alloc_info(
         ? pg_all_gather(group, block->device_idx, block_handle)
         : storeExchange.all_gather(store, rank, world_size, block_handle);
   }
+#else
+    imported_handles =
+        storeExchange.all_gather(store, rank, world_size, block_handle);
+#endif
 
+#ifdef USE_HPCC
+  std::vector<HandleType> handles = std::move(imported_handles);
+#else
   std::vector<HandleType> handles(world_size);
+#endif
   std::vector<void*> buffers(world_size, nullptr);
   std::vector<void*> signal_pads(world_size, nullptr);
 
@@ -809,10 +842,12 @@ c10::intrusive_ptr<CUDAPeerAllocInfo> make_peer_alloc_info(
       handles[r] = block->alloc_ref->handle;
       buffers[r] = ptr;
       signal_pads[r] = (void*)((uintptr_t)ptr + block->signal_pad_offset);
+      // printf("hcIpcOpenMemHandle== rank: %d, buf[%d]: %p\n", r, r, buffers[r]);
       continue;
     }
     // This api imports a GPU memory allocation that was previously exported as
     // a file descriptor or fabric handle and it returns a memory handle.
+#ifndef USE_HPCC
 #if !defined(USE_ROCM) && defined(PYTORCH_C10_DRIVER_API_SUPPORTED)
     // note how in one case it's directly imported_handles[r] and in another
     // &(imported_handles[r]) so can't do with just type definitions
@@ -844,17 +879,29 @@ c10::intrusive_ptr<CUDAPeerAllocInfo> make_peer_alloc_info(
     TORCH_CHECK(
         false, "CUDASymmetricMemory requires PYTORCH_C10_DRIVER_API_SUPPORTED");
 #endif
+#endif  // USE_HPCC
+#ifdef USE_HPCC
+    C10_CUDA_CHECK(cudaIpcOpenMemHandle(
+        (void **)&buffers[r],
+        handles[r],
+        cudaIpcMemLazyEnablePeerAccess));
+    // printf("hcIpcOpenMemHandle rank: %d, buf[%d]: %p\n", r, r, buffers[r]);
+#else
     map_block(&buffers[r], handles[r], block->block_size, block->device_idx);
+#endif
     signal_pads[r] = (void*)((uintptr_t)buffers[r] + block->signal_pad_offset);
+#ifndef USE_HPCC
     if constexpr (!use_fabric_handle) {
       close(imported_handles[r]);
     }
+#endif
   }
   storeExchange.barrier(store, rank, world_size);
+#ifndef USE_HPCC
   if constexpr (!use_fabric_handle) {
     close(block_handle);
   }
-
+#endif
   HandleType mc_handle{};
   void* mc_addr = nullptr;
   bool group_has_multicast_support = check_group_multicast_support(reqs);

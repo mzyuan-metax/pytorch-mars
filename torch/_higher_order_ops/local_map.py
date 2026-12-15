@@ -30,7 +30,7 @@ from torch.utils.checkpoint import _CachedTorchDispatchMode, _CachingTorchDispat
 
 
 # Proxy the HOP instead of inlining into it
-# And trace it with local shapes for AP
+# And trace it with local shapes for CU
 _DEFER_INLINING = False
 
 GraphArg: TypeAlias = tuple[torch.Tensor, int, torch.SymInt, None]
@@ -566,7 +566,7 @@ def fake_mode_key(
     if not _DEFER_INLINING:
         return gm(*args, **kwargs)
 
-    # otherwise, we need to convert to local shapes for AP
+    # otherwise, we need to convert to local shapes for CU
     is_backward = gm.meta["is_backward"]
     redistribute_inputs = (
         redistribute_bw_inputs if is_backward else redistribute_fw_inputs

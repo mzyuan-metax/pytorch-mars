@@ -280,13 +280,13 @@ def _build_sgemm():
             tBgB = thr_copy_B.partition_S(gB)
             tBsB = thr_copy_B.partition_D(sB)
 
-            mcA = cute.make_identity_tensor(mA.shape)
-            mcB = cute.make_identity_tensor(mB.shape)
+            hcA = cute.make_identity_tensor(mA.shape)
+            hcB = cute.make_identity_tensor(mB.shape)
             cA = cute.local_tile(
-                mcA, tiler=self._cta_tiler, coord=tiler_coord, proj=(1, None, 1)
+                hcA, tiler=self._cta_tiler, coord=tiler_coord, proj=(1, None, 1)
             )
             cB = cute.local_tile(
-                mcB, tiler=self._cta_tiler, coord=tiler_coord, proj=(None, 1, 1)
+                hcB, tiler=self._cta_tiler, coord=tiler_coord, proj=(None, 1, 1)
             )
             cA = cute.domain_offset((0, residue_k, 0), cA)
             cB = cute.domain_offset((0, residue_k, 0), cB)

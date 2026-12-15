@@ -979,7 +979,7 @@ def gemm_act(
     local_reduce_op_code = {
         "sum": 0,
         "amax_abs": 1,
-        "mx_e8m0_scale": 2,
+        "ht_e8m0_scale": 2,
         "nvfp4_e4m3_scale": 3,
         "copy": 4,
     }[local_reduce_op]

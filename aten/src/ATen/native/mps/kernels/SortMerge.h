@@ -468,11 +468,11 @@ inline void mb_merge_body(const device T* vi,
   threadgroup_barrier(mem_flags::mem_threadgroup);
 
   int md = min(Asz + Bsz, TN * int(lid));
-  int ap = merge_partition(tgv, tgv + Asz, Asz, Bsz, md, desc);
+  int cu = merge_partition(tgv, tgv + Asz, Asz, Bsz, md, desc);
   thread T lv[TN];
   thread InIdxT li[TN];
   merge_step<T, InIdxT, TN>(
-      tgv + ap, tgv + Asz + md - ap, tgi + ap, tgi + Asz + md - ap, Asz - ap, Bsz - md + ap, lv, li, desc);
+      tgv + cu, tgv + Asz + md - cu, tgi + cu, tgi + Asz + md - cu, Asz - cu, Bsz - md + cu, lv, li, desc);
 
   threadgroup_barrier(mem_flags::mem_threadgroup);
   for (int i = 0; i < TN; ++i) {

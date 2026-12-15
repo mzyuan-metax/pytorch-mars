@@ -59,23 +59,32 @@ set(CMAKE_C_STANDARD
 include(cmake/public/utils.cmake)
 
 # --- [ Check that minimal gcc version is 11.3+
-if(CMAKE_COMPILER_IS_GNUCXX AND CMAKE_CXX_COMPILER_VERSION VERSION_LESS 11.3)
-  message(
-    FATAL_ERROR
-      "GCC-11.3 or newer is required to compile PyTorch, but found ${CMAKE_CXX_COMPILER_VERSION}"
-  )
-endif()
+if(USE_HPCC AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64)")
+  if(CMAKE_COMPILER_IS_GNUCXX AND CMAKE_CXX_COMPILER_VERSION VERSION_LESS 7.4)
+    message(
+      FATAL_ERROR
+        "GCC-7.4 or newer is required to compile PyTorch, but found ${CMAKE_CXX_COMPILER_VERSION}"
+    )
+  endif()
+else()
+  if(CMAKE_COMPILER_IS_GNUCXX AND CMAKE_CXX_COMPILER_VERSION VERSION_LESS 11.3)
+    message(
+      FATAL_ERROR
+        "GCC-11.3 or newer is required to compile PyTorch, but found ${CMAKE_CXX_COMPILER_VERSION}"
+    )
+  endif()
 
-# --- [ Check that minimal clang version is 16+
-# Older clangs (e.g. clang-14) fail to compile C++20 ranges adaptors such as
-# `std::views::filter` over associative containers when paired with libstdc++,
-# see https://github.com/pytorch/pytorch/issues/184630. AppleClang uses its
-# own versioning scheme and is excluded from this check.
-if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang" AND CMAKE_CXX_COMPILER_VERSION VERSION_LESS 16)
-  message(
-    FATAL_ERROR
-      "Clang-16 or newer is required to compile PyTorch, but found ${CMAKE_CXX_COMPILER_VERSION}"
-  )
+  # --- [ Check that minimal clang version is 16+
+  # Older clangs (e.g. clang-14) fail to compile C++20 ranges adaptors such as
+  # `std::views::filter` over associative containers when paired with libstdc++,
+  # see https://github.com/pytorch/pytorch/issues/184630. AppleClang uses its
+  # own versioning scheme and is excluded from this check.
+  if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang" AND CMAKE_CXX_COMPILER_VERSION VERSION_LESS 16)
+    message(
+      FATAL_ERROR
+        "Clang-16 or newer is required to compile PyTorch, but found ${CMAKE_CXX_COMPILER_VERSION}"
+    )
+  endif()
 endif()
 
 # This define is needed to preserve behavior given anticpated changes to
@@ -261,6 +270,7 @@ endif()
 
 # CUDA is incompatible with TSAN
 cmake_dependent_option(USE_CUDA "Use CUDA" ON "NOT USE_TSAN" OFF)
+option(USE_HPCC "Use HPCC" OFF)
 
 option(USE_XPU "Use XPU" ON)
 option(USE_MTIA "Use MTIA" OFF)
@@ -277,7 +287,12 @@ cmake_dependent_option(USE_STATIC_CUDNN "Use cuDNN static libraries" OFF
 cmake_dependent_option(USE_CUSPARSELT "Use cuSPARSELt" ON "USE_CUDA" OFF)
 cmake_dependent_option(USE_CUDSS "Use cuDSS" ON "USE_CUDA" OFF)
 # USE_ROCM is guarded against in Dependencies.cmake because USE_ROCM is not properly defined here
-cmake_dependent_option(USE_CUFILE "Use cuFile" ON "USE_CUDA AND NOT WIN32" OFF)
+if(DEFINED ENV{TH_BINARY_BUILD})
+  cmake_dependent_option(USE_CUFILE "Use cuFile" OFF
+                         "USE_CUDA AND NOT $ENV{TH_BINARY_BUILD} AND NOT WIN32" OFF)
+else()
+  cmake_dependent_option(USE_CUFILE "Use cuFile" OFF "USE_CUDA AND NOT WIN32" OFF)
+endif()
 option(USE_FBGEMM "Use FBGEMM (quantized 8-bit server operators)" ON)
 option(USE_KINETO "Use Kineto profiling library" ON)
 option(USE_CUPTI_SO "Use CUPTI as a shared library" ON)
@@ -296,8 +311,13 @@ cmake_dependent_option(USE_XCCL "Use XCCL" ON
                        "USE_XPU;UNIX;NOT APPLE" OFF)
 cmake_dependent_option(USE_RCCL "Use RCCL" ON "USE_NCCL;NOT WIN32" OFF)
 cmake_dependent_option(USE_STATIC_NCCL "Use static NCCL" OFF "USE_NCCL" OFF)
-cmake_dependent_option(USE_SYSTEM_NCCL "Use system-wide NCCL" OFF "USE_NCCL"
+if(USE_HPCC)
+  cmake_dependent_option(USE_SYSTEM_NCCL "Use system-wide NCCL" OFF "USE_NCCL"
+                       ON)
+else()
+  cmake_dependent_option(USE_SYSTEM_NCCL "Use system-wide NCCL" OFF "USE_NCCL"
                        OFF)
+endif(USE_HPCC)
 cmake_dependent_option(USE_NVSHMEM "Use NVSHMEM" ON
                        "USE_DISTRIBUTED;USE_CUDA OR USE_ROCM;UNIX;NOT APPLE" OFF)
 option(USE_NNAPI "Use NNAPI" OFF)
@@ -343,9 +363,14 @@ cmake_dependent_option(USE_ITT "Use Intel(R) VTune Profiler ITT functionality"
                        ON "CPU_INTEL" OFF)
 # Ensure that an MKLDNN build is the default for x86 CPUs but optional for
 # AArch64 (dependent on -DUSE_MKLDNN).
-cmake_dependent_option(
-  USE_MKLDNN "Use MKLDNN. Only available on x86, x86_64, AArch64, ppc64le and riscv64."
-  "${CPU_INTEL}" "CPU_INTEL OR CPU_AARCH64 OR CPU_POWER OR CPU_RISCV" OFF)
+
+if(USE_HPCC)
+  option(USE_MKLDNN "Use MKLDNN. Only available on x86, x86_64, AArch64, ppc64le and riscv64." OFF)
+else()
+  cmake_dependent_option(
+    USE_MKLDNN "Use MKLDNN. Only available on x86, x86_64, AArch64, ppc64le and riscv64."
+    "${CPU_INTEL}" "CPU_INTEL OR CPU_AARCH64 OR CPU_POWER OR CPU_RISCV" OFF)
+endif()
 cmake_dependent_option(
   USE_MKLDNN_ACL "Use Compute Library for the Arm architecture." OFF
   "USE_MKLDNN AND CPU_AARCH64" OFF)
@@ -696,7 +721,9 @@ if(MSVC)
   string(APPEND CMAKE_CUDA_FLAGS " -Xcompiler /FS")
 endif(MSVC)
 
-string(APPEND CMAKE_CUDA_FLAGS " -Xfatbin -compress-all")
+if(NOT USE_HPCC)
+  string(APPEND CMAKE_CUDA_FLAGS " -Xfatbin -compress-all")
+endif(NOT USE_HPCC)
 
 # Set linker max-page-size to 64KiB on AArch64 Linux
 # And stub group size to 32MiB to workaround R_AARCH64_CALL26
@@ -705,6 +732,10 @@ if(LINUX AND CPU_AARCH64)
   add_link_options_if_supported("-z,max-page-size=0x10000")
   add_link_options_if_supported("--stub-group-size=0x2000000")
 endif()
+
+if(USE_HPCC AND NOT DEFINED ENV{PYTORCH_BUILD_PRINT_WARNING})
+  add_definitions(-w)
+endif() # USE_HPCC
 
 # Set INTERN_BUILD_MOBILE for all mobile builds. Components that are not
 # applicable to mobile are disabled by this variable. Setting
@@ -949,7 +980,7 @@ cmake_dependent_option(
   "Whether to build the flash_attention kernel for scaled dot product attention.\
   Will be disabled if not supported by the platform"
   ON
-  "(USE_CUDA AND NOT MSVC) OR USE_ROCM"
+  "(USE_CUDA AND NOT MSVC) OR USE_ROCM;NOT USE_HPCC"
   OFF)
 
 
@@ -968,7 +999,7 @@ cmake_dependent_option(
   "Whether to build MSLK quantized GEMM kernels.\
   Will be disabled if not supported by the platform"
   ${USE_MSLK_DEFAULT}
-  "(USE_CUDA AND NOT MSVC) OR USE_ROCM"
+  "(USE_CUDA AND NOT MSVC) OR USE_ROCM;NOT USE_HPCC"
   OFF)
 
 
@@ -978,7 +1009,7 @@ cmake_dependent_option(
   USE_MEM_EFF_ATTENTION
   "Enable memory-efficient attention for scaled dot product attention.\
   Will be disabled if not supported by the platform" ON
-  "USE_CUDA OR USE_ROCM" OFF)
+  "USE_CUDA OR USE_ROCM;NOT USE_HPCC" OFF)
 
 #
 # Cannot be put into Dependencies.cmake due circular dependency:
@@ -995,7 +1026,7 @@ if(DEBUG_CUDA)
   string(APPEND CMAKE_CUDA_FLAGS_RELWITHDEBINFO " -lineinfo")
   # CUDA-12.1 crashes when trying to compile with --source-in-ptx See
   # https://github.com/pytorch/pytorch/issues/102372#issuecomment-1572526893
-  if(CMAKE_CUDA_COMPILER_VERSION VERSION_LESS 12.1)
+  if(CMAKE_CUDA_COMPILER_VERSION VERSION_LESS 12.1 AND NOT USE_HPCC)
     string(APPEND CMAKE_CUDA_FLAGS_DEBUG " --source-in-ptx")
     string(APPEND CMAKE_CUDA_FLAGS_RELWITHDEBINFO " --source-in-ptx")
   endif()
@@ -1398,6 +1429,22 @@ if(BUILD_SHARED_LIBS)
       EXPORT Caffe2Targets
       DESTINATION share/cmake/Caffe2
       FILE Caffe2Targets.cmake
+      COMPONENT dev)
+  install(DIRECTORY
+      ${PROJECT_SOURCE_DIR}/hpcc_samples/libtorch_demo
+      DESTINATION share/sample/
+      COMPONENT dev)
+  install(DIRECTORY
+      ${PROJECT_SOURCE_DIR}/hpcc_samples/cpp_extension_cuda_demo
+      DESTINATION share/sample/
+      COMPONENT dev)
+  install(DIRECTORY
+      ${PROJECT_SOURCE_DIR}/hpcc_samples/cpp_extension_cuda_demo/mypackage
+      DESTINATION share/sample/cpp_extension_cuda_demo
+      COMPONENT dev)
+  install(DIRECTORY
+      ${PROJECT_SOURCE_DIR}/hpcc_tools/accuracy
+      DESTINATION hpcc_tools/
       COMPONENT dev)
   endif()
 else()

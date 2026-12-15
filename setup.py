@@ -315,6 +315,9 @@ from tools.generate_torch_version import get_torch_version
 from tools.setup_helpers.cmake import CMake, CMakeValue
 from tools.setup_helpers.env import IS_DARWIN, IS_LINUX, IS_WINDOWS
 
+USE_HPCC = (
+    True if os.getenv("HPCC_PATH") else False
+)
 
 def str2bool(value: str | None) -> bool:
     """Convert environment variables to boolean values."""
@@ -1075,6 +1078,10 @@ def configure_extension_build() -> tuple[
     includes = ["torch", "torch.*", "torchgen", "torchgen.*"]
     # exclude folders that they look like Python packages but are not wanted in wheels
     excludes = ["tools", "tools.*", "caffe2", "caffe2.*"]
+
+    if USE_HPCC:
+        excludes.extend(["hpcc_tools", "hpcc_tools.*"])
+
     if cmake_cache_vars["BUILD_FUNCTORCH"]:
         includes.extend(["functorch", "functorch.*"])
     else:
@@ -1221,6 +1228,18 @@ def main() -> None:
         "tools/dynamo/gb_id_mapping.py",
     ]
 
+    if USE_HPCC:
+        torch_package_data.extend(
+            [
+                'share/sample/libtorch_demo/*.*',
+                'share/sample/cpp_extension_cuda_demo/*.*',
+                'share/sample/cpp_extension_cuda_demo/mypackage/*.*',
+                'hpcc_tools/accuracy/*.*',
+                "include/ATen/native/cuda/hpcc_kernels/*.h",
+                "include/ATen/native/cuda/hpcc_kernels/*.cuh",
+            ]
+        )
+
     if not BUILD_LIBTORCH_WHL:
         torch_package_data += [
             "lib/libtorch_python.so",
@@ -1293,6 +1312,12 @@ def main() -> None:
         # Disable automatic inclusion of data files because we want to
         # explicitly control with `package_data` above.
         include_package_data=False,
+        # USE_HPCC
+        url="",
+        download_url="",
+        author="Mars PyTorch Team",
+        author_email="",
+        # USE_HPCC
     )
     if EMIT_BUILD_WARNING:
         print_box(build_update_message)

@@ -650,6 +650,19 @@ std::string generateKernel(
     env.s("RandInit", "");
   }
 
+#if defined(USE_HPCC)
+  if (use_cuda && has_half_tensor) {
+    env.s("RuntimeHeader", R"(
+#include <mcr/hc_runtime.h>
+#include <hpcc_fp16.h>
+)");
+  } else if (use_cuda) {
+    env.s("RuntimeHeader", R"(
+#include <mcr/hc_runtime.h>
+)");
+  }
+#endif
+
   // clang-format on
 
   // Instantiates the CUDA or CPU-specific templates

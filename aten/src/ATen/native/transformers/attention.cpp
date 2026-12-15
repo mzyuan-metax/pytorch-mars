@@ -39,6 +39,9 @@
 #include <ATen/ops/_scaled_dot_product_attention_math_native.h>
 #include <ATen/ops/_scaled_dot_product_efficient_attention.h>
 #include <ATen/ops/_scaled_dot_product_flash_attention.h>
+#ifdef USE_HPCC
+#include <ATen/ops/slice.h>
+#endif
 #include <ATen/ops/_scaled_dot_product_flash_attention_backward_native.h>
 #include <ATen/ops/_scaled_dot_product_flash_attention_native.h>
 #include <ATen/ops/_scaled_dot_product_cudnn_attention.h>
@@ -760,6 +763,37 @@ Tensor scaled_dot_product_attention(
       return std::get<0>(out_lse_softmax);
     }
     case SDPBackend::flash_attention: {
+#ifdef USE_HPCC
+      if (at::hpcc::get_hpcc_enable_fa_cpp_interface() && query_device_type == DeviceType::CUDA){
+        auto og_scale = sdp::calculate_scale(query_, scale);
+        at::Tensor q_padded, k_padded, v_padded;
+        const auto sizes = query_.sizes();
+        const long int head_size_og = sizes[3];
+        if (head_size_og % 8 != 0) {
+              q_padded = at::pad(query_, {0, 8 - head_size_og % 8}).contiguous();
+              k_padded = at::pad(key, {0, 8 - head_size_og % 8}).contiguous();
+              v_padded = at::pad(value, {0, 8 - head_size_og % 8}).contiguous();
+          } else {
+              q_padded = query_.contiguous();
+              k_padded = key.contiguous();
+              v_padded = value.contiguous();
+        }
+        auto output_list = at::_scaled_dot_product_flash_attention(
+          q_padded,
+          k_padded,
+          v_padded,
+          dropout_p,
+          is_causal,
+          false,
+          og_scale.guard_float("attention.cpp", 749)
+          );
+       at::Tensor tensor_out = std::get<0>(output_list);
+      //  if (head_size_og % 8 != 0) {
+      tensor_out = at::slice(tensor_out, 3, 0, head_size_og);
+      //  }
+       return tensor_out;
+      } else
+#endif
       if(query_device_type == DeviceType::CUDA ||
          query_device_type == DeviceType::XPU) {
         c10::SymInt og_size = query_.sym_size(-1);

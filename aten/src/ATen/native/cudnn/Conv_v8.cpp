@@ -1393,6 +1393,19 @@ void raw_cudnn_convolution_add_relu_out(
   }
 }
 
+#if defined(USE_HPCC)
+void raw_cudnn_convolution_bias_fused_out(
+    const Tensor& output, const Tensor& input, const Tensor& weight, const Tensor& z, const Tensor& bias,
+    IntArrayRef padding, IntArrayRef stride, IntArrayRef dilation, int64_t groups,
+    bool benchmark, bool deterministic, bool allow_tf32) {
+  raw_cudnn_convolution_bias_fused_out_v7(
+    output, input, weight, z, bias, padding, stride, dilation, groups, benchmark, deterministic, allow_tf32);
+}
+#else
+  static_assert(0);
+#endif  //USE_HPCC
+
+
 } // namespace at::native
 
 #endif // AT_CUDNN_ENABLED

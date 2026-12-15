@@ -139,7 +139,7 @@ class CUDADeviceOpOverrides(DeviceOpOverrides):
                 ));
             }
         """
-        if torch.version.hip is not None:
+        if torch.version.hip is not None or torch.version.hpcc:
             # Adjusting the warp size to GPU supported wavefront size on AMD GPU
             device = torch.device("cuda", torch.cuda.current_device())
             warp_size = get_warp_size(device)

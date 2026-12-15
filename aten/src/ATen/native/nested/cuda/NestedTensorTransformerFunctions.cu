@@ -22,7 +22,7 @@
 #include <ATen/native/nested/NestedTensorTransformerFunctions.h>
 #include <ATen/native/nested/NestedTensorUtils.h>
 
-#if !defined(USE_ROCM) && !defined(_WIN32) && defined(CUDA_VERSION)
+#if !defined(USE_ROCM) && !defined(_WIN32) && defined(CUDA_VERSION) && !defined(USE_HPCC)  // USE_HPCC
 #define build_grouped_gemm
 #endif
 

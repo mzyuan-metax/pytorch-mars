@@ -208,7 +208,11 @@ SparseTensor& hspmm_out_sparse_cuda(
 
   cudaStream_t stream = at::cuda::getCurrentCUDAStream();
   at::cuda::ThrustAllocator allocator;
+#ifdef USE_HPCC
+  auto policy = thrust::mc::par(allocator).on(stream);
+#else
   auto policy = thrust::cuda::par(allocator).on(stream);
+#endif
 
   SparseTensor sparse = sparse_.coalesce();
 
@@ -612,7 +616,11 @@ Tensor _sparse_sum_backward_cuda(const Tensor& grad_, const SparseTensor& input_
       c10::cuda::GetDevice(&curDevice);
       cudaStream_t stream = at::cuda::getCurrentCUDAStream(curDevice);
       at::cuda::ThrustAllocator allocator;
-      auto policy = thrust::cuda::par(allocator).on(stream);
+#ifdef USE_HPCC
+  auto policy = thrust::mc::par(allocator).on(stream);
+#else
+  auto policy = thrust::cuda::par(allocator).on(stream);
+#endif
       typedef thrust::device_ptr<int64_t> thrust_ptr;
 
       grad_input_values = at::empty_like(input_values, grad_values.options(), LEGACY_CONTIGUOUS_MEMORY_FORMAT);

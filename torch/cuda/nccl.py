@@ -4,12 +4,27 @@ import warnings
 from collections.abc import Sequence
 
 import torch.cuda
+from torch._utils_internal import USE_HPCC
 
-
-__all__ = ["all_reduce", "reduce", "broadcast", "all_gather", "reduce_scatter"]
+if USE_HPCC:
+    from contextlib import contextmanager
+    __all__ = ["all_reduce", "reduce", "broadcast", "all_gather", "reduce_scatter", "flags"]
+else:
+    __all__ = ["all_reduce", "reduce", "broadcast", "all_gather", "reduce_scatter"]
 
 SUM = 0  # ncclRedOp_t
 
+if USE_HPCC:
+    @contextmanager
+    def flags(
+        allow_nccl_sdma=False,
+    ):
+        orig_flags = torch._C._get_nccl_allow_sdma()
+        torch._C._set_nccl_allow_sdma(allow_nccl_sdma)
+        try:
+            yield
+        finally:
+            torch._C._set_nccl_allow_sdma(orig_flags)
 
 def is_available(tensors):
     if not hasattr(torch._C, "_nccl_all_reduce"):

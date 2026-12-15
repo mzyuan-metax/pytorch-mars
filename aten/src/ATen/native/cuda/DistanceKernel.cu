@@ -20,6 +20,10 @@
 
 #include <c10/macros/Macros.h>
 
+#ifdef USE_HPCC
+#include <ATen/native/cuda/hpcc_kernels/DistanceKernel_opt.cuh>
+#endif
+
 namespace at::native {
 
 namespace {
@@ -99,6 +103,43 @@ struct DistReduceOp {
     }
 };
 
+#ifdef USE_HPCC
+template <typename scalar_t, typename F>
+__global__ static void pdist_kernel_cuda_impl(
+  scalar_t * result,
+  const scalar_t * self,
+  const int64_t n,
+  const int64_t m,
+  const scalar_t p,
+  const double n2,
+  const double n2_squared_minus_1,
+  const int64_t numel) {
+  const int stride = blockDim.x;
+
+  for(int64_t k = blockIdx.x; k < numel; k += gridDim.x) {
+    // The -1 accounts for floating point truncation issues
+    int64_t i = static_cast<int64_t>((n2 - device_sqrt<double>(n2_squared_minus_1 - 2 * k)));
+    int64_t j = k - n * i + i * (i + 1) / 2 + i + 1;
+
+    const scalar_t * const start = self + i * m;
+    const scalar_t * const end = start + m;
+    const scalar_t * a = start + threadIdx.x;
+    const scalar_t * b = self + j * m + threadIdx.x;
+    scalar_t agg = 0.0;
+    for (; a < end; a += stride, b += stride) {
+      F::inc(agg, std::abs(*a - *b), p);
+    }
+
+    __shared__ scalar_t agg_smem[kCUDANumThreads];
+    scalar_t agg_init{0.0};
+    agg = cuda_utils::BlockReduce(agg, DistReduceOp<scalar_t, F>{}, agg_init, agg_smem);
+    if (threadIdx.x == 0) {
+      result[k] = F::finish(agg, p);
+    }
+  }
+}
+#else
+
 template <typename scalar_t, typename F>
 __global__ static void pdist_kernel_cuda_impl(scalar_t * result, const scalar_t * self, const int64_t n, const int64_t m, const scalar_t p,
                                               const double n2, const double n2_squared_minus_1) {
@@ -125,6 +166,8 @@ __global__ static void pdist_kernel_cuda_impl(scalar_t * result, const scalar_t 
     result[k] = F::finish(agg, p);
   }
 }
+#endif
+
 
 template <typename scalar_t, typename F>
 __global__ static void cdist_backward_kernel_cuda_impl(scalar_t * buffer, const scalar_t * grad, const scalar_t * x1, const scalar_t * x2, const scalar_t * dist,
@@ -227,6 +270,13 @@ void cdist_kernel_impl(Tensor& result, const Tensor& x1, const Tensor& x2, doubl
   const dim3 grid(result.numel());
   const dim3 block(kCUDANumThreads);
 
+#ifdef USE_HPCC
+  bool is_opt = distance::is_opt_cdist_forward_wave(
+                  result, x1, x2, p,
+                  r1, r2, m, l1_size, l2_size, r_size);
+  if(is_opt) return;
+#endif
+
   AT_DISPATCH_FLOATING_TYPES(x1.scalar_type(), "cdist_cuda", [&] {
     auto impl_fptr = cdist_kernel_cuda_impl<scalar_t, dists<scalar_t>::p>;
     if (p == 0.0) {
@@ -243,31 +293,64 @@ void cdist_kernel_impl(Tensor& result, const Tensor& x1, const Tensor& x2, doubl
   });
 }
 
-void pdist_forward_kernel_impl(Tensor& result, const Tensor& self, double p) {
-  const dim3 grid(result.numel());
-  const dim3 block(kCUDANumThreads);
-  int64_t n = self.size(0);
-  int64_t m = self.size(1);
-  // https://github.com/pytorch/pytorch/issues/15511 demonstrated we need to do
-  // some math in fp64 -- this is just minimizing the amount of fp64 math we do on the device.
-  const double n2 = n - .5;
-  const double n2_squared_minus_1 = n2 * n2 - 1;
+#ifdef USE_HPCC
+  void pdist_forward_kernel_impl(Tensor& result, const Tensor& self, double p) {
+    int64_t numel = result.numel();
+    int64_t grixMax = UINT32_MAX / kCUDANumThreads - 1;
+    int64_t grid = std::min(numel, grixMax);
+    const dim3 block(kCUDANumThreads);
 
-  AT_DISPATCH_FLOATING_TYPES(self.scalar_type(), "pdist_cuda", [&] {
-    auto impl_fptr = pdist_kernel_cuda_impl<scalar_t, dists<scalar_t>::p>;
-    if (p == 0.0) {
-      impl_fptr = pdist_kernel_cuda_impl<scalar_t, dists<scalar_t>::zero>;
-    } else if (p == 1.0) {
-      impl_fptr = pdist_kernel_cuda_impl<scalar_t, dists<scalar_t>::one>;
-    } else if (p == 2.0) {
-      impl_fptr = pdist_kernel_cuda_impl<scalar_t, dists<scalar_t>::two>;
-    } else if (std::isinf(p)) {
-      impl_fptr = pdist_kernel_cuda_impl<scalar_t, dists<scalar_t>::inf>;
-    }
-    impl_fptr<<<grid, block, 0, at::cuda::getCurrentCUDAStream()>>>(result.mutable_data_ptr<scalar_t>(), self.const_data_ptr<scalar_t>(), n, m, p, n2, n2_squared_minus_1);
-    C10_CUDA_KERNEL_LAUNCH_CHECK();
-  });
-}
+    int64_t n = self.size(0);
+    int64_t m = self.size(1);
+
+    const double n2 = n - .5;
+    const double n2_squared_minus_1 = n2 * n2 - 1;
+
+    AT_DISPATCH_FLOATING_TYPES(self.scalar_type(), "pdist_cuda", [&] {
+      auto impl_fptr = pdist_kernel_cuda_impl<scalar_t, dists<scalar_t>::p>;
+      if (p == 0.0) {
+        impl_fptr = pdist_kernel_cuda_impl<scalar_t, dists<scalar_t>::zero>;
+      } else if (p == 1.0) {
+        impl_fptr = pdist_kernel_cuda_impl<scalar_t, dists<scalar_t>::one>;
+      } else if (p == 2.0) {
+        impl_fptr = pdist_kernel_cuda_impl<scalar_t, dists<scalar_t>::two>;
+      } else if (std::isinf(p)) {
+        impl_fptr = pdist_kernel_cuda_impl<scalar_t, dists<scalar_t>::inf>;
+      }
+      impl_fptr<<<grid, block, 0, at::cuda::getCurrentCUDAStream()>>>(
+        result.mutable_data_ptr<scalar_t>(),
+        self.const_data_ptr<scalar_t>(),
+        n, m, p, n2, n2_squared_minus_1, numel);
+      C10_CUDA_KERNEL_LAUNCH_CHECK();
+    });
+  }
+#else
+  void pdist_forward_kernel_impl(Tensor& result, const Tensor& self, double p) {
+    const dim3 grid(result.numel());
+    const dim3 block(kCUDANumThreads);
+    int64_t n = self.size(0);
+    int64_t m = self.size(1);
+    // https://github.com/pytorch/pytorch/issues/15511 demonstrated we need to do
+    // some math in fp64 -- this is just minimizing the amount of fp64 math we do on the device.
+    const double n2 = n - .5;
+    const double n2_squared_minus_1 = n2 * n2 - 1;
+
+    AT_DISPATCH_FLOATING_TYPES(self.scalar_type(), "pdist_cuda", [&] {
+      auto impl_fptr = pdist_kernel_cuda_impl<scalar_t, dists<scalar_t>::p>;
+      if (p == 0.0) {
+        impl_fptr = pdist_kernel_cuda_impl<scalar_t, dists<scalar_t>::zero>;
+      } else if (p == 1.0) {
+        impl_fptr = pdist_kernel_cuda_impl<scalar_t, dists<scalar_t>::one>;
+      } else if (p == 2.0) {
+        impl_fptr = pdist_kernel_cuda_impl<scalar_t, dists<scalar_t>::two>;
+      } else if (std::isinf(p)) {
+        impl_fptr = pdist_kernel_cuda_impl<scalar_t, dists<scalar_t>::inf>;
+      }
+      impl_fptr<<<grid, block, 0, at::cuda::getCurrentCUDAStream()>>>(result.mutable_data_ptr<scalar_t>(), self.const_data_ptr<scalar_t>(), n, m, p, n2, n2_squared_minus_1);
+      C10_CUDA_KERNEL_LAUNCH_CHECK();
+    });
+  }
+#endif
 
 void pdist_backward_kernel_impl(Tensor& result, const Tensor& grad, const Tensor& self, const double p, const Tensor& dist) {
   if (p == 0.0 || grad.numel() == 0 || self.numel() == 0) {

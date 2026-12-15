@@ -9,7 +9,12 @@
 #include <ATen/cuda/PeerToPeerAccess.h>
 #include <ATen/native/Copy.h>
 #include <ATen/native/TensorIterator.h>
+
+#ifdef USE_HPCC
+#include <ATen/native/cuda/hpcc_kernels/Loops_copy.cuh>
+#else
 #include <ATen/native/cuda/Loops.cuh>
+#endif
 
 #ifndef AT_PER_OPERATOR_HEADERS
 #include <ATen/Functions.h>
@@ -212,19 +217,42 @@ void float8_copy_kernel_cuda(TensorIteratorBase &iter) {
 // kernels for equivalent bit lengths
 void direct_copy_kernel_cuda(TensorIteratorBase &iter) {
   ScalarType dtype = iter.dtype(0);
+
+#ifdef USE_HPCC
+  if (isQIntType(dtype)) {
+    AT_DISPATCH_QINT_TYPES(dtype, "copy_", [&] {
+      gpu_kernel(iter, [] GPU_LAMBDA(scalar_t x) { return x; });
+    });
+  } else if (isFloat8Type(dtype)) {
+    float8_copy_kernel_cuda(iter);
+  } else if (dtype == ScalarType::Float4_e2m1fn_x2) {
+    TORCH_CHECK(dtype == iter.dtype(1), "copy_() does not support casting "
+      "Float4_e2m1fn_x2 to different types. Source dtype is ", iter.dtype(1), "target dtype is ", dtype);
+    gpu_kernel_nocast(iter, [] GPU_LAMBDA(Float4_e2m1fn_x2 x) { return x; });
+  }  else {
+    AT_DISPATCH_ALL_TYPES_AND_COMPLEX_AND6(
+        kHalf, kBool, kBFloat16, kComplexHalf, kFloat8_e4m3fn, kFloat8_e5m2, dtype, "copy_", [&] {
+          gpu_kernel_hpcc_arity1_copy(iter, [] GPU_LAMBDA(scalar_t x) { return x; });
+    });
+  }
+#else
+
   if (isQIntType(dtype)) {
     AT_DISPATCH_QINT_TYPES(dtype, "copy_", [&] {
       gpu_kernel(iter, [] GPU_LAMBDA(scalar_t x) { return x; });
     });
   } else if (isFloat8Type(dtype)) {
      float8_copy_kernel_cuda(iter);
-  } else if (iter.dtype(1) == kFloat && (dtype == kBFloat16 || dtype == kHalf)) {
-     if (dtype == kBFloat16) {
-       bfloat16_copy_kernel_cuda(iter);
-     } else {
-       float16_copy_kernel_cuda(iter);
-     }
   }
+// #ifndef USE_HPCC  // call gpu_kernel_hpcc_arity1_copy for hpcc
+//   } else if (iter.dtype(1) == kFloat && (dtype == kBFloat16 || dtype == kHalf)) {
+//      if (dtype == kBFloat16) {
+//        bfloat16_copy_kernel_cuda(iter);
+//      } else {
+//        float16_copy_kernel_cuda(iter);
+//      }
+//   }
+// #endif // USE_HPCC
 #ifdef USE_ROCM
   else if ((iter.dtype(1) == kBFloat16 || iter.dtype(1) == kHalf) && dtype == kFloat) {
     if (iter.dtype(1) == kBFloat16) {
@@ -247,9 +275,15 @@ void direct_copy_kernel_cuda(TensorIteratorBase &iter) {
   } else {
     AT_DISPATCH_V2(
         dtype, "copy_", AT_WRAP([&] {
+// #ifdef USE_HPCC
+//           gpu_kernel_hpcc_arity1_copy(iter, [] GPU_LAMBDA(scalar_t x) { return x; });
+// #else
           gpu_kernel(iter, [] GPU_LAMBDA(scalar_t x) { return x; });
+// #endif
     }), AT_EXPAND(AT_ALL_TYPES_AND_COMPLEX), kHalf, kBool, kBFloat16, kComplexHalf, AT_EXPAND(AT_BAREBONES_UNSIGNED_TYPES));
   }
+
+#endif
 }
 
 void neg_conj_kernel_cuda(TensorIteratorBase &iter) {
@@ -306,6 +340,12 @@ void copy_device_to_device(TensorIterator& iter,
     void *src = iter.data_ptr(1);
     size_t size = numel * iter.element_size(0);
     if (src != dst || src_device != dst_device) {
+    #ifdef USE_HPCC
+      if (src_device == dst_device && size <= CUDACachingAllocator::getSmallMemcpyByteSize() &&
+          hpcc_likely(!at::hpcc::get_hpcc_disable_direct_copy_kernel_replace_memcpy())) {
+        direct_copy_kernel_cuda(iter);
+      } else {
+    #endif
       // Due to bizarre cuda driver intricacies, copies of
       // cudaMallocAsynced memory between devices that aren't
       // peer-to-peer-capable need "cudaMemcpyPeerAsync".
@@ -315,6 +355,9 @@ void copy_device_to_device(TensorIterator& iter,
         dst, dst_device.index(),
         src, src_device.index(),
         size, copy_stream, p2p_enabled));
+    #ifdef USE_HPCC
+      }
+    #endif
     }
   } else {
     if (same_neg) {

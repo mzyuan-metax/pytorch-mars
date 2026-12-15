@@ -18,6 +18,11 @@
 #include <c10/util/Exception.h>
 #include <c10/util/string_view.h>
 
+#ifdef USE_HPCC
+#include <string>
+#include <sstream>
+#endif
+
 #if AT_CUDNN_ENABLED()
 #include <ATen/cudnn/cudnn-wrapper.h>
 #endif
@@ -917,6 +922,45 @@ bool is_flash_attention_available() {
 #endif
 }
 
+#ifdef USE_HPCC
+bool can_use_hpcc_flash_attention(sdp_params const& params, bool debug) {
+  constexpr auto supported_flash_dtypes =
+      c10::array_of<at::ScalarType>(at::kBFloat16, at::kHalf);
+  bool can_use = params.query.dim() == 4 && params.query.size(-1) <= 256 \
+      && check_tensor_dtype(params, supported_flash_dtypes, debug) && check_runtime_disabled_flash(params, debug) \
+      && (((params.query.size(-1) == params.key.size(-1)) && (params.key.size(-1)== params.value.size(-1))) \
+          || ((params.query.size(-1) == params.key.size(-1) == 192) && params.value.size(-1) == 128)) \
+      && !params.attn_mask.has_value();
+
+  if (at::hpcc::get_hpcc_enable_fa_input_info()){
+      std::ostringstream q_shape;
+      std::ostringstream k_shape;
+      std::ostringstream v_shape;
+      for (auto i=0; i<params.query.dim(); ++i)
+        q_shape << params.query.size(i) << ", ";
+      for (auto i=0; i<params.key.dim(); ++i)
+        k_shape << params.key.size(i) << ", ";
+      for (auto i=0; i<params.value.dim(); ++i)
+        v_shape << params.value.size(i) << ", ";
+
+      TORCH_WARN(
+        "The inputs are ", can_use ? "supported " : "not supported ", "by flash-attn:",
+        " dims: ", params.query.dim(), ",",
+        " query shape: ", q_shape.str(), "dtype: ", params.query.dtype(), ",",
+        " key shape: ", q_shape.str(), "dtype: ", params.key.dtype(), ",",
+        " value shape: ", q_shape.str(), "dtype: ", params.value.dtype(), ",",
+        " enable_gqa: ", params.enable_gqa, ", ",
+        " attn_mask: ", params.attn_mask.has_value(), ", "
+      );
+  }
+  if (can_use){
+    return true;
+  }
+
+  return false;
+}
+#endif
+
 bool can_use_flash_attention(sdp_params const& params, bool debug) {
 #ifndef USE_FLASH_ATTENTION
   if (debug) {
@@ -1070,6 +1114,14 @@ SDPBackend select_sdp_backend(sdp_params const& kernel_params) {
         }
         break;
       case SDPBackend::flash_attention:
+#ifdef USE_HPCC
+        if (at::hpcc::get_hpcc_enable_fa_cpp_interface()){
+          if (sdp::can_use_hpcc_flash_attention(kernel_params, print_debug)) {
+            return SDPBackend::flash_attention;
+          }
+        }
+        else
+#endif
         if (sdp::can_use_flash_attention(kernel_params, print_debug)) {
           return SDPBackend::flash_attention;
         }

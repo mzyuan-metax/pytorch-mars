@@ -8,7 +8,7 @@
 
 namespace c10::guts {
 
-#if defined(__HIP__)
+#if defined(__HIP__) || defined(USE_HPCC)
 
 // std::apply is not available in HIP device code because it lacks
 // __host__ __device__ annotations in the standard library.

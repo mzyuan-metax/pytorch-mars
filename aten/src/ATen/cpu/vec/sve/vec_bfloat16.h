@@ -589,7 +589,7 @@ Vectorized<BFloat16> inline fmadd(
 }
 
 template <>
-void inline transpose_mxn<BFloat16>(
+void inline transpose_htn<BFloat16>(
     const BFloat16* src,
     int64_t ld_src,
     BFloat16* dst,

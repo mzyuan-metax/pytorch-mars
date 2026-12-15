@@ -890,6 +890,13 @@ void CudaCodeGen::Initialize() {
     os() << philox_random_string << '\n';
   }
 
+#ifdef USE_HPCC
+  os() << "#include <mcr/hc_runtime.h>" << std::endl;
+  if (halfChecker.hasHalf()) {
+    os() << "#include <hpcc_fp16.h>" << std::endl;
+  }
+#endif
+
   if (halfChecker.hasHalf()) {
     os() << fuser::cuda::half_support_literal << '\n';
   }

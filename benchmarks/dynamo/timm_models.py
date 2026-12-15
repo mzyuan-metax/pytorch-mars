@@ -212,7 +212,7 @@ class TimmRunner(BenchmarkRunner):
             drop_rate=0.0,
             drop_path_rate=None,
             drop_block_rate=None,
-            pretrained=True,
+            pretrained=False,  # USE_HPCC: close download pretrain model from network
         )
         return model
 

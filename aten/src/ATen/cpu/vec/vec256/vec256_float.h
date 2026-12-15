@@ -786,7 +786,7 @@ inline void transpose_block(at::vec::VectorizedN<float, 8>& input) {
 
 // Used by Inductor CPP codegen
 template <>
-inline void transpose_mxn<float, 8, 8>(
+inline void transpose_htn<float, 8, 8>(
     const float* src,
     int64_t ld_src,
     float* dst,
@@ -821,15 +821,15 @@ inline void transpose_mxn<float, 8, 8>(
 }
 
 template <>
-inline void transpose_mxn<float, 16, 16>(
+inline void transpose_htn<float, 16, 16>(
     const float* src,
     int64_t ld_src,
     float* dst,
     int64_t ld_dst) {
-  transpose_mxn<float, 8, 8>(src, ld_src, dst, ld_dst);
-  transpose_mxn<float, 8, 8>(src + 8, ld_src, dst + 8 * ld_dst, ld_dst);
-  transpose_mxn<float, 8, 8>(src + 8 * ld_src, ld_src, dst + 8, ld_dst);
-  transpose_mxn<float, 8, 8>(
+  transpose_htn<float, 8, 8>(src, ld_src, dst, ld_dst);
+  transpose_htn<float, 8, 8>(src + 8, ld_src, dst + 8 * ld_dst, ld_dst);
+  transpose_htn<float, 8, 8>(src + 8 * ld_src, ld_src, dst + 8, ld_dst);
+  transpose_htn<float, 8, 8>(
       src + 8 * ld_src + 8, ld_src, dst + 8 * ld_dst + 8, ld_dst);
 }
 #endif

@@ -69,7 +69,7 @@ reference to avoid holding onto memory after forward.
 """
 
 
-class FSDPCommContext:
+class FSDPUommContext:
     """This has the communication state shared across FSDP states/parameter groups."""
 
     def lazy_init(self, device: torch.device):
@@ -207,7 +207,7 @@ class FSDPParamGroup:
         self._all_reduce_hook_stream: torch.cuda.Stream | None = None
 
         # - Communication and communication/computation overlap
-        self.comm_ctx = FSDPCommContext()
+        self.comm_ctx = FSDPUommContext()
         self._param_group_index: int = 0
         self._num_param_groups: int = 1
         # Group's indices in the shared post-forward order

@@ -8,7 +8,12 @@
 #include <cstdint>
 
 #include <torch/csrc/utils/python_numbers.h>
+//When compiling pytorch on arm and hpcc platform, we also use experimental/filesystem header files
+#if defined(USE_HPCC) && ((defined(__GNUC__) && __GNUC__ < 9) ||  defined(__aarch64__))
+#include <experimental/filesystem>
+#else
 #include <filesystem>
+#endif
 #include <optional>
 #include <utility>
 
@@ -126,8 +131,13 @@ std::pair<CUmodule, CUfunction> loadKernel(
     CUdevice device,
     const std::optional<std::string>& cubinDir = std::nullopt) {
   if (cubinDir) {
+#if defined(USE_HPCC) && ((defined(__GNUC__) && __GNUC__ < 9) ||  defined(__aarch64__))
+    std::experimental::filesystem::path p1{*cubinDir};
+    std::experimental::filesystem::path p2{filePath};
+#else
     std::filesystem::path p1{*cubinDir};
     std::filesystem::path p2{filePath};
+#endif
     filePath = (p1 / p2.filename()).string();
   }
   CUmodule mod = nullptr;

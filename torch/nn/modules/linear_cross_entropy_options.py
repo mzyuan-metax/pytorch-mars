@@ -245,14 +245,14 @@ class LinearCrossEntropyOptions:
             chunking_method = None
         if acc_policy == "auto" or chunking_method == "auto":
             if device is not None:
-                ap, cm = _AUTO_DEFAULTS.get(
+                cu, cm = _AUTO_DEFAULTS.get(
                     (device.type, dtype),
                     _AUTO_FALLBACK,
                 )
             else:
-                ap, cm = _AUTO_FALLBACK
+                cu, cm = _AUTO_FALLBACK
             if acc_policy == "auto":
-                acc_policy = ap
+                acc_policy = cu
             if chunking_method == "auto":
                 chunking_method = cm
 
