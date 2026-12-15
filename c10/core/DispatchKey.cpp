@@ -191,8 +191,10 @@ const char* toString(DispatchKey t) {
     case DispatchKey::TESTING_ONLY_GenericWrapper:
       return "TESTING_ONLY_GenericWrapper";
 
+#ifndef USE_HPCC
     case DispatchKey::TESTING_ONLY_GenericMode:
       return "TESTING_ONLY_GenericMode";
+#endif
 
     case DispatchKey::PreDispatch:
       return "PreDispatch";
@@ -318,7 +320,9 @@ c10::DispatchKey parseDispatchKey(const std::string& k) {
        c10::DispatchKey::FuncTorchDynamicLayerFrontMode},
       {"TESTING_ONLY_GenericWrapper",
        c10::DispatchKey::TESTING_ONLY_GenericWrapper},
+#ifndef USE_HPCC
       {"TESTING_ONLY_GenericMode", c10::DispatchKey::TESTING_ONLY_GenericMode},
+#endif
       {"PythonDispatcher", c10::DispatchKey::PythonDispatcher},
       {"PreDispatch", c10::DispatchKey::PreDispatch},
 
