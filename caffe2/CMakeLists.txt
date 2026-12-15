@@ -596,14 +596,6 @@ if(USE_CUDA)
     if(CUDA_NVCC_FLAGS MATCHES ".*compute_90.*")
       set_source_files_properties(${ASYNC_MM_FILE} PROPERTIES COMPILE_FLAGS "-gencode arch=compute_90a,code=sm_90a")
     endif()
-    if(USE_HPCC)
-      # USE_HPCC: flash-attention is disabled under hpcc (USE_FLASH_ATTENTION
-      # depends on NOT USE_HPCC), so the PUBLIC cutlass include that block
-      # grants to torch_cuda is absent; AsyncMM.cu is still built under
-      # USE_DISTRIBUTED and needs the cutlass headers.
-      target_include_directories(torch_cuda SYSTEM PRIVATE
-        $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/third_party/cutlass/include>)
-    endif()
   endif()
   if(NOT WIN32)
     set_source_files_properties(
@@ -1116,6 +1108,17 @@ elseif(USE_CUDA)
       $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/third_party/flash-attention/csrc/flash_attn/src>
       $<INSTALL_INTERFACE:include>
     )
+  endif()
+  if(USE_HPCC)
+    # USE_HPCC: flash-attention is disabled under hpcc (USE_FLASH_ATTENTION
+    # depends on NOT USE_HPCC), so the PUBLIC cutlass include that block
+    # grants to torch_cuda is absent; AsyncMM.cu is still built under
+    # USE_DISTRIBUTED and needs the cutlass headers.
+    # (Placed after add_library(torch_cuda) — target_include_directories
+    # requires the target to exist; the AsyncMM set() block earlier in this
+    # file runs before the target is defined.)
+    target_include_directories(torch_cuda SYSTEM PRIVATE
+      $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/third_party/cutlass/include>)
   endif()
   if(USE_MEM_EFF_ATTENTION)
     target_compile_definitions(torch_cuda PRIVATE USE_MEM_EFF_ATTENTION)
