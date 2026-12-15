@@ -325,7 +325,11 @@ std::tuple<Tensor, Tensor, Tensor, Tensor> compute_pool_max(
         return offsets_ptr[x] == offsets_ptr[y];
       });
 #if !defined(USE_ROCM)
-  auto new_sz = ::cuda::std::distance(
+  // USE_HPCC: cu-bridge's CCCL lacks a cuda::std::distance overload matching
+  // the thrust_ptr iterator here. Use thrust::distance -- the same call the
+  // ROCm branch below already uses (verified pattern in this file); this is
+  // a one-off host-side size computation (not a hot path).
+  auto new_sz = thrust::distance(
       thrust_ptr(pool_sizes.template data_ptr<int64_t>()), new_end.second);
 #else
   auto new_sz = thrust::distance(
