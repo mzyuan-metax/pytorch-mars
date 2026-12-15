@@ -1087,10 +1087,10 @@ void atomic_add_vec(
 }
 
 template <typename T, bool atomic_add>
-struct transpose_htn_helper;
+struct transpose_mxn_helper;
 
 template <typename T>
-struct transpose_htn_helper<T, true> {
+struct transpose_mxn_helper<T, true> {
   static void call(
       const T* src,
       int64_t ld_src,
@@ -1107,7 +1107,7 @@ struct transpose_htn_helper<T, true> {
 };
 
 template <typename T>
-struct transpose_htn_helper<T, false> {
+struct transpose_mxn_helper<T, false> {
   static void call(
       const T* src,
       int64_t ld_src,
@@ -1115,28 +1115,28 @@ struct transpose_htn_helper<T, false> {
       int64_t ld_dst,
       int M,
       int N) {
-    at::vec::transpose_htn<T>(src, ld_src, dst, ld_dst, M, N);
+    at::vec::transpose_mxn<T>(src, ld_src, dst, ld_dst, M, N);
   }
 };
 
 template <typename T, bool atomic_add>
-inline void transpose_htn(
+inline void transpose_mxn(
     const T* src,
     int64_t ld_src,
     T* dst,
     int64_t ld_dst,
     int M,
     int N) {
-  transpose_htn_helper<T, atomic_add>::call(src, ld_src, dst, ld_dst, M, N);
+  transpose_mxn_helper<T, atomic_add>::call(src, ld_src, dst, ld_dst, M, N);
 }
 
 template <typename T, int M, int N, bool atomic_add>
-inline void transpose_htn(
+inline void transpose_mxn(
     const T* src,
     int64_t ld_src,
     T* dst,
     int64_t ld_dst) {
-  transpose_htn<T, atomic_add>(src, ld_src, dst, ld_dst, M, N);
+  transpose_mxn<T, atomic_add>(src, ld_src, dst, ld_dst, M, N);
 }
 #endif
 
