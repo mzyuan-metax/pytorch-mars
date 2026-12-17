@@ -55,13 +55,9 @@ git submodule update --init --recursive
 
   进入容器后，确保 hc_runtime.h/libhcruntime.so、hcdnn.h/libhcdnn.so、hccl.h/libhccl.so 存在。这几个文件分别对应 hpcc sdk 中运行时库、数学库和通信库。
 
-![hpcc-sdk环境检查](./docs/source/_static/img/hpcc-sdk.png "hpcc-sdk环境检查")
-
 - 检查 cu-bridge 基础环境
 
-  cu-bridge 是 hcPytorch 源码构建中的重要组件，镜像中已经预装了 cu-bridge 基础环境，如下图所示，请确保 /opt/hpcc/tools/ 下 cu-bridge 目录的存在。
-
-![cu-bridge环境检查](./docs/source/_static/img/cu-bridge.png "cu-bridge环境检查")
+  cu-bridge 是 hcPytorch 源码构建中的重要组件，镜像中已经预装了 cu-bridge 基础环境，请确保 /opt/hpcc/tools/ 下 cu-bridge 目录的存在。
 
 - python环境检测
 
