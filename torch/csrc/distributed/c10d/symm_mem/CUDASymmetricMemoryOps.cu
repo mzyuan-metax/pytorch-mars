@@ -22,11 +22,17 @@
 #include <torch/csrc/distributed/c10d/symm_mem/CUDASymmetricMemory.hpp>
 
 #ifdef USE_HPCC
-// USE_HPCC transitional: AsyncMM.cu is excluded (cutlass htcc adaptation
-// gap). Stub the c10d async-input-mm entry points so the _async_input_mm op
-// registration below still links (schema preserved for CA-2.1) and degrades
-// with a clean error at runtime. Documented feature gap pending MetaX source;
-// signatures match AsyncMM.cuh exactly. Not final behavior.
+// USE_HPCC: AsyncMM.cu stays excluded. Definitive evaluation (2026-12-17,
+// ai-engineer) concluded this is a platform-level gap, not something a MetaX
+// port can fix: async_input_mm is deeply tied to the sm90 TMA warp-specialized
+// cooperative gemm with chunk_signals embedded in the sm90 kernel scheduler;
+// Mars X201 is sm80 (no sm90 TMA / clusters / warp-specialization), so the
+// compute side cannot be ported. On the communication side, Mars hccl has
+// symm_mem window registration and GDAKI/gpunetio but lacks NCCL-style
+// fine-grained chunk-signal/wait primitives. User decision 2026-12-17: accept
+// the documented gap (no port/rewrite attempts). The stubs below keep the
+// _async_input_mm op registration linking (schema preserved for CA-2.1) and
+// degrade with a clean error at runtime. Signatures match AsyncMM.cuh exactly.
 #include <c10/util/Exception.h>  // TORCH_CHECK
 namespace c10d::cuda::detail {
 at::Tensor async_input_mm(
@@ -35,8 +41,8 @@ at::Tensor async_input_mm(
     at::Tensor a_chunk_signals,
     int64_t begin_chunk) {
   TORCH_CHECK(false,
-      "c10d async_input_mm unavailable under hpcc: pending MetaX cutlass htcc "
-      "adaptation source (transitional build, not final)");
+      "c10d async_input_mm unavailable under hpcc: sm90-only TMA warp-specialized "
+      "cooperative gemm + chunk-signal scheduler; documented gap (user-accepted)");
 }
 at::Tensor async_input_mm_out(
     at::Tensor a,
@@ -45,8 +51,8 @@ at::Tensor async_input_mm_out(
     int64_t begin_chunk,
     at::Tensor out) {
   TORCH_CHECK(false,
-      "c10d async_input_mm_out unavailable under hpcc: pending MetaX cutlass htcc "
-      "adaptation source (transitional build, not final)");
+      "c10d async_input_mm_out unavailable under hpcc: sm90-only TMA warp-specialized "
+      "cooperative gemm + chunk-signal scheduler; documented gap (user-accepted)");
 }
 }  // namespace c10d::cuda::detail
 #endif  // USE_HPCC
