@@ -342,14 +342,14 @@ template <typename scalar_t, typename accscalar_t,
          typename std::enable_if<std::is_same<accscalar_t, float>::value || std::is_same<accscalar_t, __half>::value>::type>
 __forceinline__ __device__ void
 Divide_opt(scalar_t* pack, accscalar_t* buf, const accscalar_t& row_sum, int num_packs, int pack_id) {
-  pack[0] = buf[pack_id] * __builtin_mxc_rcpf(row_sum);
-  pack[1] = buf[num_packs + pack_id] * __builtin_mxc_rcpf(row_sum);
-  pack[2] = buf[2 * num_packs + pack_id] * __builtin_mxc_rcpf(row_sum);
-  pack[3] = buf[3 * num_packs + pack_id] * __builtin_mxc_rcpf(row_sum);
-  pack[4] = buf[4 * num_packs + pack_id] * __builtin_mxc_rcpf(row_sum);
-  pack[5] = buf[5 * num_packs + pack_id] * __builtin_mxc_rcpf(row_sum);
-  pack[6] = buf[6 * num_packs + pack_id] * __builtin_mxc_rcpf(row_sum);
-  pack[7] = buf[7 * num_packs + pack_id] * __builtin_mxc_rcpf(row_sum);
+  pack[0] = buf[pack_id] * __builtin_htc_rcpf(row_sum);
+  pack[1] = buf[num_packs + pack_id] * __builtin_htc_rcpf(row_sum);
+  pack[2] = buf[2 * num_packs + pack_id] * __builtin_htc_rcpf(row_sum);
+  pack[3] = buf[3 * num_packs + pack_id] * __builtin_htc_rcpf(row_sum);
+  pack[4] = buf[4 * num_packs + pack_id] * __builtin_htc_rcpf(row_sum);
+  pack[5] = buf[5 * num_packs + pack_id] * __builtin_htc_rcpf(row_sum);
+  pack[6] = buf[6 * num_packs + pack_id] * __builtin_htc_rcpf(row_sum);
+  pack[7] = buf[7 * num_packs + pack_id] * __builtin_htc_rcpf(row_sum);
 }
 
 template <int ILP, typename scalar_t, typename accscalar_t, typename outscalar_t, template<typename, typename, typename> class Epilogue, int shift>
@@ -432,7 +432,7 @@ struct SumUpdate<T, false, enable> {
 template <typename T>
 struct SumUpdate<T, false, typename std::enable_if<std::is_same<T, float>::value || std::is_same<T, c10::Half>::value || std::is_same<T, c10::BFloat16>::value>::type> {
   __forceinline__ __device__ T operator()(const T& sum) {
-    return __builtin_mxc_rcpf(sum);
+    return __builtin_htc_rcpf(sum);
   }
 };
 

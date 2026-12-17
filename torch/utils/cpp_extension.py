@@ -1234,7 +1234,7 @@ def include_paths(cuda: bool = False) -> List[str]:
     if IS_HPCC_EXTENSION:
         # include cu-bridge wrapper headers.
         paths.append(os.path.join(HPCC_HOME, 'include'))
-        paths.append(os.path.join(HPCC_HOME, 'include', 'mcr'))
+        paths.append(os.path.join(HPCC_HOME, 'include', 'hcr'))
         paths.append(os.path.join(HPCC_HOME, 'include', 'hcblas'))
         paths.append(os.path.join(HPCC_HOME, 'include', 'hcfft'))
         paths.append(os.path.join(HPCC_HOME, 'include', 'hcsolver'))
@@ -1242,9 +1242,9 @@ def include_paths(cuda: bool = False) -> List[str]:
         paths.append(os.path.join(HPCC_HOME, 'include', 'common'))
         paths.append(os.path.join(HPCC_HOME, 'include', 'hcsparse'))
         paths.append(os.path.join(HPCC_HOME, 'include', 'hcrand'))
-        paths.append(os.path.join(HPCC_HOME, 'include', 'mckl'))
-        paths.append(os.path.join(HPCC_HOME, 'include', 'mcsml'))
-        paths.append(os.path.join(HPCC_HOME, 'include', 'mctx'))
+        paths.append(os.path.join(HPCC_HOME, 'include', 'hckl'))
+        paths.append(os.path.join(HPCC_HOME, 'include', 'htsml'))
+        paths.append(os.path.join(HPCC_HOME, 'include', 'hctx'))
         paths.append(os.path.join(HPCC_HOME, 'include', 'thrust', 'detail'))
         paths.append(os.path.join(HPCC_HOME, 'tools', 'cu-bridge', 'include'))
     if cuda and IS_HIP_EXTENSION:

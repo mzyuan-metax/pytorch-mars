@@ -161,7 +161,7 @@ void sigmoid_kernel_cuda(TensorIteratorBase& iter) {
         gpu_kernel_hpcc_arity1(iter, []GPU_LAMBDA(scalar_t a) -> scalar_t {
                 using opmath_t = at::opmath_type<scalar_t>;
                 const auto one = opmath_t{1};
-                return static_cast<scalar_t>(__builtin_mxc_rcpf(one + __expf(-opmath_t{a})));
+                return static_cast<scalar_t>(__builtin_htc_rcpf(one + __expf(-opmath_t{a})));
         });
       }
     },

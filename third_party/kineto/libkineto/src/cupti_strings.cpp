@@ -538,9 +538,9 @@ static const char* runtimeCbidNames[] = {
 
 const char* runtimeCbidName(CUpti_CallbackId cbid) {
 #ifdef USE_HPCC
-  char const *mcruntimeCbidNames;
-  mcptiActivityGetApiName(CUPTI_ACTIVITY_KIND_RUNTIME, cbid, &mcruntimeCbidNames);
-  return mcruntimeCbidNames;
+  char const *hcruntimeCbidNames;
+  hcptiActivityGetApiName(CUPTI_ACTIVITY_KIND_RUNTIME, cbid, &hcruntimeCbidNames);
+  return hcruntimeCbidNames;
 #else
   constexpr int names_size =
       sizeof(runtimeCbidNames) / sizeof(runtimeCbidNames[0]);

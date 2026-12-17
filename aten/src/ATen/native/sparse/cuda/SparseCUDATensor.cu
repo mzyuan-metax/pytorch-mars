@@ -53,7 +53,7 @@ SparseTensor _coalesce_sparse_cuda(const SparseTensor& self) {
 
   cudaStream_t stream = at::cuda::getCurrentCUDAStream();
   at::cuda::ThrustAllocator allocator;
-  auto policy = thrust::mc::par(allocator).on(stream);
+  auto policy = thrust::hc::par(allocator).on(stream);
   // Replace instances with
 
   // For indices, a simple sort + unique suffices
