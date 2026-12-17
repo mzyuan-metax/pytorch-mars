@@ -6,7 +6,7 @@
 #include <ATen/core/TensorBody.h>
 #include <ATen/core/TensorBase.h>
 typedef enum { MCBLAS_COL_MAJOR = 0, MCBLAS_ROW_MAJOR = 1 } hcblasLayOut_t;
-MCBLASAPIENTRY hcblasStatus_t flashattention(hcblasHandle_t handle,
+HCBLASAPIENTRY hcblasStatus_t flashattention(hcblasHandle_t handle,
                                               hcblas_half *Q,
                                               hcblas_half *K,
                                               hcblas_half *V,
@@ -38,16 +38,13 @@ MCBLASAPIENTRY hcblasStatus_t flashattention(hcblasHandle_t handle,
 namespace at{
 namespace native {
     Tensor _scaled_dot_product_mha_blas_cuda(const Tensor& query_, const Tensor& key, const Tensor& value, double dropout_p, bool is_causal){
-        Tensor result = at::empty({query_.size(0), query_.size(1), query_.size(2), value.size(3)}, query_.options());
-        auto handle = at::cuda::getCurrentCUDABlasHandle();
-        flashattention(handle, (__half*)query_.data_ptr(), (__half*)key.data_ptr(), (__half*)value.data_ptr(), \
-        query_.size(0), query_.size(1), \
-        query_.size(2), query_.size(3), query_.strides()[0], query_.strides()[1], query_.strides()[2], \
-        key.size(2), key.size(3), key.strides()[0], key.strides()[1], key.strides()[2], \
-        value.size(2), value.size(3), value.strides()[0], value.strides()[1], value.strides()[2], \
-        (__half*)result.data_ptr(), \
-        result.size(2), result.size(3), result.strides()[0], result.strides()[1], result.strides()[2] \
-        );
-        return result;
+        // HPCC 3.10.2.6 SDK capability gap: the MHA-BLAS flashattention backend
+        // symbol (provided by the older MetaX hcblas library) is not exported by
+        // /opt/hpcc/lib/libhcblas.so in HPCC 3.10.2.6 (verified: nm=0; the
+        // hcblas_htcore*.hcfb blobs carry no ELF exports). Op registration and
+        // schema are preserved; fail cleanly at runtime. Use
+        // torch.nn.functional.scaled_dot_product_attention or the math /
+        // mem-efficient attention paths instead.
+        TORCH_CHECK(false, "_scaled_dot_product_mha_blas_cuda is not available on HPCC 3.10.2.6: the MHA-BLAS flashattention backend symbol is missing from hcblas (SDK capability gap). Use torch.nn.functional.scaled_dot_product_attention or the math/mem-efficient attention paths.");
     }
 }}

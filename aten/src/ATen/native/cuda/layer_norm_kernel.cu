@@ -121,7 +121,7 @@ WelfordDataLN cuWelfordOnlineSum(
   U delta = val - curr_sum.mean;
   U new_count = curr_sum.count + 1.f;
   #ifdef USE_HPCC
-    auto coef =  __builtin_mxc_rcpf(new_count);
+    auto coef =  __builtin_htc_rcpf(new_count);
   #else
     auto coef = 1.f/new_count; //NB we don't use --use_fast_math, but this is emulation, 1./count goes to intrinsic, `* coef` is multiplication, instead of slow fp division
   #endif
@@ -140,7 +140,7 @@ WelfordDataLN cuWelfordCombine(
   U mean, sigma2;
   if (count > decltype(dataB.count){0}) {
   #ifdef USE_HPCC
-    auto coef =  __builtin_mxc_rcpf(count);
+    auto coef =  __builtin_htc_rcpf(count);
   #else
     auto coef = 1.f/count; //NB we don't use --use_fast_math, but this is emulation, 1./count goes to intrinsic, `* coef` is multiplication, instead of slow fp division
   #endif

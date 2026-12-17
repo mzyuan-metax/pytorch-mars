@@ -78,16 +78,20 @@ if(CUDA_FOUND)
     "}\n"
     )
   if(NOT CMAKE_CROSSCOMPILING)
-    try_run(run_result compile_result ${PROJECT_RANDOM_BINARY_DIR} ${file}
-      CMAKE_FLAGS "-DINCLUDE_DIRECTORIES=${CUDA_INCLUDE_DIRS}"
-      LINK_LIBRARIES ${CUDA_LIBRARIES}
-      RUN_OUTPUT_VARIABLE cuda_version_from_header
-      COMPILE_OUTPUT_VARIABLE output_var
-      )
-    if(NOT compile_result)
-      message(FATAL_ERROR "Caffe2: Couldn't determine version from header: " ${output_var})
+    if (NOT USE_HPCC)
+      try_run(run_result compile_result ${PROJECT_RANDOM_BINARY_DIR} ${file}
+        CMAKE_FLAGS "-DINCLUDE_DIRECTORIES=${CUDA_INCLUDE_DIRS}"
+        LINK_LIBRARIES ${CUDA_LIBRARIES}
+        RUN_OUTPUT_VARIABLE cuda_version_from_header
+        COMPILE_OUTPUT_VARIABLE output_var
+        )
+      if(NOT compile_result)
+        message(FATAL_ERROR "Caffe2: Couldn't determine version from header: " ${output_var})
+      endif()
+    else()
+      set(cuda_version_from_header ${CUDA_VERSION_STRING})
+      message(STATUS "Caffe2: Header version now is: " ${cuda_version_from_header})
     endif()
-    message(STATUS "Caffe2: Header version is: " ${cuda_version_from_header})
     if(NOT cuda_version_from_header STREQUAL ${CUDA_VERSION_STRING})
       # Force CUDA to be processed for again next time
       # TODO: I'm not sure if this counts as an implementation detail of
@@ -418,8 +422,6 @@ list(APPEND CUDA_NVCC_FLAGS "--expt-relaxed-constexpr")
 list(APPEND CUDA_NVCC_FLAGS "--expt-extended-lambda")
 if(USE_HPCC)
   list(APPEND CUDA_NVCC_FLAGS "-mllvm" "-enable-misched=true")
-  list(APPEND CUDA_NVCC_FLAGS "-mllvm" "-htgpu-disable-bsm-offset=1")
-  list(APPEND CUDA_NVCC_FLAGS "-mllvm" "-htgpu-inlinescope=2")
   list(APPEND CUDA_NVCC_FLAGS "-D__FAST_BLOCK_RED__")
   list(APPEND CUDA_NVCC_FLAGS "-DNDEBUG")
   if(DEFINED ENV{PYTORCH_KEEP_IR_BYTECODE})

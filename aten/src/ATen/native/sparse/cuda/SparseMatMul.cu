@@ -745,7 +745,7 @@ void sparse_sparse_matmul_cuda_kernel(
   auto major_dim = result.size(0);
   cudaStream_t stream = at::cuda::getCurrentCUDAStream();
   at::cuda::ThrustAllocator allocator;
-  auto policy = thrust::mc::par(allocator).on(stream);
+  auto policy = thrust::hc::par(allocator).on(stream);
 
   // Filling the COO row indices
   thrust::for_each(

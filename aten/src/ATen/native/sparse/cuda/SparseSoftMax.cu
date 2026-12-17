@@ -239,7 +239,7 @@ Tensor get_offsets(
   */
   cudaStream_t stream = at::cuda::getCurrentCUDAStream();
   at::cuda::ThrustAllocator allocator;
-  auto policy = thrust::mc::par(allocator).on(stream);
+  auto policy = thrust::hc::par(allocator).on(stream);
 
   auto ndim = indices.size(0);
   auto nnz = indices.size(1);
@@ -298,7 +298,7 @@ std::tuple<Tensor, Tensor, Tensor, Tensor> compute_pool_max(
   */
   cudaStream_t stream = at::cuda::getCurrentCUDAStream();
   at::cuda::ThrustAllocator allocator;
-  auto policy = thrust::mc::par(allocator).on(stream);
+  auto policy = thrust::hc::par(allocator).on(stream);
 
   auto nnz = indices.size(1);
   auto offsets = get_offsets(indices, sizes, dim);
@@ -489,7 +489,7 @@ void cuda_sparse_coo_softmax_backward(
 
   cudaStream_t stream = at::cuda::getCurrentCUDAStream();
   at::cuda::ThrustAllocator allocator;
-  auto policy = thrust::mc::par(allocator).on(stream);
+  auto policy = thrust::hc::par(allocator).on(stream);
 
   /* when dim >= sparse_dim the dense backward is used */
   if (dim >= sparse_dim) {

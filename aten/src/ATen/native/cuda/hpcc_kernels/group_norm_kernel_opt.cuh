@@ -287,7 +287,7 @@ struct WelfordOpsOpt {
     index_t new_n = acc.n + 1;
     acc_scalar_t new_nf = static_cast<acc_scalar_t>(new_n);
     acc_scalar_t delta = data - acc.mean;
-    acc_scalar_t rcp_new_nf = __builtin_mxc_rcpf(new_nf);
+    acc_scalar_t rcp_new_nf = __builtin_htc_rcpf(new_nf);
     acc_scalar_t new_mean = acc.mean + delta * rcp_new_nf;
     acc_scalar_t new_delta = data - new_mean;
     return {
@@ -306,7 +306,7 @@ struct WelfordOpsOpt {
     }
     acc_scalar_t delta = b.mean - a.mean;
     acc_scalar_t new_count = a.nf + b.nf;
-    acc_scalar_t rcp_new_count = __builtin_mxc_rcpf(new_count);
+    acc_scalar_t rcp_new_count = __builtin_htc_rcpf(new_count);
     acc_scalar_t nb_over_n = b.nf * rcp_new_count;
     return {
       a.mean + delta * nb_over_n,
@@ -320,9 +320,9 @@ struct WelfordOpsOpt {
   inline C10_DEVICE res_t project(acc_t acc) const __ubsan_ignore_float_divide_by_zero__ {
     const auto mean = static_cast<scalar_t>(acc.mean);
     const auto divisor = acc.nf > correction ? acc.nf - correction : 0;
-    acc_scalar_t rcp_divisor = __builtin_mxc_rcpf(divisor);
+    acc_scalar_t rcp_divisor = __builtin_htc_rcpf(divisor);
     const auto var = acc.m2 * rcp_divisor;
-    res_t results(take_sqrt ? __builtin_mxc_sqrtf(var) : var, mean);
+    res_t results(take_sqrt ? sqrtf(var) : var, mean);
     return results;
   }
 

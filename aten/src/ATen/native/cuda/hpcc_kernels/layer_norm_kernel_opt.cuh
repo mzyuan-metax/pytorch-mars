@@ -37,7 +37,7 @@ WelfordDataLN cuWelfordOnlineSum(
   U delta = val - curr_sum.mean;
   U new_count = curr_sum.count + 1.f;
   #ifdef USE_HPCC
-    auto coef =  __builtin_mxc_rcpf(new_count);
+    auto coef =  __builtin_htc_rcpf(new_count);
   #else
     auto coef = 1.f/new_count; //NB we don't use --use_fast_math, but this is emulation, 1./count goes to intrinsic, `* coef` is multiplication, instead of slow fp division
   #endif
@@ -57,7 +57,7 @@ WelfordDataLN cuWelfordCombine(
   U sigma2 = U(0);;
   if (count > decltype(dataB.count){0}) {
   #ifdef USE_HPCC
-    auto coef =  __builtin_mxc_rcpf(count);
+    auto coef =  __builtin_htc_rcpf(count);
   #else
     auto coef = 1.f/count; //NB we don't use --use_fast_math, but this is emulation, 1./count goes to intrinsic, `* coef` is multiplication, instead of slow fp division
   #endif
@@ -162,7 +162,7 @@ __device__ WelfordDataLN compute_stats_hpcc(
     }
 
 #ifdef USE_HPCC
-      auto coef =  __builtin_mxc_rcpf(float(N));
+      auto coef =  __builtin_htc_rcpf(float(N));
 #else
       auto coef = 1.f/float(N); //NB we don't use --use_fast_math, but this is emulation, 1./count goes to intrinsic, `* coef` is multiplication, instead of slow fp division
 #endif
@@ -363,11 +363,11 @@ __device__ __inline__ void vectorized_layer_norm_kernel_hpcc_impl_opt(
     }
     __syncthreads();
     wd.mean = meanbuf[0];
-    wd.sigma2 = sigmabuf[0] * __builtin_mxc_rcpf(float(N));
+    wd.sigma2 = sigmabuf[0] * __builtin_htc_rcpf(float(N));
     wd.count = countbuf[0];
   } else {
     wd = WelfordDataLN{WARP_SHFL(wd.mean, 0), 
-                       WARP_SHFL(wd.sigma2, 0) * __builtin_mxc_rcpf(float(N)), 
+                       WARP_SHFL(wd.sigma2, 0) * __builtin_htc_rcpf(float(N)), 
                        0.f};
   }
   
@@ -501,7 +501,7 @@ __global__ __inline__ void vectorized_layer_norm_kernel_opt_wave1(
   __syncthreads();
   
   wd = WelfordDataLN{ WARP_SHFL(wd.mean, 0), 
-                      WARP_SHFL(wd.sigma2, 0) * __builtin_mxc_rcpf(float(N)), 
+                      WARP_SHFL(wd.sigma2, 0) * __builtin_htc_rcpf(float(N)), 
                       0.f};
   
   vec_t* Y_vec = reinterpret_cast<vec_t*>(Y + i1 * N);
@@ -640,7 +640,7 @@ __global__ __inline__ void vectorized_layer_norm_kernel_opt_pass1(
   }
   __syncthreads();
   wd.mean = meanbuf[0];
-  wd.sigma2 = sigmabuf[0] * __builtin_mxc_rcpf(float(N));
+  wd.sigma2 = sigmabuf[0] * __builtin_htc_rcpf(float(N));
   wd.count = countbuf[0];
 
   //compute and save
@@ -755,7 +755,7 @@ __global__ void vectorized_layer_norm_grad_input_kernel(
     T_ACC fH = N;
 
   #ifdef USE_HPCC
-    auto coef =  __builtin_mxc_rcpf(T_ACC(fH));
+    auto coef =  __builtin_htc_rcpf(T_ACC(fH));
   #else
     auto coef = (T_ACC(1) / fH);
   #endif
@@ -868,7 +868,7 @@ __global__ void vectorized_layer_norm_grad_input_kernel_fp_256(
     T_ACC fH = N;
 
     #ifdef USE_HPCC
-      auto coef =  __builtin_mxc_rcpf(T_ACC(fH));
+      auto coef =  __builtin_htc_rcpf(T_ACC(fH));
     #else
       auto coef = (T_ACC(1) / fH);
     #endif
@@ -973,7 +973,7 @@ __global__ void vectorized_layer_norm_grad_input_kernel_wave1(
     T_ACC fH = N;
 
     #ifdef USE_HPCC
-      auto coef =  __builtin_mxc_rcpf(T_ACC(fH));
+      auto coef =  __builtin_htc_rcpf(T_ACC(fH));
     #else
       auto coef = (T_ACC(1) / fH);
     #endif
@@ -1104,7 +1104,7 @@ __global__ void vectorized_layer_norm_grad_input_kernel_pass1(
     T_ACC fH = N;
 
     #ifdef USE_HPCC
-      auto coef =  __builtin_mxc_rcpf(T_ACC(fH));
+      auto coef =  __builtin_htc_rcpf(T_ACC(fH));
     #else
       auto coef = (T_ACC(1) / fH);
     #endif
@@ -1268,7 +1268,7 @@ __global__ void vectorized_layer_norm_grad_input_kernel_pass2(
     T_ACC fH = N;
 
     #ifdef USE_HPCC
-      auto coef =  __builtin_mxc_rcpf(T_ACC(fH));
+      auto coef =  __builtin_htc_rcpf(T_ACC(fH));
     #else
       auto coef = (T_ACC(1) / fH);
     #endif

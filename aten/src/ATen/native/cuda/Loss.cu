@@ -397,7 +397,7 @@ __global__ void nll_loss_forward_reduce_cuda_kernel_2d_opt(
   if (threadIdx.x == 0) {
     *total_weight = static_cast<scalar_t>(weight_sum);
     if (size_average) {
-      accscalar_t rcpf_weight_sum = __builtin_mxc_rcpf(weight_sum);
+      accscalar_t rcpf_weight_sum = __builtin_htc_rcpf(weight_sum);
       *output = static_cast<scalar_t>(input_sum * rcpf_weight_sum);
     } else {
       *output = static_cast<scalar_t>(input_sum);
@@ -754,7 +754,7 @@ __global__ void nll_loss_backward_reduce_cuda_kernel_2d_opt(
   using LoadT = at::native::memory::aligned_vector<index_t, vec>;
   index_t tar_vec[vec];
   LoadT* p_tar_vec = reinterpret_cast<LoadT*>(tar_vec);
-  scalar_t rcp_total_weight = static_cast<scalar_t>(__builtin_mxc_rcpf(static_cast<accscalar_t>(*total_weight)));
+  scalar_t rcp_total_weight = static_cast<scalar_t>(__builtin_htc_rcpf(static_cast<accscalar_t>(*total_weight)));
   const auto grad = -(size_average ? *grad_output * rcp_total_weight
                                    : *grad_output);
 

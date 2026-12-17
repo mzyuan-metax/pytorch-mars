@@ -174,7 +174,7 @@ __global__ void softmax_warp_forward_opt2_nd(output_t *dst, input_t *src, int ba
     acc_t rcpf_sum[WARP_BATCH];
     #pragma unroll
     for (int i = 0; i < WARP_BATCH; i++){
-        rcpf_sum[i] = __builtin_mxc_rcpf(sum[i]);
+        rcpf_sum[i] = __builtin_htc_rcpf(sum[i]);
     }
     // store result
     #pragma unroll
@@ -273,7 +273,7 @@ __global__ void softmax_warp_forward_512_half_bhalf(output_t *dst, input_t *src,
         warp_reduce<acc_t, 1, 64, Add>(&sum);
 
         // store
-        auto rcp_sum = __builtin_mxc_rcpf(sum);
+        auto rcp_sum = __builtin_htc_rcpf(sum);
         if (is_log_softmax){
             sum = __logf(sum);
         }
@@ -348,7 +348,7 @@ __global__ void softmax_warp_forward_512_float32(output_t *dst, input_t *src, in
         warp_reduce<acc_t, 1, 64, Add>(&sum);
 
         // store
-        auto rcp_sum = __builtin_mxc_rcpf(sum);
+        auto rcp_sum = __builtin_htc_rcpf(sum);
         if (is_log_softmax){
             sum = __logf(sum);
         }
@@ -453,7 +453,7 @@ __global__ void softmax_warp_forward_1024_float32(output_t *dst, input_t *src, i
         warp_reduce<acc_t, 1, 64, Add>(&sum);
 
         // store
-        auto rcp_sum = __builtin_mxc_rcpf(sum);
+        auto rcp_sum = __builtin_htc_rcpf(sum);
         if (is_log_softmax){
             sum = __logf(sum);
         }
@@ -572,7 +572,7 @@ __global__ void softmax_warp_forward_1024_half_bhalf(output_t *dst, input_t *src
         warp_reduce<acc_t, 1, 64, Add>(&sum);
 
         // store
-        auto rcp_sum = __builtin_mxc_rcpf(sum);
+        auto rcp_sum = __builtin_htc_rcpf(sum);
         if (is_log_softmax){
             sum = __logf(sum);
         }
@@ -695,7 +695,7 @@ __global__ void softmax_warp_forward_combine_load_nd(output_t *dst, input_t *src
     
     warp_reduce<acc_t, WARP_BATCH, WARP_SIZE, Add>(&sum);
     acc_t rcpf_sum;
-    rcpf_sum = __builtin_mxc_rcpf(sum);
+    rcpf_sum = __builtin_htc_rcpf(sum);
     if (is_log_softmax){
         sum = __logf(sum);
     }
@@ -814,7 +814,7 @@ __global__ void softmax_warp_forward_dim_49_half_bhalf(output_t *dst, input_t *s
     // do reduce between threads [0,31], [32, 63] independently
     warp_reduce_32_threads<acc_t, 1, 64, Add>(&sum);
     acc_t rcpf_sum;
-    rcpf_sum = __builtin_mxc_rcpf(sum);
+    rcpf_sum = __builtin_htc_rcpf(sum);
     if (is_log_softmax){
         sum = __logf(sum);
     }
@@ -895,7 +895,7 @@ __global__ void softmax_warp_forward_dim_32_half_bhalf(output_t *dst, input_t *s
         warp_reduce_4_threads<acc_t, 1, 64, Add>(&sum);
 
         // store
-        auto rcp_sum = __builtin_mxc_rcpf(sum);
+        auto rcp_sum = __builtin_htc_rcpf(sum);
         if (is_log_softmax){
             sum = __logf(sum);
         }
@@ -965,7 +965,7 @@ __global__ void softmax_warp_forward_dim_32_float32(output_t *dst, input_t *src,
         warp_reduce_8_threads<acc_t, 1, 64, Add>(&sum);
 
         // store
-        auto rcp_sum = __builtin_mxc_rcpf(sum);
+        auto rcp_sum = __builtin_htc_rcpf(sum);
         if (is_log_softmax){
             sum = __logf(sum);
         }

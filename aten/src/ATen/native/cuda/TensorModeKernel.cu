@@ -27,7 +27,7 @@ struct ModeImpl {
       scalar_t *iter_end) {
     at::cuda::ThrustAllocator thrust_allocator;
     auto stream = at::cuda::getCurrentCUDAStream();
-    auto policy = thrust::mc::par(thrust_allocator).on(stream);
+    auto policy = thrust::hc::par(thrust_allocator).on(stream);
 
     const auto n_element = iter_end - iter_begin;
     auto cuda_allocator = at::cuda::getCUDADeviceAllocator();
@@ -97,7 +97,7 @@ struct ModeImpl<bool> {
       const bool *last) {
     at::cuda::ThrustAllocator thrust_allocator;
     auto stream = at::cuda::getCurrentCUDAStream();
-    auto policy = thrust::mc::par(thrust_allocator).on(stream);
+    auto policy = thrust::hc::par(thrust_allocator).on(stream);
 
     // For bool, we can skip finding the unique elements since there
     // are only two possible values.

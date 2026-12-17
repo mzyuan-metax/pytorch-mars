@@ -1089,11 +1089,11 @@ if(BUILD_PYTHON)
   find_package(PythonInterp 3.0)
   find_package(PythonLibs 3.0)
 
-  if(${PYTHONLIBS_VERSION_STRING} VERSION_LESS 3)
+  if(PYTHONLIBS_VERSION_STRING AND "${PYTHONLIBS_VERSION_STRING}" VERSION_LESS 3)
     message(FATAL_ERROR
       "Found Python libraries version ${PYTHONLIBS_VERSION_STRING}. Python 2 has reached end-of-life and is no longer supported by PyTorch.")
   endif()
-  if(${PYTHONLIBS_VERSION_STRING} VERSION_LESS 3.8)
+  if(PYTHONLIBS_VERSION_STRING AND "${PYTHONLIBS_VERSION_STRING}" VERSION_LESS 3.8)
     message(FATAL_ERROR
       "Found Python libraries version ${PYTHONLIBS_VERSION_STRING}. Python < 3.8 is no longer supported by PyTorch.")
   endif()
