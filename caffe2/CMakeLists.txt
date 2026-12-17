@@ -1570,6 +1570,13 @@ if($ENV{TH_BINARY_BUILD})
 endif()
 
 target_link_libraries(torch_cpu PUBLIC c10)
+if(USE_HPCC)
+  # USE_HPCC: kineto's CUDA-activity objects reference wcuda* (cu-bridge maps
+  # cuda* -> wcuda* at header level); libtorch_cpu links libkineto.a, so these
+  # must resolve. cu-bridge's libcuda (CUDA::cuda_driver = CUDA_DIR/lib64/libcuda.so)
+  # exports all wcuda* symbols. Ported from pytorch-mars 2.13 fix 9c64f9af.
+  target_link_libraries(torch_cpu PRIVATE CUDA::cuda_driver)
+endif()
 target_link_libraries(torch_cpu PUBLIC ${Caffe2_PUBLIC_DEPENDENCY_LIBS})
 target_link_libraries(torch_cpu PRIVATE ${Caffe2_DEPENDENCY_LIBS})
 target_link_libraries(torch_cpu PRIVATE ${Caffe2_DEPENDENCY_WHOLE_LINK_LIBS})
