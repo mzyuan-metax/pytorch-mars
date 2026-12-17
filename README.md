@@ -11,9 +11,7 @@ PyTorch 是一款流行的开源机器学习库，被广泛用于深度学习、
 ### 1.1 docker环境
 
 #### 1.1.1 下载镜像
-  登录[Mars开发者社区]，在搜索栏中搜索“pytorch"，找到相关的镜像包，如下图所示。选择 mxc500-torch2.0-py38-mc2.32.0.3-ubuntu20.04-amd64.container.xz 的镜像包并下载。这里以 torch2.0 python38 的镜像环境为例，mc2.32.0.3 是 hpcc 的版本，数字越大表示版本越新，建议尽量选择较新的版本，另外如果有 torch2.0 的镜像可以直接选择 torch2.0 的镜像即可，如果没有 torch2.0 的镜像文件，可以使用相近版本的镜像（比如 torch2.1），然后下载 torch2.0 的安装包安装即可。
-  
-  ![](./docs/source/_static/img/docker.png)
+  登录[Mars开发者社区]，在搜索栏中搜索“pytorch"，找到相关的镜像包。选择 mxc500-torch2.0-py38-mc2.32.0.3-ubuntu20.04-amd64.container.xz 的镜像包并下载。这里以 torch2.0 python38 的镜像环境为例，mc2.32.0.3 是 hpcc 的版本，数字越大表示版本越新，建议尽量选择较新的版本，另外如果有 torch2.0 的镜像可以直接选择 torch2.0 的镜像即可，如果没有 torch2.0 的镜像文件，可以使用相近版本的镜像（比如 torch2.1），然后下载 torch2.0 的安装包安装即可。
 
 
 #### 1.1.2 加载镜像
@@ -27,9 +25,7 @@ docker run -it --device=/dev/dri --device=/dev/htcd --group-add video mxc500-tor
 
 ### 1.2 发布包
 
-  如果已经有对应torch版本的镜像文件，则无需单独下载安装包。如果没有，则可以登录[Mars开发者社区]，在搜索栏中搜索“pytorch2.0"，找到相关的安装包，如下图所示。2.32.0.3 是 hpcc 的版本，这里建议选择和运行环境相同的 hpcc 版本，以免出现兼容性问题。
-
-  ![](./docs/source/_static/img/whl.png)
+  如果已经有对应torch版本的镜像文件，则无需单独下载安装包。如果没有，则可以登录[Mars开发者社区]，在搜索栏中搜索“pytorch2.0"，找到相关的安装包。2.32.0.3 是 hpcc 的版本，这里建议选择和运行环境相同的 hpcc 版本，以免出现兼容性问题。
 
 ```shell
 python -m pip install torch-2.0.0*.whl
@@ -84,13 +80,9 @@ git submodule update --init --recursive
 
   进入容器后，确保 hc_runtime.h/libhcruntime.so、hcdnn.h/libhcdnn.so、hccl.h/libhccl.so 存在。这几个文件分别对应 hpcc sdk 中运行时库、数学库和通信库，也是 hcPytorch 构建依赖的一部分。
 
-![hpcc-sdk环境检查](./docs/source/_static/img/hpcc-sdk.png "hpcc-sdk环境检查")
-
 - 检查 cu-bridge 基础环境
 
-  cu-bridge 是 hcPytorch 源码构建中的重要组件，镜像中已经预装了 cu-bridge 基础环境，如下图所示，请确保 /opt/hpcc/tools/ 下 cu-bridge 目录的存在。
-
-![cu-bridge环境检查](./docs/source/_static/img/cu-bridge.png "cu-bridge环境检查")
+  cu-bridge 是 hcPytorch 源码构建中的重要组件，镜像中已经预装了 cu-bridge 基础环境，请确保 /opt/hpcc/tools/ 下 cu-bridge 目录的存在。
 
 - 安装 CUDA 环境
 
@@ -98,9 +90,7 @@ git submodule update --init --recursive
 
   相关安装可参考 CUDA 官方文档（todo）。
 
-  安装后检查对应文件是否存在，如下图
-
-![cu-bridge-cuda环境检查](./docs/source/_static/img/cu-bridge-cuda.png "cu-bridge-cuda环境检查")
+  安装后检查对应文件是否存在。
 
 - python环境检测
 
@@ -147,15 +137,9 @@ bash hpcc_tools/build_and_run_impl.sh --help
 
    解决方法：参考 https://blog.csdn.net/ZXF_H/article/details/137115521
 
-![报错信息1](./docs/source/_static/img/err1.png "报错信息1")
-
 2. "CMake < 3.5 ..."
 
    解决方法：较新的 pip 源会默认安装 cmake==4.x 版本，可以使用 pip install "cmake<4.0.0" 进行版本限制。
-
-![报错信息2](./docs/source/_static/img/err2.png "报错信息2")
-
-
 
 3. "Could not find any of CMakeLists.txt, ... in ..."
 
