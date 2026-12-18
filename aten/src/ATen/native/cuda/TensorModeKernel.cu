@@ -28,7 +28,7 @@ struct ModeImpl {
     at::cuda::ThrustAllocator thrust_allocator;
     auto stream = at::cuda::getCurrentCUDAStream();
 #ifdef USE_HPCC
-    auto policy = thrust::mc::par(thrust_allocator).on(stream);
+    auto policy = thrust::hc::par(thrust_allocator).on(stream);
 #else
     auto policy = thrust::cuda::par(thrust_allocator).on(stream);
 #endif
@@ -102,7 +102,7 @@ struct ModeImpl<bool> {
     at::cuda::ThrustAllocator thrust_allocator;
     auto stream = at::cuda::getCurrentCUDAStream();
 #ifdef USE_HPCC
-    auto policy = thrust::mc::par(thrust_allocator).on(stream);
+    auto policy = thrust::hc::par(thrust_allocator).on(stream);
 #else
     auto policy = thrust::cuda::par(thrust_allocator).on(stream);
 #endif

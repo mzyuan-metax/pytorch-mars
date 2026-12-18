@@ -898,7 +898,7 @@ void all2all_single_equal_split_sdma(
   // NCCL_ALLTOALL_SUPPORTED is used so NCCL can differentiate send/recv
   // operations issued as a part of the collective (e.g. alltoall) vs those
   // inside traditional p2p operations.
-  NCCL_CHECK(mcclAllToAllExt(sendbuff, recvbuff, count, type, comm, stream));
+  NCCL_CHECK(hcclAllToAllExt(sendbuff, recvbuff, count, type, comm, stream));
 #else
   int numranks = 0;
   NCCL_CHECK(ncclCommCount(comm, &numranks));
@@ -906,9 +906,9 @@ void all2all_single_equal_split_sdma(
   for (const auto r : c10::irange(numranks)) {
     if (_nccl_should_send_recv(count)) {
       NCCL_CHECK(
-          mcclSendExt(sendbuff + r * rankdiff, count, type, r, comm, stream));
+          hcclSendExt(sendbuff + r * rankdiff, count, type, r, comm, stream));
       NCCL_CHECK(
-          mcclRecvExt(recvbuff + r * rankdiff, count, type, r, comm, stream));
+          hcclRecvExt(recvbuff + r * rankdiff, count, type, r, comm, stream));
     }
   }
 #ifndef NCCL_HAS_COMM_NONBLOCKING
@@ -1019,7 +1019,7 @@ void all2all_single_unequal_split_sdma(
   // NCCL_ALLTOALLV_SUPPORTED is used so NCCL can differentiate send/recv
   // operations issued as a part of the collective (e.g. alltoallv) vs those
   // inside traditional p2p operations.
-  NCCL_CHECK(mcclAllToAllvExt(
+  NCCL_CHECK(hcclAllToAllvExt(
       sendbuff,
       sendcounts,
       senddispls,
@@ -1035,7 +1035,7 @@ void all2all_single_unequal_split_sdma(
   NCCL_CHECK(ncclGroupStart());
   for (const auto r : c10::irange(numranks)) {
     if (_nccl_should_send_recv(sendcounts[r])) {
-      NCCL_CHECK(mcclSendExt(
+      NCCL_CHECK(hcclSendExt(
           ((char*)sendbuff) + senddispls[r] * size,
           sendcounts[r],
           type,
@@ -1044,7 +1044,7 @@ void all2all_single_unequal_split_sdma(
           stream));
     }
     if (_nccl_should_send_recv(recvcounts[r])) {
-      NCCL_CHECK(mcclRecvExt(
+      NCCL_CHECK(hcclRecvExt(
           ((char*)recvbuff) + recvdispls[r] * size,
           recvcounts[r],
           type,
@@ -1163,7 +1163,7 @@ void send_ext(
     ((NCCL_MAJOR > 2) || ((NCCL_MAJOR == 2) && (NCCL_MINOR >= 7)))
   using namespace torch::cuda::nccl::detail;
 #ifndef NCCL_HAS_COMM_NONBLOCKING
-  NCCL_CHECK(mcclSendExt(
+  NCCL_CHECK(hcclSendExt(
       input.data_ptr(),
       input.numel(),
       to_nccl_data_type(input),
@@ -1172,7 +1172,7 @@ void send_ext(
       stream.stream()));
 #else
   NCCL_CHECK_TIMEOUT(
-      mcclSendExt(
+      hcclSendExt(
           input.data_ptr(),
           input.numel(),
           to_nccl_data_type(input),
@@ -1237,7 +1237,7 @@ void recv_ext(
     ((NCCL_MAJOR > 2) || ((NCCL_MAJOR == 2) && (NCCL_MINOR >= 7)))
   using namespace torch::cuda::nccl::detail;
 #ifndef NCCL_HAS_COMM_NONBLOCKING
-  NCCL_CHECK(mcclRecvExt(
+  NCCL_CHECK(hcclRecvExt(
       output.data_ptr(),
       output.numel(),
       to_nccl_data_type(output),
@@ -1246,7 +1246,7 @@ void recv_ext(
       stream.stream()));
 #else
   NCCL_CHECK_TIMEOUT(
-      mcclRecvExt(
+      hcclRecvExt(
           output.data_ptr(),
           output.numel(),
           to_nccl_data_type(output),

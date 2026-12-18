@@ -1583,7 +1583,7 @@ def include_paths(device_type: str = "cpu") -> list[str]:
     if USE_HPCC:
         # include cu-bridge wrapper headers.
         paths.append(os.path.join(HPCC_HOME, 'include'))
-        paths.append(os.path.join(HPCC_HOME, 'include', 'mcr'))
+        paths.append(os.path.join(HPCC_HOME, 'include', 'hcr'))
         paths.append(os.path.join(HPCC_HOME, 'include', 'hcblas'))
         paths.append(os.path.join(HPCC_HOME, 'include', 'hcfft'))
         paths.append(os.path.join(HPCC_HOME, 'include', 'hcsolver'))
@@ -1591,9 +1591,9 @@ def include_paths(device_type: str = "cpu") -> list[str]:
         paths.append(os.path.join(HPCC_HOME, 'include', 'common'))
         paths.append(os.path.join(HPCC_HOME, 'include', 'hcsparse'))
         paths.append(os.path.join(HPCC_HOME, 'include', 'hcrand'))
-        paths.append(os.path.join(HPCC_HOME, 'include', 'mckl'))
-        paths.append(os.path.join(HPCC_HOME, 'include', 'mcsml'))
-        paths.append(os.path.join(HPCC_HOME, 'include', 'mctx'))
+        paths.append(os.path.join(HPCC_HOME, 'include', 'hckl'))
+        paths.append(os.path.join(HPCC_HOME, 'include', 'htsml'))
+        paths.append(os.path.join(HPCC_HOME, 'include', 'hctx'))
         paths.append(os.path.join(HPCC_HOME, 'include', 'thrust', 'detail'))
         paths.append(os.path.join(HPCC_HOME, 'tools', 'cu-bridge', 'include'))
         paths.append(os.path.join(lib_include, 'ATen', 'native', 'cuda'))   # include hpcc_kerels

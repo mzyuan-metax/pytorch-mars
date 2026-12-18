@@ -405,9 +405,11 @@ list(APPEND CUDA_NVCC_FLAGS "--expt-extended-lambda")
 
 if(USE_HPCC)
   list(APPEND CUDA_NVCC_FLAGS "-mllvm" "-enable-misched=true")
-  list(APPEND CUDA_NVCC_FLAGS "-mllvm" "-htgpu-disable-bsm-offset=1")
-  list(APPEND CUDA_NVCC_FLAGS "-mllvm" "-htgpu-inlinescope=2")
-  list(APPEND CUDA_NVCC_FLAGS "-mllvm" "-htgpu-hoist-arrive=true")
+  # [hpcc-3.10.2.6 适配] htcc 目标不支持 _BitInt（extended integer）；fmt 的
+  # bitint 支持默认按 clang>=15 开启，htcc 为 clang 基（FMT_CLANG_VERSION>=1500）
+  # 会误开并编译失败（fmt/base.h: _BitInt is not supported on this target）。
+  # 外部定义 FMT_USE_BITINT=0 关闭之（fmt 走空 struct 回退路径）。
+  list(APPEND CUDA_NVCC_FLAGS "-DFMT_USE_BITINT=0")
   list(APPEND CUDA_NVCC_FLAGS "-D__FAST_BLOCK_RED__")
   list(APPEND CUDA_NVCC_FLAGS "-compress")
   if(DEFINED ENV{PYTORCH_KEEP_IR_BYTECODE})

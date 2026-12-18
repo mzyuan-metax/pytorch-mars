@@ -179,7 +179,7 @@ __global__ void softmax_warp_forward(output_t *dst, const input_t *src, int batc
     acc_t rcpf_sum[WARP_BATCH];
     #pragma unroll
     for (int i = 0; i < WARP_BATCH; i++){
-        rcpf_sum[i] = __builtin_mxc_rcpf(sum[i]);
+        rcpf_sum[i] = __builtin_htc_rcpf(sum[i]);
     }
     // store result
     #pragma unroll

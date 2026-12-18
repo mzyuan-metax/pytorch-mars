@@ -975,7 +975,10 @@ elseif(USE_CUDA)
     foreach(tmp ${Caffe2_GPU_CU_SRCS})
       if ("${tmp}" MATCHES ".*cuda/Shape.cu")
         message(${tmp})
-        set_property(SOURCE ${tmp} APPEND PROPERTY COMPILE_OPTIONS -mllvm -htgpu-hoist-else-arrive=true)
+        # [hpcc-3.10.2.6 适配] 该选项会让 htcc 在 Shape.cu 上触发 LLVM 选项解析缺陷：
+        # 编译静默退出 0 但不产出 .o，直到链接 libtorch_cuda.so 才报 no such file。
+        # 同 2.10 分支 9515a4b5：改为源码级关闭。
+        # set_property(SOURCE ${tmp} APPEND PROPERTY COMPILE_OPTIONS -mllvm -htgpu-hoist-else-arrive=true)
       endif()
     endforeach()
 
@@ -1560,6 +1563,14 @@ target_link_libraries(torch_cpu PUBLIC c10)
 target_link_libraries(torch_cpu PUBLIC ${Caffe2_PUBLIC_DEPENDENCY_LIBS})
 target_link_libraries(torch_cpu PRIVATE ${Caffe2_DEPENDENCY_LIBS})
 target_link_libraries(torch_cpu PRIVATE ${Caffe2_DEPENDENCY_WHOLE_LINK_LIBS})
+if(USE_HPCC)
+  # USE_HPCC: kineto's CUDA-activity objects reference wcuda* (cu-bridge maps
+  # cuda* -> wcuda* at header level); libtorch_cpu links libkineto.a, so these
+  # must resolve. cu-bridge's libcuda (CUDA::cuda_driver = CUDA_DIR/lib64/libcuda.so)
+  # exports all wcuda* symbols. torch_cuda already links the same library --
+  # shared object, no symbol conflict. (port of 2.13 fix 9c64f9af)
+  target_link_libraries(torch_cpu PRIVATE CUDA::cuda_driver)
+endif()
 if(USE_MPI)
   target_link_libraries(torch_cpu PRIVATE MPI::MPI_CXX)
 endif()
