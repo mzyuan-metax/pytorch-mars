@@ -453,7 +453,7 @@ c10::intrusive_ptr<::c10d::Work> ProcessGroupNCCL::reconfigure(
   }
 
   ncclConfig_t config = options_c10d_->config;
-#if NCCL_VERSION_CODE >= NCCL_VERSION(2, 27, 0)
+#if !defined(USE_HPCC) && NCCL_VERSION_CODE >= NCCL_VERSION(2, 27, 0)
   config.commName = name_.c_str();
 #endif
   populateNcclConfigFromHints(config, opts.hints, name_);

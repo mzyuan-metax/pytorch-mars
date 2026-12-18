@@ -502,6 +502,34 @@ class TORCH_API ProcessGroup : public torch::CustomClassHolder {
   }
 #endif
 
+#ifdef USE_HPCC
+  virtual c10::intrusive_ptr<Work> allgather_into_tensor_coalesced_sdma(
+      std::vector<at::Tensor>& outputs,
+      std::vector<at::Tensor>& inputs,
+      const AllgatherOptions& /* opts */ = AllgatherOptions()) {
+    static auto op =
+        c10::Dispatcher::singleton()
+            .findSchemaOrThrow(
+                "c10d::allgather_into_tensor_coalesced_sdma_", "")
+            .typed<c10::intrusive_ptr<Work>(
+                at::TensorList,
+                at::TensorList,
+                const c10::intrusive_ptr<::c10d::ProcessGroup>&)>();
+
+    auto work = op.call(
+        outputs,
+        inputs,
+        c10::intrusive_ptr<ProcessGroup>::unsafe_reclaim_from_nonowning(this));
+
+    if (c10d::allow_inflight_collective_as_graph_input()) {
+      for (const auto& tensor : outputs) {
+        c10d::register_work(tensor, work);
+      }
+    }
+    return work;
+  }
+#endif
+
   // This function is deprecated and will be moved out of ProcessGroup to comms:
   // * do not add dependencies on this function,
   // * do not implement it in your ProcessGroup, implement _allgather_base

@@ -372,7 +372,7 @@ c10::intrusive_ptr<::c10d::Backend> ProcessGroupNCCL::split(
   const std::string& name = ncclOpts->group_name;
   ncclConfig_t config =
       newRank == -1 ? ncclOpts->config : cloneNcclConfig(ncclOpts->config);
-#if NCCL_VERSION_CODE >= NCCL_VERSION(2, 27, 0)
+#if !defined(USE_HPCC) && NCCL_VERSION_CODE >= NCCL_VERSION(2, 27, 0)
   config.commName = name.c_str();
 #endif
 
@@ -408,7 +408,7 @@ c10::intrusive_ptr<::c10d::Backend> ProcessGroupNCCL::split(
   childOpts->config = config;
   // Do not inherit enable_reconfigure: reconfigure() performs blocking
   // rendezvous on this shared Store connection.
-#if NCCL_VERSION_CODE >= NCCL_VERSION(2, 27, 0)
+#if !defined(USE_HPCC) && NCCL_VERSION_CODE >= NCCL_VERSION(2, 27, 0)
   // commName above borrows `name`, which belongs to the Options handed to
   // split() -- a clone that dies with the caller's frame. Every consumer of a
   // stored config assigns commName from a live string before passing it to

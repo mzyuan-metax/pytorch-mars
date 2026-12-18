@@ -81,7 +81,7 @@ NVIDIA_PATTERNS = [
 ]
 
 ONEAPI_PATTERNS = [
-    "dpupp-cpp-rt",
+    "dpcpp-cpp-rt",
     "intel-cmplr-lib-rt",
     "intel-cmplr-lib-ur",
     "intel-cmplr-lic-rt",

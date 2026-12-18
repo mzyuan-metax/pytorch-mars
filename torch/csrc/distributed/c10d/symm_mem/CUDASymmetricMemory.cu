@@ -161,14 +161,14 @@ size_t CUDASymmetricMemory::get_buffer_size() {
 }
 
 bool CUDASymmetricMemory::has_multicast_support() {
-  return pai_->hc_addr_ != nullptr;
+  return pai_->mc_addr_ != nullptr;
 }
 
 void* CUDASymmetricMemory::get_multicast_ptr() {
   if (!has_multicast_support()) {
     return nullptr;
   }
-  return static_cast<char*>(pai_->hc_addr_) + offset_;
+  return static_cast<char*>(pai_->mc_addr_) + offset_;
 }
 
 size_t CUDASymmetricMemory::get_offset() {
@@ -845,10 +845,14 @@ template <bool use_fabric_handle>
 c10::intrusive_ptr<CUDAPeerAllocInfo> make_peer_alloc_info(
     c10::intrusive_ptr<Block> block,
     const std::string& group_name) {
+#ifndef USE_HPCC
 #if defined(USE_ROCM)
   using BlockHandleType = int;
 #elif defined(USE_HPCC)
-  using BlockHandleType = cudaIpcMemHandle_t;
+  // 2.15 driver-API flow: exchange the allocation's HandleType directly via
+  // the store (mirrors the upstream fabric path); 2.13's cudaIpcMemHandle_t
+  // IPC flow does not match alloc_ref->handle's type (HandleType).
+  using BlockHandleType = HandleType;
 #else
   using BlockHandleType =
       std::conditional_t<use_fabric_handle, CUmemFabricHandle, int>;
@@ -1079,6 +1083,21 @@ c10::intrusive_ptr<CUDAPeerAllocInfo> make_peer_alloc_info(
       group_name);
 
   return pai;
+#else
+  (void)block;
+  (void)group_name;
+  // The CUDA symmetric-memory backend needs the driver-API handle
+  // export/import flow (cuMemExportToShareableHandle /
+  // cuMemImportFromShareableHandle), which hcpti does not provide, and
+  // MetaX 2.13's cudaIpcOpenMemHandle IPC flow does not match 2.15's
+  // driver-API allocation path. Degrade cleanly; symm_mem is out of the
+  // hpcc validation scope (documented).
+  TORCH_CHECK(
+      false,
+      "CUDASymmetricMemory (CUDA backend) is not supported under hpcc; "
+      "use the NCCL/Gloo backends or traditional collectives.");
+  return nullptr;
+#endif
 }
 
 } // namespace

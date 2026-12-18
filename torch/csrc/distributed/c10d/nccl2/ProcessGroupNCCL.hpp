@@ -492,7 +492,12 @@ class TORCH_API ProcessGroupNCCL : public ::c10d::Backend {
       return ncclRedOp_;
     }
 
+#ifdef USE_HPCC
+    // hccl: ncclMaxRedOp is not mapped by cu-bridge; hcclMaxRedOp exists.
+    ncclRedOp_t ncclRedOp_{hcclMaxRedOp};
+#else
     ncclRedOp_t ncclRedOp_{ncclMaxRedOp};
+#endif
     ncclComm_t comm_{nullptr};
     std::shared_ptr<NcclApi> nccl_api_;
   };

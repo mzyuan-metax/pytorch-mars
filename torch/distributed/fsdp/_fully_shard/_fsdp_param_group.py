@@ -74,7 +74,7 @@ reference to avoid holding onto memory after forward.
 """
 
 
-class FSDPUommContext:
+class FSDPCommContext:
     """This has the communication state shared across FSDP states/parameter groups."""
 
     all_gather_state: AllGatherState | None = None
