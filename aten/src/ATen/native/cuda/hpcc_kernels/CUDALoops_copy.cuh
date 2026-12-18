@@ -81,12 +81,16 @@ __global__ void vectorized_elementwise_kernel(int N, func_t f, array_t data) {
     auto output_calc = TrivialOffsetCalculator<1>();
     auto loader = memory::LoadWithoutCast();
     auto storer = memory::StoreWithoutCast();
+    // 2.6: policies::unroll/vectorized take elems_per_thread explicitly;
+    // thread_work_size() preserves the 2.4 work decomposition
+    // (block_work_size() == thread_work_size() * num_threads()).
     auto policy = memory::policies::unroll<array_t, decltype(input_calc), decltype(output_calc),
-                                           memory::LoadWithoutCast, memory::StoreWithoutCast>(
+                                           memory::LoadWithoutCast, memory::StoreWithoutCast,
+                                           thread_work_size()>(
       data, remaining, input_calc, output_calc, loader, storer);
     elementwise_kernel_helper(f, policy);
   } else {  // if this block has a full `block_work_size` data to handle, use vectorized memory access
-    elementwise_kernel_helper(f, memory::policies::vectorized<vec_size, array_t>(data));
+    elementwise_kernel_helper(f, memory::policies::vectorized<vec_size, array_t, thread_work_size()>(data));
   }
 }
 
@@ -96,7 +100,8 @@ __global__ void unrolled_elementwise_kernel(int N, func_t f, array_t data,
                                             inp_calc_t ic, out_calc_t oc, loader_t l, storer_t s)
 {
   int remaining = N - block_work_size() * blockIdx.x;
-  auto policy = memory::policies::unroll<array_t, inp_calc_t, out_calc_t, loader_t, storer_t>(data, remaining, ic, oc, l, s);
+  // 2.6: elems_per_thread explicit; thread_work_size() == 2.4 internal loop count.
+  auto policy = memory::policies::unroll<array_t, inp_calc_t, out_calc_t, loader_t, storer_t, thread_work_size()>(data, remaining, ic, oc, l, s);
   elementwise_kernel_helper(f, policy);
 }
 
@@ -979,7 +984,7 @@ __global__ void elementwise_kernel_1_1(
       // [=]GPU_LAMBDA(int idx) {
       //   auto offsets = offset_calc.get(idx);
       //   arg0_t* out = (arg0_t*)(data[0] + offsets[0]);
-      //   *out = invoke(f, &data.data[1], &offsets.data[1], 1);
+      //   *out = invoke(f, &data.data[1], &offsets[1], 1);
       // }
       // -----------------------
       int64_t offsets[2];
@@ -1078,7 +1083,7 @@ __global__ void elementwise_kernel_2_1(
       // [=]GPU_LAMBDA(int idx) {
       //   auto offsets = offset_calc.get(idx);
       //   arg0_t* out = (arg0_t*)(data[0] + offsets[0]);
-      //   *out = invoke(f, &data.data[1], &offsets.data[1], 1);
+      //   *out = invoke(f, &data.data[1], &offsets[1], 1);
       // }
       // -----------------------
       int64_t offsets[2];
@@ -1386,7 +1391,7 @@ __global__ void elementwise_kernel_3_1(
       // [=]GPU_LAMBDA(int idx) {
       //   auto offsets = offset_calc.get(idx);
       //   arg0_t* out = (arg0_t*)(data[0] + offsets[0]);
-      //   *out = invoke(f, &data.data[1], &offsets.data[1], 1);
+      //   *out = invoke(f, &data.data[1], &offsets[1], 1);
       // }
       // -----------------------
       stride_t offsets0 = 0;
@@ -1436,7 +1441,7 @@ __global__ void elementwise_kernel_3_1_s(
       // [=]GPU_LAMBDA(int idx) {
       //   auto offsets = offset_calc.get(idx);
       //   arg0_t* out = (arg0_t*)(data[0] + offsets[0]);
-      //   *out = invoke(f, &data.data[1], &offsets.data[1], 1);
+      //   *out = invoke(f, &data.data[1], &offsets[1], 1);
       // }
       // -----------------------
       int64_t offsets0 = 0;
@@ -1536,7 +1541,7 @@ __global__ void elementwise_kernel_4_1(
       // [=]GPU_LAMBDA(int idx) {
       //   auto offsets = offset_calc.get(idx);
       //   arg0_t* out = (arg0_t*)(data[0] + offsets[0]);
-      //   *out = invoke(f, &data.data[1], &offsets.data[1], 1);
+      //   *out = invoke(f, &data.data[1], &offsets[1], 1);
       // }
       // -----------------------
       int64_t offsets[2];
@@ -1777,7 +1782,7 @@ __global__ void elementwise_kernel_1_1_cast(
       // ---------------- f(idx);
       //    auto offsets = offset_calc.get(idx);
       //    void* out = data[0] + offsets[0];
-      //    arg0_t result = invoke(f, &data.data[1], &offsets.data[1], &dtypes.data[1], 1);
+      //    arg0_t result = invoke(f, &data.data[1], &offsets[1], &dtypes.data[1], 1);
       //    c10::cast_and_store<arg0_t>(dtypes[0], out, result);
       // -----------------------
       int64_t offsets[2];
@@ -1989,7 +1994,7 @@ void gpu_kernel_impl(TensorIteratorBase& iter, const func_t& f) {
         launch_legacy_kernel<128,unroll_factor>(numel, [=]GPU_LAMBDA(int idx) {
         auto offsets = offset_calc.get(idx);
         arg0_t* out = (arg0_t*)(data[0] + offsets[0]);
-        *out = invoke(f, &data.data[1], &offsets.data[1], 1);
+        *out = invoke(f, &data.data[1], &offsets[1], 1);
         });
     }
   } else {
@@ -2005,7 +2010,7 @@ void gpu_kernel_impl(TensorIteratorBase& iter, const func_t& f) {
       launch_legacy_kernel<128, 4>(numel, [=]GPU_LAMBDA(int idx) {
         auto offsets = offset_calc.get(idx);
         void* out = data[0] + offsets[0];
-        arg0_t result = invoke(f, &data.data[1], &offsets.data[1], &dtypes.data[1], 1);
+        arg0_t result = invoke(f, &data.data[1], &offsets[1], &dtypes.data[1], 1);
         c10::cast_and_store<arg0_t>(dtypes[0], out, result);
       });
     }
@@ -4651,7 +4656,7 @@ void gpu_kernel_impl_hpcc_arity1_copy(TensorIteratorBase& iter, const func_t& f)
           launch_legacy_kernel<128,unroll_factor>(numel, [=]GPU_LAMBDA(int idx) {
             auto offsets = offset_calc.get(idx);
             arg0_t* out = (arg0_t*)(data[0] + offsets[0]);
-            *out = invoke(f, &data.data[1], &offsets.data[1], 1);
+            *out = invoke(f, &data.data[1], &offsets[1], 1);
           });
         }
     }
@@ -4731,7 +4736,7 @@ void gpu_kernel_impl_hpcc_arity1_copy(TensorIteratorBase& iter, const func_t& f)
         launch_legacy_kernel<128, 4>(numel, [=]GPU_LAMBDA(int idx) {
           auto offsets = offset_calc.get(idx);
           void* out = data[0] + offsets[0];
-          arg0_t result = invoke(f, &data.data[1], &offsets.data[1], &dtypes.data[1], 1);
+          arg0_t result = invoke(f, &data.data[1], &offsets[1], &dtypes.data[1], 1);
           c10::cast_and_store<arg0_t>(dtypes[0], out, result);
         });
       }

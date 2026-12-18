@@ -16,6 +16,9 @@
 #include <ATen/native/cuda/PersistentSoftmax.cuh>
 #include <c10/core/ScalarType.h>
 #include <ATen/native/cuda/hpcc_kernels/SoftMax.cuh>
+// 2.6 base keeps blockReduceWarp (cuda_utils::BlockReduce); the include was
+// dropped by the 2.4-era adaptation but the merged 2.6 code still needs it.
+#include <ATen/native/cuda/block_reduce.cuh>
 #ifndef AT_PER_OPERATOR_HEADERS
 #include <ATen/Functions.h>
 #include <ATen/NativeFunctions.h>

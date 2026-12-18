@@ -1,4 +1,7 @@
 #define TORCH_ASSERT_ONLY_METHOD_OPERATORS
+// 2.6 moved ceil_div here; the 2.4-era adaptation dropped this include but
+// getCatGridRocm/getCatGrid still use ceil_div.
+#include <ATen/ceil_div.h>
 #include <ATen/core/Tensor.h>
 #include <ATen/cuda/CUDAContext.h>
 #include <ATen/MemoryOverlap.h>

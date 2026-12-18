@@ -8,6 +8,11 @@
 #if !defined(USE_ROCM)
 #include <cuda_bf16.h>
 #endif
+#if defined(USE_HPCC)
+// htcc: cuda::atomic_ref for the CAS-based signal path — inline asm with the
+// 'l' (64-bit register) constraint is rejected by htcc for htcore1000.
+#include <cuda/atomic>
+#endif
 namespace c10d::symmetric_memory {
 
 template <typename T>
@@ -57,7 +62,29 @@ enum class MemOpSem {
 template <MemOpSem Sem>
 __device__ __forceinline__ uint32_t
 cas(uint32_t* addr, uint32_t compare, uint32_t val) {
-#if defined(USE_ROCM) || (defined(__CUDA_ARCH__) && (__CUDA_ARCH__ < 800))
+#if defined(USE_HPCC)
+  // htcc: CAS_ASM uses the 'l' (64-bit register) asm constraint, which
+  // htcc rejects for htcore1000. Use cuda::atomic_ref instead (same
+  // approach as the 2.10 hpcc adaptation, real-card verified).
+  ::cuda::std::memory_order hpcc_sem;
+  switch (Sem) {
+    case MemOpSem::Relaxed:
+      hpcc_sem = ::cuda::std::memory_order_relaxed;
+      break;
+    case MemOpSem::Acquire:
+      hpcc_sem = ::cuda::std::memory_order_acquire;
+      break;
+    case MemOpSem::Release:
+      hpcc_sem = ::cuda::std::memory_order_release;
+      break;
+    default:
+      hpcc_sem = ::cuda::std::memory_order_acq_rel;
+      break;
+  }
+  ::cuda::atomic_ref<uint32_t, ::cuda::thread_scope_system> ref(*addr);
+  ref.compare_exchange_strong(compare, val, hpcc_sem);
+  return compare;
+#elif defined(USE_ROCM) || (defined(__CUDA_ARCH__) && (__CUDA_ARCH__ < 800))
   CUDA_KERNEL_ASSERT(false);
   return 0;
 #else
@@ -87,6 +114,12 @@ __device__ __forceinline__ size_t global_timer_ns() {
 #if defined(USE_ROCM)
   CUDA_KERNEL_ASSERT(false);
   return 0;
+#elif defined(USE_HPCC)
+  // htcc: %globaltimer special register + '=l' constraint unavailable;
+  // clock64()-based approximation (same convention as the 2.10 hpcc
+  // adaptation).
+  static constexpr double HPCC_TIMER_FREQ_GHZ = 2.1;
+  return clock64() / HPCC_TIMER_FREQ_GHZ;
 #else
   size_t val;
   asm volatile("mov.u64 %0, %globaltimer;" : "=l"(val) : : "memory");
@@ -314,6 +347,14 @@ __device__ __inline__ Vec<Alignment> ld_vec(const T* addr) {
 #else
   Vec<Alignment> vec;
   if constexpr (Alignment == 16) {
+#if defined(USE_HPCC)
+    // htcc: no 'l' constraint in inline asm; plain loads (2.10 hpcc pattern).
+    vec.u128 = *reinterpret_cast<const uint4*>(addr);
+  } else if constexpr (Alignment == 8) {
+    vec.u64 = *reinterpret_cast<const uint64_t*>(addr);
+  } else if constexpr (Alignment == 4) {
+    vec.u32 = *reinterpret_cast<const uint32_t*>(addr);
+#else
     asm("ld.global.v4.u32 {%0,%1,%2,%3}, [%4];"
         : "=r"(vec.u32[0]), "=r"(vec.u32[1]), "=r"(vec.u32[2]), "=r"(vec.u32[3])
         : "l"(addr)
@@ -325,6 +366,7 @@ __device__ __inline__ Vec<Alignment> ld_vec(const T* addr) {
         : "memory");
   } else if constexpr (Alignment == 4) {
     asm("ld.global.u32 %0, [%1];" : "=r"(vec.u32) : "l"(addr) : "memory");
+#endif
   } else {
     static_assert(dependent_false<T>);
   }
@@ -334,10 +376,19 @@ __device__ __inline__ Vec<Alignment> ld_vec(const T* addr) {
 
 template <int Alignment, typename T>
 __device__ __inline__ void st_vec(T* addr, const Vec<Alignment>& vec) {
-#if defined(USE_ROCM) || !defined(NVCC_SUPPORTS_MULTICAST)
+#if defined(USE_ROCM) || (!defined(USE_HPCC) && !defined(NVCC_SUPPORTS_MULTICAST))
   CUDA_KERNEL_ASSERT(false);
 #else
   if constexpr (Alignment == 16) {
+#if defined(USE_HPCC)
+    // htcc: no 'l' constraint in inline asm; plain stores (2.10 hpcc pattern).
+    reinterpret_cast<uint64_t*>(addr)[0] = vec.u64[0];
+    reinterpret_cast<uint64_t*>(addr)[1] = vec.u64[1];
+  } else if constexpr (Alignment == 8) {
+    *reinterpret_cast<uint64_t*>(addr) = vec.u64;
+  } else if constexpr (Alignment == 4) {
+    *reinterpret_cast<uint32_t*>(addr) = vec.u32;
+#else
     asm("st.global.v4.u32 [%0], {%1,%2,%3,%4};"
         :
         : "l"(addr),
@@ -353,6 +404,7 @@ __device__ __inline__ void st_vec(T* addr, const Vec<Alignment>& vec) {
         : "memory");
   } else if constexpr (Alignment == 4) {
     asm("st.global.u32 [%0], %1;" : : "l"(addr), "r"(vec.u32) : "memory");
+#endif
   } else {
     static_assert(dependent_false<T>);
   }

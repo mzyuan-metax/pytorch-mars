@@ -1254,11 +1254,11 @@ void index_add_cuda_impl(const Tensor& self, int64_t dim, const Tensor& index, c
 #endif
 
 #ifdef USE_HPCC
-  const dim3 smallIndexGrid(std::min(ceil_div(sliceSize, (ptrdiff_t)128), (ptrdiff_t)(mpc * 8 * 4)));
-  const dim3 smallIndexBlock(std::min(sliceSize, (ptrdiff_t)128));
+  const dim3 smallIndexGrid(std::min(ceil_div((ptrdiff_t)sliceSize, (ptrdiff_t)128), (ptrdiff_t)(mpc * 8 * 4)));
+  const dim3 smallIndexBlock(std::min((ptrdiff_t)sliceSize, (ptrdiff_t)128));
 
-  const dim3 largeIndexGrid(std::min(ceil_div(sourceTotalSize, (ptrdiff_t)128), (ptrdiff_t)(mpc * 8 * 4 * 2)));
-  const dim3 largeIndexBlock(std::min(sourceTotalSize, (ptrdiff_t)128));
+  const dim3 largeIndexGrid(std::min(ceil_div((ptrdiff_t)sourceTotalSize, (ptrdiff_t)128), (ptrdiff_t)(mpc * 8 * 4 * 2)));
+  const dim3 largeIndexBlock(std::min((ptrdiff_t)sourceTotalSize, (ptrdiff_t)128));
 
   bool enable_indexing_with_assert = at::hpcc::get_hpcc_enable_indexing_assert_kernel();
 #else
@@ -1340,8 +1340,8 @@ void index_add_cuda_impl(const Tensor& self, int64_t dim, const Tensor& index, c
                             reinterpret_cast<uint64_t>(selfInfo.data) % 4 == 0 && reinterpret_cast<uint64_t>(sourceInfo.data) % 4 == 0;
 
           if (hpcc_likely(!disable_opt_indexing) && opt_large0) {
-              dim3 grid(std::min(ceil_div(sourceTotalSize, (ptrdiff_t)128), (ptrdiff_t)(mpc * 8 * 4 * 2)));
-              dim3 block(std::min(sourceTotalSize, (ptrdiff_t)128));
+              dim3 grid(std::min(ceil_div((ptrdiff_t)sourceTotalSize, (ptrdiff_t)128), (ptrdiff_t)(mpc * 8 * 4 * 2)));
+              dim3 block(std::min((ptrdiff_t)sourceTotalSize, (ptrdiff_t)128));
               index::indexFuncLargeIndex_3_3_true_half<
                  scalar_t, index_t, unsigned int, 3, 3, -2, true>
                  <<<grid, block, 0, stream>>>(
@@ -1361,8 +1361,8 @@ void index_add_cuda_impl(const Tensor& self, int64_t dim, const Tensor& index, c
                 reduce_add, 
                 alpha_value);
           } else if(hpcc_likely(!disable_opt_indexing) && opt_large1) {
-            dim3 grid(std::min(ceil_div(sourceTotalSize, (ptrdiff_t)128), (ptrdiff_t)(mpc * 8 * 4 * 2)));
-            dim3 block(std::min(sourceTotalSize, (ptrdiff_t)128));
+            dim3 grid(std::min(ceil_div((ptrdiff_t)sourceTotalSize, (ptrdiff_t)128), (ptrdiff_t)(mpc * 8 * 4 * 2)));
+            dim3 block(std::min((ptrdiff_t)sourceTotalSize, (ptrdiff_t)128));
             index::indexFuncLargeIndexAdd_2_2_true<scalar_t, index_t, unsigned int, 2, 2, -2, true>
             <<<grid, block, 0, stream>>>(
               selfInfo,
@@ -1609,11 +1609,11 @@ void index_reduce_func_cuda_impl(
 #endif
 
 #ifdef USE_HPCC
-  dim3 smallIndexGrid(std::min(ceil_div(sliceSize, (ptrdiff_t)128), (ptrdiff_t)(mpc * 8 * 4)));
-  dim3 smallIndexBlock(std::min(sliceSize, (ptrdiff_t)128));
+  dim3 smallIndexGrid(std::min(ceil_div((ptrdiff_t)sliceSize, (ptrdiff_t)128), (ptrdiff_t)(mpc * 8 * 4)));
+  dim3 smallIndexBlock(std::min((ptrdiff_t)sliceSize, (ptrdiff_t)128));
 
-  dim3 largeIndexGrid(std::min(ceil_div(sourceTotalSize, (ptrdiff_t)128), (ptrdiff_t)(mpc * 8 * 4 * 2)));
-  dim3 largeIndexBlock(std::min(sourceTotalSize, (ptrdiff_t)128));
+  dim3 largeIndexGrid(std::min(ceil_div((ptrdiff_t)sourceTotalSize, (ptrdiff_t)128), (ptrdiff_t)(mpc * 8 * 4 * 2)));
+  dim3 largeIndexBlock(std::min((ptrdiff_t)sourceTotalSize, (ptrdiff_t)128));
 
   bool enable_indexing_with_assert = at::hpcc::get_hpcc_enable_indexing_assert_kernel();
 #else
@@ -2023,11 +2023,11 @@ void index_select_out_cuda_impl(
 #endif
 
 #ifdef USE_HPCC
-  dim3 smallIndexGrid(std::min(ceil_div(sliceSize, (ptrdiff_t)128), (ptrdiff_t)(mpc * 8 * 4)));
-  dim3 smallIndexBlock(std::min(sliceSize, (ptrdiff_t)128));
+  dim3 smallIndexGrid(std::min(ceil_div((ptrdiff_t)sliceSize, (ptrdiff_t)128), (ptrdiff_t)(mpc * 8 * 4)));
+  dim3 smallIndexBlock(std::min((ptrdiff_t)sliceSize, (ptrdiff_t)128));
 
-  dim3 largeIndexGrid(std::min(ceil_div(outTotalSize, (ptrdiff_t)128), (ptrdiff_t)(mpc * 8 * 4 * 2)));
-  dim3 largeIndexBlock(std::min(outTotalSize, (ptrdiff_t)128));
+  dim3 largeIndexGrid(std::min(ceil_div((ptrdiff_t)outTotalSize, (ptrdiff_t)128), (ptrdiff_t)(mpc * 8 * 4 * 2)));
+  dim3 largeIndexBlock(std::min((ptrdiff_t)outTotalSize, (ptrdiff_t)128));
   bool enable_indexing_with_assert = at::hpcc::get_hpcc_enable_indexing_assert_kernel();
 #else
   uint64_t defaultMaxBlockThreads = getDefaultMaxThreadsPerBlock();

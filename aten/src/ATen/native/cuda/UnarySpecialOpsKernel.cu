@@ -94,7 +94,13 @@ void i1_kernel_cuda(TensorIteratorBase& iter) {
                         /*arity=*/ 1>(iter, i1_string);
     });
   #else
+    // here would have compile error as chebyshev_coefficients_i1e_A only defined for double & float
+    // so it is not only for hpcc, it's would also be fail if not AT_USE_JITERATOR in cuda ACL-12239
+#ifdef USE_HPCC
+    AT_DISPATCH_FLOATING_TYPES(iter.common_dtype(), "i1_cuda", [&]() {
+#else
     AT_DISPATCH_FLOATING_TYPES_AND2(ScalarType::Half, ScalarType::BFloat16, iter.common_dtype(), "i1_cuda", [&]() {
+#endif // USE_HPCC
       gpu_kernel(iter, []GPU_LAMBDA(scalar_t a) -> scalar_t {
         return calc_i1(a);
       });
@@ -112,7 +118,13 @@ void i1e_kernel_cuda(TensorIteratorBase& iter) {
                         /*arity=*/ 1>(iter, i1e_string);
     });
   #else
+    // here would have compile error as chebyshev_coefficients_i1e_A only defined for double & float
+    // so it is not only for hpcc, it's would also be fail if not AT_USE_JITERATOR in cuda ACL-12239
+#ifdef USE_HPCC
+    AT_DISPATCH_FLOATING_TYPES(iter.common_dtype(), "i1e_cuda", [&]() {
+#else
     AT_DISPATCH_FLOATING_TYPES_AND2(ScalarType::Half, ScalarType::BFloat16, iter.common_dtype(), "i1e_cuda", [&]() {
+#endif // USE_HPCC
       gpu_kernel(iter, []GPU_LAMBDA(scalar_t a) -> scalar_t {
         return calc_i1e(a);
       });

@@ -1071,6 +1071,9 @@ bool ProcessGroupNCCL::useNonblocking() {
   // Get environment variable.
   auto nbEnv = c10::utils::check_env("TORCH_NCCL_USE_COMM_NONBLOCKING");
 
+#ifndef USE_HPCC // temp solution: cu-bridge nccl.h does not alias
+                 // NCCL_CONFIG_UNDEF_INT (hccl surface gap); same gating as
+                 // the 2.10 hpcc adaptation.
   // 1st priority: Respect the user's setting
   if (options_->config.blocking != NCCL_CONFIG_UNDEF_INT) {
     useNonblocking_ = options_->config.blocking == 0;
@@ -1083,6 +1086,11 @@ bool ProcessGroupNCCL::useNonblocking() {
   else if (getBoundDeviceId()) {
     useNonblocking_ = true;
   }
+#else
+  if (nbEnv.has_value()) {
+    useNonblocking_ = nbEnv.value();
+  }
+#endif
   // 4th priority: otherwise, nonblocking = false to preserve old behavior
   else {
     useNonblocking_ = false;

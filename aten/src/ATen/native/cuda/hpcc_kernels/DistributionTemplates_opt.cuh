@@ -6,7 +6,7 @@ std::tuple<uint64_t, dim3, dim3> calc_execution_policy_opt(int64_t total_element
   const uint64_t numel = static_cast<uint64_t>(total_elements);
 
   if (numel < (128*8192)) {
-    const uint32_t vec = curand4_engine_calls;
+    const uint32_t vec = max_generator_offsets_per_curand_call;
     const uint32_t block = block_size_bound;
     dim3 dim_block(block);
     dim3 grid((numel + block * vec - 1) / (block * vec));
@@ -14,7 +14,7 @@ std::tuple<uint64_t, dim3, dim3> calc_execution_policy_opt(int64_t total_element
   }
 
   const uint32_t block_size = block_size_bound;
-  const uint32_t unroll = curand4_engine_calls;
+  const uint32_t unroll = max_generator_offsets_per_curand_call;
   dim3 dim_block(block_size);
   dim3 grid((numel + block_size * unroll - 1) / (block_size * unroll));
   uint32_t blocks_per_sm = 0;
@@ -25,7 +25,7 @@ std::tuple<uint64_t, dim3, dim3> calc_execution_policy_opt(int64_t total_element
       grid.x);
 
   uint64_t counter_offset = ((numel - 1) / (block_size * grid.x * unroll) + 1)
-                            * curand4_engine_calls;
+                            * max_generator_offsets_per_curand_call;
   return std::make_tuple(counter_offset, grid, dim_block);
 }
 
