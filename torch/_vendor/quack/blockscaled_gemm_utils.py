@@ -14,8 +14,8 @@ from .cute_dsl_utils import get_device_capacity, get_max_active_clusters, torch2
 from .gemm_act import GemmActSm100
 from .gemm_default_epi import GemmDefaultSm100
 from .gemm_tvm_ffi_utils import div_for_dtype, make_scheduler_args
-from .ht_utils import (
-    to_ht_compiled,
+from .mx_utils import (
+    to_mx_compiled,
     to_mxfp4_compiled,
     to_nvfp4_compiled,
 )
@@ -348,7 +348,7 @@ def create_blockscaled_operand_quantized(
     x_flat = x_hp.view(l * mn, k)
 
     if fmt == "mxfp8":
-        q_flat, scale_2d = to_ht_compiled(x_flat, sf_vec_size)  # (l*mn, k), (l*mn, sf_k)
+        q_flat, scale_2d = to_mx_compiled(x_flat, sf_vec_size)  # (l*mn, k), (l*mn, sf_k)
         if is_mn_major:
             # Operand: (mn, k, l) MN-major. Start from (l, mn, k) contig, transpose
             # to (l, k, mn) contig, then permute to (mn, k, l) with strides (1, mn, mn*k).
@@ -431,9 +431,9 @@ def create_blockscaled_varlen_m_operands(
     sf_k = k // sf_vec_size
 
     if ab_dtype == cutlass.Float8E4M3FN and sf_dtype == cutlass.Float8E8M0FNU and sf_vec_size == 32:
-        from .ht_utils import to_ht_compiled
+        from .mx_utils import to_mx_compiled
 
-        to_fn = to_ht_compiled
+        to_fn = to_mx_compiled
     else:
         raise NotImplementedError(
             f"varlen_m currently only supports MXFP8 (got ab={ab_dtype}, sf={sf_dtype}, vec={sf_vec_size}). "
@@ -553,7 +553,7 @@ def create_blockscaled_varlen_k_operands(
     std = randn_std if randn_std is not None else (max(seqlens_k)) ** -0.5
     sf_k_total = total_k // sf_vec_size
 
-    from .ht_utils import to_ht_compiled
+    from .mx_utils import to_mx_compiled
 
     a_q_list, a_sc_list, a_ref_list = [], [], []
     b_q_list, b_sc_list, b_ref_list = [], [], []
@@ -567,7 +567,7 @@ def create_blockscaled_varlen_k_operands(
             low=-std,
             high=std,
         ).contiguous()
-        a_q, a_sc = to_ht_compiled(a_hp, sf_vec_size)
+        a_q, a_sc = to_mx_compiled(a_hp, sf_vec_size)
         a_q_list.append(a_q)
         a_sc_list.append(a_sc)
         a_ref_list.append(a_q.float() * a_sc.float().repeat_interleave(sf_vec_size, dim=-1))
@@ -580,7 +580,7 @@ def create_blockscaled_varlen_k_operands(
             low=-std,
             high=std,
         ).contiguous()
-        b_q, b_sc = to_ht_compiled(b_hp, sf_vec_size)
+        b_q, b_sc = to_mx_compiled(b_hp, sf_vec_size)
         b_q_list.append(b_q)
         b_sc_list.append(b_sc)
         b_ref_list.append(b_q.float() * b_sc.float().repeat_interleave(sf_vec_size, dim=-1))

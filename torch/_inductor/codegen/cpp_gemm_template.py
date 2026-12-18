@@ -93,7 +93,7 @@ GEMM_TEMPLATE_INIT_BLOCKING_EXTENDED = r"""
         L1_cache_size,
         L2_cache_size
     );
-    const int64_t num_Hc_blocks = (Mr_blocks + Mc_blocks - 1) / Mc_blocks;
+    const int64_t num_Mc_blocks = (Mr_blocks + Mc_blocks - 1) / Mc_blocks;
     const int64_t num_Nc_blocks = (Nr_blocks + Nc_blocks - 1) / Nc_blocks;
     const int64_t num_Mt_blocks = (Mr_blocks + Mt_blocks - 1) / Mt_blocks;
     const int64_t num_Nt_blocks = (Nr_blocks + Nt_blocks - 1) / Nt_blocks;
@@ -105,7 +105,7 @@ GEMM_TEMPLATE_INIT_BLOCKING_EXTENDED = r"""
     constexpr int64_t Mc_blocks = {{template.cache_blocking(num_threads).block_m}};
     constexpr int64_t Nc_blocks = {{template.cache_blocking(num_threads).block_n}};
     constexpr int64_t Kc_blocks = {{template.cache_blocking(num_threads).block_k}};
-    constexpr int64_t num_Hc_blocks = (Mr_blocks + Mc_blocks - 1) / Mc_blocks;
+    constexpr int64_t num_Mc_blocks = (Mr_blocks + Mc_blocks - 1) / Mc_blocks;
     constexpr int64_t num_Nc_blocks = (Nr_blocks + Nc_blocks - 1) / Nc_blocks;
     constexpr int64_t num_Mt_blocks = (Mr_blocks + Mt_blocks - 1) / Mt_blocks;
     constexpr int64_t num_Nt_blocks = (Nr_blocks + Nt_blocks - 1) / Nt_blocks;
@@ -133,7 +133,7 @@ const int64_t n_block_start = n_slice_id * Nt_blocks;
 const int64_t n_block_end = std::min(n_block_start + Nt_blocks, Nr_blocks);
 const int64_t m_block_start = std::min(n_group_id * Mt_blocks, Mr_blocks);
 const int64_t m_block_end = std::min(m_block_start + Mt_blocks, Mr_blocks);
-const int64_t num_Hc_blocks_per_thread = (m_block_end - m_block_start + Mc_blocks - 1) / Mc_blocks;
+const int64_t num_Mc_blocks_per_thread = (m_block_end - m_block_start + Mc_blocks - 1) / Mc_blocks;
 """
 
 GEMM_TEMPLATE_SINGLE_THREAD_PARAMS = r"""
@@ -148,19 +148,19 @@ constexpr int64_t n_block_end = Nr_blocks;
 constexpr int64_t k_block_start = 0;
 constexpr int64_t k_block_end = Kr_blocks;
 {%- if is_dynamic_M %}
-const int64_t num_Hc_blocks_per_thread = num_Hc_blocks;
+const int64_t num_Mc_blocks_per_thread = num_Mc_blocks;
 const int64_t m_block_end = Mr_blocks;
 {%- else %}
-constexpr int64_t num_Hc_blocks_per_thread = num_Hc_blocks;
+constexpr int64_t num_Mc_blocks_per_thread = num_Mc_blocks;
 constexpr int64_t m_block_end = Mr_blocks;
 {%- endif %}
 """
 
 GEMM_TEMPLATE_M_LOOP_PARAMS = r"""
-const int64_t my_hc_block_id = (hc_block_id + n_slice_id) % num_Hc_blocks_per_thread;
-const int64_t hc = m_block_start + my_hc_block_id * Mc_blocks;
-const int64_t m_start = hc * Mr;
-const int64_t m_end = std::min(std::min(hc + Mc_blocks, m_block_end) * Mr, M);
+const int64_t my_mc_block_id = (mc_block_id + n_slice_id) % num_Mc_blocks_per_thread;
+const int64_t mc = m_block_start + my_mc_block_id * Mc_blocks;
+const int64_t m_start = mc * Mr;
+const int64_t m_end = std::min(std::min(mc + Mc_blocks, m_block_end) * Mr, M);
 const int64_t m_size = m_end - m_start;
 """
 
@@ -201,12 +201,12 @@ GEMM_TEMPLATE = r"""
 
 {%- if maybe_k_slicing %}
     std::unique_ptr<std::unique_ptr<{{DTYPE_TO_CPP[acc_buf_dtype]}}[]>[]> local_buf_ptrs;
-    const int64_t num_Hc_blocks_per_thread_block = (Mt_blocks + Mc_blocks - 1) / Mc_blocks;
+    const int64_t num_Mc_blocks_per_thread_block = (Mt_blocks + Mc_blocks - 1) / Mc_blocks;
     const int64_t num_Nc_blocks_per_thread_block = (Nt_blocks + Nc_blocks - 1) / Nc_blocks;
     if (num_Kt_blocks > 1) {
         local_buf_ptrs.reset(new std::unique_ptr<{{DTYPE_TO_CPP[acc_buf_dtype]}}[]>[
             num_Mt_blocks * num_Nt_blocks *
-            num_Hc_blocks_per_thread_block * num_Nc_blocks_per_thread_block *
+            num_Mc_blocks_per_thread_block * num_Nc_blocks_per_thread_block *
             num_Kt_blocks
         ]);
     }
@@ -233,7 +233,7 @@ GEMM_TEMPLATE = r"""
     {%- set acc_buf_name = "local_acc_buf" %}
         {{ kernel.define_buffer(acc_buf_name, ["Mc_blocks*Mr", "Nc_blocks*Nr"], acc_buf_dtype) }}
 {%- endif %}
-        for (int64_t hc_block_id = 0; hc_block_id < num_Hc_blocks_per_thread; hc_block_id++) {
+        for (int64_t mc_block_id = 0; mc_block_id < num_Mc_blocks_per_thread; mc_block_id++) {
             {{ template.codegen_m_loop_params()|indent(12, false) }}
             for (int64_t nc = n_block_start; nc < n_block_end; nc += Nc_blocks) {
                 {{ template.codegen_n_loop_params()|indent(16, false) }}
@@ -286,7 +286,7 @@ GEMM_TEMPLATE = r"""
                     const int64_t n_cache_block_id = (nc - n_block_start) / Nc_blocks;
                     const int64_t mxn_cache_block_id =
                         ((n_group_id * num_Nt_blocks + n_slice_id) *
-                         num_Hc_blocks_per_thread_block + my_hc_block_id) *
+                         num_Mc_blocks_per_thread_block + my_mc_block_id) *
                             num_Nc_blocks_per_thread_block +
                         n_cache_block_id;
                     local_buf_ptrs[mxn_cache_block_id * num_Kt_blocks + k_slice_id].reset(
@@ -310,17 +310,17 @@ GEMM_TEMPLATE = r"""
             #pragma omp for schedule(static, 1)
             for (int64_t tid = 0; tid < {{num_threads}}; tid++) {
                 {{ template.codegen_multi_threads_params()|indent(16, false) }}
-                for (int64_t hc = m_block_start; hc < m_block_end; hc += Mc_blocks) {
+                for (int64_t mc = m_block_start; mc < m_block_end; mc += Mc_blocks) {
                     // We slice M-dim and each thread in the k-slicing group works on a slice
-                    const int64_t m_start_unsliced = hc * Mr;
-                    const int64_t m_end_unsliced = std::min(std::min(hc + Mc_blocks, m_block_end) * Mr, M);
+                    const int64_t m_start_unsliced = mc * Mr;
+                    const int64_t m_end_unsliced = std::min(std::min(mc + Mc_blocks, m_block_end) * Mr, M);
                     const int64_t m_size_unsliced = m_end_unsliced - m_start_unsliced;
                     const int64_t m_slice_size = (m_size_unsliced + num_Kt_blocks - 1) / num_Kt_blocks;
                     const int64_t m_start = std::min(m_start_unsliced + m_slice_size * k_slice_id, m_end_unsliced);
                     const int64_t m_end = std::min(m_start_unsliced + m_slice_size * (k_slice_id + 1), m_end_unsliced);
                     const int64_t m_size = m_end - m_start;
                     const int64_t m_offset = m_start - m_start_unsliced;
-                    const int64_t m_cache_block_id = (hc - m_block_start) / Mc_blocks;
+                    const int64_t m_cache_block_id = (mc - m_block_start) / Mc_blocks;
                     for (int64_t nc = n_block_start; nc < n_block_end; nc += Nc_blocks) {
                         const int64_t n_start = nc * Nr;
                         const int64_t n_end = std::min(std::min(nc + Nc_blocks, n_block_end) * Nr, N);
@@ -328,7 +328,7 @@ GEMM_TEMPLATE = r"""
                         const int64_t n_cache_block_id = (nc - n_block_start) / Nc_blocks;
                         const int64_t mxn_cache_block_id =
                             ((n_group_id * num_Nt_blocks + n_slice_id) *
-                             num_Hc_blocks_per_thread_block + m_cache_block_id) *
+                             num_Mc_blocks_per_thread_block + m_cache_block_id) *
                                 num_Nc_blocks_per_thread_block +
                             n_cache_block_id;
                         auto {{acc_buf_name}} = local_buf_ptrs[mxn_cache_block_id * num_Kt_blocks].get();
@@ -881,13 +881,13 @@ class CppGemmTemplate(CppTemplate):
                         Kc_blocks = (K_block_size + Kr - 1) // Kr
 
             # Step 2: Decide Mc assuming A block is L2-reside.
-            min_Hc_ratio = 2  # TODO(jgong5): something to tune?
-            min_Hc_blocks = math.ceil(min_Hc_ratio * Mr / Nr)
-            assert min_Hc_blocks >= 1
+            min_Mc_ratio = 2  # TODO(jgong5): something to tune?
+            min_Mc_blocks = math.ceil(min_Mc_ratio * Mr / Nr)
+            assert min_Mc_blocks >= 1
             Kt_bytes = Kt_blocks * Kr * num_byte_A
-            if min_Hc_blocks * Mr * Kt_bytes < L2:
+            if min_Mc_blocks * Mr * Kt_bytes < L2:
                 # Strategy 1: A (Mc x Kt) resides in L2 and reused by all Nt
-                # when Nc_blocks is kept 1. Mc should be large enough (>= min_Hc_blocks)
+                # when Nc_blocks is kept 1. Mc should be large enough (>= min_Mc_blocks)
                 # to reuse B (Kc x Nr) in L1. This makes C (Mc x Nr) small enough to reside
                 # in L1.
                 Mc_blocks = min(Mt_blocks, math.floor(L2 / (Mr * Kt_bytes)))

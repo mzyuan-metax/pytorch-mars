@@ -426,7 +426,6 @@ class Op:
             "rccl",
             "rcclx",
             "hccl",
-            "hccl",
         }
         if comm_lib_backend not in _SUPPORTED_BACKENDS:
             raise AssertionError(

@@ -33,7 +33,7 @@ from .blockscaled_gemm_utils import (
     scale_view_for_kernel,
 )
 from .gemm_default_epi import GemmDefaultSm100
-from .ht_utils import to_mx
+from .mx_utils import to_mx
 
 _MXFP8_SF_VEC_SIZE = 32
 _NVFP4_SF_VEC_SIZE = 16
