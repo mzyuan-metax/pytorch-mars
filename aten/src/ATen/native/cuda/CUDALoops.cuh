@@ -28,24 +28,31 @@
 // See BinaryOpsKernel.cu for the complete implementation
 //
 
-#include <iostream>
-#include <tuple>
 #include <type_traits>
+#include <tuple>
+#include <iostream>
 
-#include <ATen/core/Array.h>
 #include <ATen/cuda/CUDAContext.h>
+#include <ATen/core/Array.h>
 #include <ATen/detail/FunctionTraits.h>
 #include <ATen/native/TensorIterator.h>
+#include <c10/macros/Macros.h>
 #include <c10/core/DynamicCast.h>
 #include <c10/core/ScalarType.h>
-#include <c10/macros/Macros.h>
 #include <c10/util/TypeCast.h>
+#include <c10/util/Load.h>
+#include <c10/util/C++17.h>
+#ifdef USE_HPCC
+#include "hpcc_kernels/loop_utils.h"
+#endif
+
 
 #ifdef __NVCC__
-#define ASSERT_HOST_DEVICE_LAMBDA(type)                       \
-  static_assert(                                              \
-      __nv_is_extended_host_device_lambda_closure_type(type), \
-      #type " must be a __host__ __device__ lambda")
+#define ASSERT_HOST_DEVICE_LAMBDA(type)
+#if defined(TORCH_HPCC_LAMBDA)
+  static_assert(__nv_is_extended_host_device_lambda_closure_type(type), \
+                #type " must be a __host__ __device__ lambda")
+#endif  // TORCH_HPCC_LAMBDA
 #else
 #define ASSERT_HOST_DEVICE_LAMBDA(type)
 #endif
@@ -87,7 +94,7 @@ constexpr auto calc_io_size(){
   return input_size + output_size;
 }
 
-template <int vec_size, typename func_t, typename array_t>
+template<int vec_size, typename func_t, typename array_t>
 C10_LAUNCH_BOUNDS_1(num_threads())
 __global__ void vectorized_elementwise_kernel(int N, func_t f, array_t data) {
   using traits = function_traits<func_t>;
@@ -116,6 +123,87 @@ __global__ void vectorized_elementwise_kernel(int N, func_t f, array_t data) {
   }
 }
 
+#ifdef USE_HPCC
+template<int nt, int vt, typename return_t, typename func_t, typename array_t, int narity,
+typename std::enable_if<narity!=0, int>::type = 0>
+C10_LAUNCH_BOUNDS_1(nt)
+__global__ void vectorized_elementwise_kernel_nullary_opt(int N, func_t f, char* data0) {
+  assert(0);
+}
+
+template<int nt, int vt, typename return_t, typename func_t, typename array_t, int narity,
+typename std::enable_if<narity==0, int>::type = 0>
+C10_LAUNCH_BOUNDS_1(nt)
+__global__ void vectorized_elementwise_kernel_nullary_opt(int N, func_t f, char* data0) {
+  using traits = function_traits<func_t>;
+  using StoreT = at::native::memory::aligned_vector<return_t, vt>;
+
+  return_t results[vt];
+
+  // char* data0 = reinterpret_cast<char*>(data[0]);
+  int st = sizeof(return_t);
+  
+  int tid = threadIdx.x;
+  int nv = nt * vt;
+  int64_t idx = nv * blockIdx.x + tid * vt;
+  
+  if (idx < N) {
+    #pragma unroll
+    for (int i = 0; i < vt; i++){
+      results[i] = f();
+    }
+
+    StoreT* p_results = reinterpret_cast<StoreT*>(&results);
+    StoreT* out = reinterpret_cast<StoreT*>(data0 + idx * st);
+    *out = *p_results;
+  }
+}
+
+template<int nt, int vt, typename res_t, typename arg0_t, typename func_t, typename array_t, int narity,
+typename std::enable_if<narity!=1 || (!std::is_same<arg0_t, at::Half>::value && 
+                        !std::is_same<arg0_t, at::BFloat16>::value && !std::is_same<arg0_t, float>::value), int>::type = 0>
+C10_LAUNCH_BOUNDS_1(nt)
+__global__ void vectorized_elementwise_kernel_unary_opt(int N, func_t f, char* data0, char* data1) {
+  assert(0);
+}
+
+template<int nt, int vt, typename res_t, typename arg0_t, typename func_t, typename array_t, int narity,
+typename std::enable_if<narity==1 && (std::is_same<arg0_t, at::Half>::value || 
+                        std::is_same<arg0_t, at::BFloat16>::value || std::is_same<arg0_t, float>::value), int>::type = 0>
+C10_LAUNCH_BOUNDS_1(nt)
+__global__ void vectorized_elementwise_kernel_unary_opt(int N, func_t f, char* data0, char* data1) {
+  using traits = function_traits<func_t>;
+  using StoreT = at::native::memory::aligned_vector<res_t, vt>;
+
+  res_t results[vt];
+
+  // char* data0 = reinterpret_cast<char*>(data[0]);
+  int st = sizeof(res_t);
+  
+  int tid = threadIdx.x;
+  int nv = nt * vt;
+  int64_t idx = nv * blockIdx.x + tid * vt;
+  
+  if (idx < N) {
+    res_t tmp_load[vt];
+    auto offset = idx * st;
+    using LoadT = at::native::memory::aligned_vector<res_t, vt>;
+    LoadT* p_input1 = reinterpret_cast<LoadT*>(&tmp_load);
+    *p_input1 = *reinterpret_cast<LoadT*>(data1 + offset);
+    
+    #pragma unroll
+    for (int i = 0; i < vt; i++){
+      results[i] = f(tmp_load[i]);
+    }
+
+    StoreT* p_results = reinterpret_cast<StoreT*>(&results);
+    StoreT* out = reinterpret_cast<StoreT*>(data0 + offset);
+    *out = *p_results;
+  }
+}
+
+#endif
+
 template <
     typename func_t,
     typename array_t,
@@ -140,8 +228,84 @@ __global__ void unrolled_elementwise_kernel(
   elementwise_kernel_helper(f, policy);
 }
 
+#ifdef USE_HPCC
+template<typename func_t, typename array_t>
+static inline void launch_vectorized_kernel(int64_t N, const func_t& f, array_t data) {
+  TORCH_INTERNAL_ASSERT(N > 0 && N <= std::numeric_limits<int32_t>::max());
+  using traits = function_traits<func_t>;
+  using res_t = typename traits::result_type;
+  constexpr int narity = traits::arity;
+  bool disable_nullary_opt = at::hpcc::get_hpcc_disable_vectorized_elementwise_nullary_opt();
+
+  // when arity == 0 and type is half or float
+  if (narity == 0 && (sizeof(res_t) == 2 || sizeof(res_t) == 4) && hpcc_likely(!disable_nullary_opt) && N>=1024*64) {
+    // fixed block size here
+    constexpr int block_size = 1024;
+    int vec_size = sizeof(res_t) > 2 ? 4 : 8;
+    while (N % vec_size != 0){
+      vec_size /= 2;
+    }
+    auto ip = reinterpret_cast<uintptr_t>(data[0]);
+    while (vec_size > 1 && ip % (sizeof(res_t) * vec_size) != 0) {
+      vec_size /= 2;
+    }
+    int64_t grid = (N + block_size * vec_size - 1) / (block_size * vec_size);
+    auto stream = at::cuda::getCurrentCUDAStream();
+    switch (vec_size) {
+    case 8:
+      vectorized_elementwise_kernel_nullary_opt<block_size, 8, res_t, func_t, array_t, narity><<<grid, block_size, 0, stream>>>(N, f, data[0]);
+      C10_CUDA_KERNEL_LAUNCH_CHECK();
+      break;
+    case 4:
+      vectorized_elementwise_kernel_nullary_opt<block_size, 4, res_t, func_t, array_t, narity><<<grid, block_size, 0, stream>>>(N, f, data[0]);
+      C10_CUDA_KERNEL_LAUNCH_CHECK();
+      break;
+    case 2:
+      vectorized_elementwise_kernel_nullary_opt<block_size, 2, res_t, func_t, array_t, narity><<<grid, block_size, 0, stream>>>(N, f, data[0]);
+      C10_CUDA_KERNEL_LAUNCH_CHECK();
+      break;     
+    case 1: {
+      vectorized_elementwise_kernel_nullary_opt<block_size, 1, res_t, func_t, array_t, narity><<<grid, block_size, 0, stream>>>(N, f, data[0]);
+      C10_CUDA_KERNEL_LAUNCH_CHECK();
+      break;
+    }
+    default:
+      TORCH_INTERNAL_ASSERT(false, "Unexpected vectorization size");
+    }
+  } else {
+    constexpr auto io_size = calc_io_size<func_t>();
+    int64_t grid = (N + io_block_work_size<io_size>() - 1) / io_block_work_size<io_size>();
+    auto stream = at::cuda::getCurrentCUDAStream();
+    int vec_size = memory::can_vectorize_up_to<func_t>(data);
+
+    switch (vec_size) {
+    case 4:
+      vectorized_elementwise_kernel<4, func_t, array_t><<<grid, num_threads(), 0, stream>>>(N, f, data);
+      C10_CUDA_KERNEL_LAUNCH_CHECK();
+      break;
+    case 2:
+      vectorized_elementwise_kernel<2, func_t, array_t><<<grid, num_threads(), 0, stream>>>(N, f, data);
+      C10_CUDA_KERNEL_LAUNCH_CHECK();
+      break;
+    case 1: {
+      auto input_calc = TrivialOffsetCalculator<traits::arity>();
+      auto output_calc = TrivialOffsetCalculator<1>();
+      auto loader = memory::LoadWithoutCast();
+      auto storer = memory::StoreWithoutCast();
+      unrolled_elementwise_kernel<func_t, array_t, elems_per_thread<io_size>()>
+          <<<grid, num_threads(), 0, stream>>>(
+              N, f, data, input_calc, output_calc, loader, storer);
+      C10_CUDA_KERNEL_LAUNCH_CHECK();
+      break;
+    }
+    default:
+      TORCH_INTERNAL_ASSERT(false, "Unexpected vectorization size");
+    }
+  }
+}
+#else
 // this function assume trivial 1d and no dynamic casting
-template <typename func_t, typename array_t>
+template<typename func_t, typename array_t>
 static inline void launch_vectorized_kernel(
     int64_t N,
     const func_t& f,
@@ -179,22 +343,13 @@ static inline void launch_vectorized_kernel(
       TORCH_INTERNAL_ASSERT(false, "Unexpected vectorization size");
   }
 }
+#endif
 
-template <
-    typename func_t,
-    typename array_t,
-    typename inp_calc_t,
-    typename out_calc_t,
-    typename loader_t,
-    typename storer_t>
-static inline void launch_unrolled_kernel(
-    int64_t N,
-    const func_t& f,
-    array_t data,
-    inp_calc_t ic,
-    out_calc_t oc,
-    loader_t l,
-    storer_t s) {
+
+template<typename func_t, typename array_t, typename inp_calc_t, typename out_calc_t, typename loader_t, typename storer_t>
+static inline void launch_unrolled_kernel(int64_t N, const func_t& f, array_t data,
+                                          inp_calc_t ic, out_calc_t oc, loader_t l, storer_t s)
+{
   TORCH_INTERNAL_ASSERT(N > 0 && N <= std::numeric_limits<int32_t>::max());
   int64_t grid = (N + block_work_size() - 1) / block_work_size();
   auto stream = at::cuda::getCurrentCUDAStream();
@@ -203,13 +358,13 @@ static inline void launch_unrolled_kernel(
   C10_CUDA_KERNEL_LAUNCH_CHECK();
 }
 
-template <int nt, int vt, typename func_t>
+template<int nt, int vt, typename func_t>
 C10_LAUNCH_BOUNDS_2(nt, 4)
 __global__ void elementwise_kernel(int N, func_t f) {
   int tid = threadIdx.x;
   int nv = nt * vt;
-  int idx = nv * blockIdx.x + tid;
-#pragma unroll
+  int64_t idx = nv * blockIdx.x + tid;
+  #pragma unroll
   for (int i = 0; i < vt; i++) {
     if (idx < N) {
       f(idx);
@@ -218,7 +373,7 @@ __global__ void elementwise_kernel(int N, func_t f) {
   }
 }
 
-template <int nt, int vt, typename func_t>
+template<int nt, int vt, typename func_t>
 static void launch_legacy_kernel(int64_t N, const func_t& f) {
   TORCH_INTERNAL_ASSERT(N >= 0 && N <= std::numeric_limits<int32_t>::max());
   if (N == 0) {
@@ -232,55 +387,33 @@ static void launch_legacy_kernel(int64_t N, const func_t& f) {
 }
 
 template <typename traits, typename func_t, typename index_t, size_t... INDEX>
-C10_HOST_DEVICE typename traits::result_type invoke_impl(
-    const func_t& f,
-    char* const C10_RESTRICT data[],
-    const index_t strides[],
-    int i,
-    std::index_sequence<INDEX...>) {
+C10_HOST_DEVICE typename traits::result_type
+invoke_impl(const func_t &f, char *const C10_RESTRICT data[], const index_t strides[], int i,
+            std::index_sequence<INDEX...>) {
   (void)strides;
   (void)i;
-  return f(c10::load<typename traits::template arg<INDEX>::type>(
-      data[INDEX] + i * strides[INDEX])...);
+  return f(c10::load<typename traits::template arg<INDEX>::type>(data[INDEX] + i * strides[INDEX])...);
 }
 
-template <
-    typename func_t,
-    typename index_t,
-    typename traits = function_traits<func_t>>
-C10_HOST_DEVICE typename traits::result_type invoke(
-    const func_t& f,
-    char* const C10_RESTRICT data[],
-    const index_t strides[],
-    int i) {
+template <typename func_t, typename index_t, typename traits = function_traits<func_t>>
+C10_HOST_DEVICE typename traits::result_type
+invoke(const func_t &f, char *const C10_RESTRICT data[], const index_t strides[], int i) {
   using Indices = std::make_index_sequence<traits::arity>;
   return invoke_impl<traits>(f, data, strides, i, Indices{});
 }
 
 template <typename traits, typename func_t, typename index_t, size_t... I>
-C10_HOST_DEVICE typename traits::result_type invoke_impl(
-    const func_t& f,
-    char* const C10_RESTRICT data[],
-    const index_t strides[],
-    const ScalarType dtypes[],
-    int i,
-    std::index_sequence<I...>) {
+C10_HOST_DEVICE typename traits::result_type
+invoke_impl(const func_t &f, char *const C10_RESTRICT data[], const index_t strides[], const ScalarType dtypes[], int i,
+            std::index_sequence<I...>) {
   (void)strides;
   (void)i;
-  return f(c10::fetch_and_cast<typename traits::template arg<I>::type>(
-      dtypes[I], data[I] + i * strides[I])...);
+  return f(c10::fetch_and_cast<typename traits::template arg<I>::type>(dtypes[I], data[I] + i * strides[I])...);
 }
 
-template <
-    typename func_t,
-    typename index_t,
-    typename traits = function_traits<func_t>>
-C10_HOST_DEVICE typename traits::result_type invoke(
-    const func_t& f,
-    char* const C10_RESTRICT data[],
-    const index_t strides[],
-    const ScalarType dtypes[],
-    int i) {
+template <typename func_t, typename index_t, typename traits = function_traits<func_t>>
+C10_HOST_DEVICE typename traits::result_type
+invoke(const func_t &f, char *const C10_RESTRICT data[], const index_t strides[], const ScalarType dtypes[], int i) {
   using Indices = std::make_index_sequence<traits::arity>;
   return invoke_impl<traits>(f, data, strides, dtypes, i, Indices{});
 }
@@ -373,6 +506,11 @@ void gpu_kernel_impl(TensorIteratorBase& iter, const func_t& f) {
       dtypes[i] = iter.dtype(i);
     }
     auto offset_calc = ::make_offset_calculator<traits::arity + 1>(iter);
+#ifdef USE_HPCC
+    constexpr int narity = traits::arity;
+    int ndim = iter.ndim();
+    get_elementwise_info<narity + 1>(ndim, narity, offset_calc, "p_e_launch_legacy_kernel", f);
+#endif
     launch_legacy_kernel<128, 4>(numel, [=] GPU_LAMBDA(int idx) {
       auto offsets = offset_calc.get(idx);
       void* out = data[0] + offsets[0];
@@ -381,5 +519,13 @@ void gpu_kernel_impl(TensorIteratorBase& iter, const func_t& f) {
     });
   }
 }
+
+#ifdef USE_HPCC
+  #include <ATen/native/cuda/hpcc_kernels/CUDALoops_hpcc_arity1.cuh>
+  #include <ATen/native/cuda/hpcc_kernels/CUDALoops_hpcc_arity2.cuh>
+  #include <ATen/native/cuda/hpcc_kernels/CUDALoops_hpcc_arity3.cuh>
+  #include <ATen/native/cuda/hpcc_kernels/CUDALoops_hpcc_arity5.cuh>
+  #include <ATen/native/cuda/hpcc_kernels/CUDALoops_multiout.cuh>
+#endif
 
 } // namespace at::native

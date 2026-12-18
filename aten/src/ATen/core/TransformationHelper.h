@@ -124,7 +124,26 @@ C10_HOST_DEVICE inline double cauchy(double val, double median, double sigma) {
  * Transforms uniformly distributed `val` between 0.0 and 1.0 to
  * exponentially distributed with `lambda` parameter of the distribution.
  */
+#ifdef USE_HPCC
+template <typename T,
+typename std::enable_if<std::is_same<T, float>::value, int>::type = 0>
+C10_HOST_DEVICE inline T exponential(T val, T lambda) {
+#if defined(__CUDACC__) || defined(__HIPCC__)
+  auto min_val = - std::numeric_limits<T>::epsilon() / 2;
+  auto log = val >= (static_cast<T>(1.) + min_val) ? min_val : __logf(val);
+  return static_cast<T>(-1.0) * __builtin_htc_rcpf(lambda) * log;
+#else
+  return static_cast<T>(-1.0) / lambda * at::log1p(-val);
+#endif
+}
+#endif
+
+#ifdef USE_HPCC
+template <typename T,
+typename std::enable_if<!std::is_same<T, float>::value, int>::type = 0>
+#else
 template <typename T>
+#endif
 C10_HOST_DEVICE inline T exponential(T val, T lambda) {
   // https://en.wikipedia.org/wiki/Exponential_distribution#Generating_exponential_variates
   // Different implementations for CUDA and CPU to preserve original logic

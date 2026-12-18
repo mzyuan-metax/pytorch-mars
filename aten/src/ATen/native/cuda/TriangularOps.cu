@@ -16,7 +16,12 @@
 #include <ATen/ops/tril_native.h>
 #include <ATen/ops/triu_native.h>
 #endif
-
+#ifdef USE_HPCC
+#include <ATen/native/cuda/hpcc_kernels/TriangularOps.cuh>
+#include <ATen/native/cuda/MemoryAccess.cuh>
+#else
+static_assert(0);
+#endif
 #include <ATen/cuda/CUDAApplyUtils.cuh>
 
 #define BOOL_SWITCH(COND, CONST_NAME, ...)      \
@@ -108,37 +113,141 @@ __global__ void triu_tril_kernel(
   }
 }
 
+template <typename scalar_t, typename IndexType, bool upper, int elements_per_thread, bool inplace>
+C10_LAUNCH_BOUNDS_1(block_size)
+__global__ void triu_tril_kernel_vec(
+    cuda::detail::TensorInfo<scalar_t, IndexType> result_info,
+    const cuda::detail::TensorInfo<scalar_t, IndexType> self_info,
+    const int64_t k,
+    const int64_t N_padded,
+    const IndexType last_dim_padded) {
+  int64_t linear_idx = (blockIdx.x * blockDim.x + threadIdx.x) * elements_per_thread;
+  if (linear_idx >= N_padded) {
+    return;
+  }
+
+  auto dims = self_info.dims;
+
+  // Compute column index amd row index
+  IndexType col = linear_idx % last_dim_padded;
+  linear_idx /= last_dim_padded;
+  IndexType row = linear_idx % self_info.sizes[dims - 2];
+  if constexpr (inplace) {
+    bool mask_all_true = upper ? (col - row >= k) : (col + elements_per_thread - row <= k);
+    if (mask_all_true)
+      return;
+  }
+
+  // Compute offset
+
+  IndexType self_offset = 0, result_offset = 0;
+  self_offset += self_info.strides[dims - 1] * col;
+  result_offset += result_info.strides[dims - 1] * col;
+
+  linear_idx /= self_info.sizes[dims - 2];
+  self_offset += self_info.strides[dims - 2] * row;
+  result_offset += result_info.strides[dims - 2] * row;
+
+  // Compute remaining offsets
+  IndexType running_index;
+  #pragma unroll
+  for (IndexType i = dims - 3; i >= 0; --i) {
+    running_index = linear_idx % self_info.sizes[i];
+    linear_idx /= self_info.sizes[i];
+    self_offset += running_index * self_info.strides[i];
+    result_offset += running_index * result_info.strides[i];
+  }
+
+  // bool mask = upper ? (col - row >= k) : (col - row <= k);
+  // result_info.data[result_offset] = mask ? self_info.data[self_offset] : scalar_t(0);
+  using LoadT0 = at::native::memory::aligned_vector<scalar_t, elements_per_thread>;
+  using LoadT1 = at::native::memory::aligned_vector<scalar_t, elements_per_thread>;
+  using StoreT = at::native::memory::aligned_vector<scalar_t, elements_per_thread>;
+  LoadT0 ld_0;
+  LoadT1 ld_1;
+  StoreT ld_out;
+
+  #pragma unroll
+  for (int i = 0; i < elements_per_thread; i++) {
+    ld_out.val[i] = scalar_t(0);
+  }
+
+  if constexpr (inplace) {
+    ld_0 = *(reinterpret_cast<LoadT0*>(result_info.data + result_offset));
+    #pragma unroll
+    for (int i = 0; i < elements_per_thread && col + i < self_info.sizes[dims - 1]; i++) {
+      bool mask = upper ? (col + i - row >= k) : (col + i - row <= k);
+      if (mask) {
+        ld_out.val[i] = ld_0.val[i];
+      }
+    }
+  } else {
+    bool has_mask = (upper && col + elements_per_thread - row >= k) || (!upper && col - row <= k);
+    if (has_mask) {
+      ld_1 = *(reinterpret_cast<LoadT1*>(self_info.data + self_offset));
+      #pragma unroll
+      for (int i = 0; i < elements_per_thread && col + i < self_info.sizes[dims - 1]; i++) {
+        bool mask = upper ? (col + i - row >= k) : (col + i - row <= k);
+        if (mask){
+          ld_out.val[i] = ld_1.val[i];
+        }
+      }
+    }
+  }
+  *(reinterpret_cast<StoreT*>(result_info.data + result_offset)) = ld_out;
+}
+
 template <bool upper>
 void triu_tril_cuda_template(const Tensor& result, const Tensor& self, int64_t k, const char* name) {
+  bool diasble_triu_tril_opt = at::hpcc::get_hpcc_disable_triu_tril_opt();
   AT_DISPATCH_ALL_TYPES_AND_COMPLEX_AND4(
       at::ScalarType::ComplexHalf,
       at::ScalarType::Half,
       at::ScalarType::BFloat16,
       at::ScalarType::Bool,
       self.scalar_type(), "triu_tril_cuda_template", [&] {
-    constexpr int elements_per_thread = sizeof(scalar_t) < 8 ? 8 / sizeof(scalar_t) : 1;
+    constexpr int elements_per_thread = sizeof(scalar_t) < 8 ? 16 / sizeof(scalar_t) : 1;
     auto sizes = self.sizes();
     int64_t last_dim_padded = round_up<int64_t>(sizes.back(), elements_per_thread);
     int64_t N_padded = c10::multiply_integers(sizes.begin(), sizes.end() - 1) * last_dim_padded;
     dim3 dim_block = block_size;
     dim3 dim_grid((N_padded / elements_per_thread + dim_block.x - 1) / dim_block.x);
+    bool use_vec = result.is_contiguous() && self.is_contiguous() && (sizes.back() % elements_per_thread == 0) && hpcc_likely(!diasble_triu_tril_opt);
     if (cuda::detail::canUse32BitIndexMath(result) && cuda::detail::canUse32BitIndexMath(self)) {
       auto result_info = cuda::detail::getTensorInfo<scalar_t, int32_t>(result);
-      auto self_info = cuda::detail::getTensorInfo<const scalar_t, int32_t>(self);
-      BOOL_SWITCH(self.is_same(result), inplace, [&] {
-        triu_tril_kernel<scalar_t, int32_t, upper, elements_per_thread, inplace>
-          <<<dim_grid, dim_block, 0, at::cuda::getCurrentCUDAStream()>>>(
-            result_info, self_info, k, N_padded, last_dim_padded);
-      });
+      if (use_vec){
+        BOOL_SWITCH(self.is_same(result), inplace, [&] {
+          auto self_info = cuda::detail::getTensorInfo<scalar_t, int32_t>(self);
+          triu_tril_kernel_vec<scalar_t, int32_t, upper, elements_per_thread, inplace>
+            <<<dim_grid, dim_block, 0, at::cuda::getCurrentCUDAStream()>>>(
+              result_info, self_info, k, N_padded, last_dim_padded);
+        });
+      } else {
+        auto self_info = cuda::detail::getTensorInfo<const scalar_t, int32_t>(self);
+        BOOL_SWITCH(self.is_same(result), inplace, [&] {
+          triu_tril_kernel<scalar_t, int32_t, upper, elements_per_thread, inplace>
+            <<<dim_grid, dim_block, 0, at::cuda::getCurrentCUDAStream()>>>(
+              result_info, self_info, k, N_padded, last_dim_padded);
+        });
+      }
       C10_CUDA_KERNEL_LAUNCH_CHECK();
     } else {
       auto result_info = cuda::detail::getTensorInfo<scalar_t, int64_t>(result);
-      auto self_info = cuda::detail::getTensorInfo<const scalar_t, int64_t>(self);
-      BOOL_SWITCH(self.is_same(result), inplace, [&] {
-        triu_tril_kernel<scalar_t, int64_t, upper, elements_per_thread, inplace>
-          <<<dim_grid, dim_block, 0, at::cuda::getCurrentCUDAStream()>>>(
-            result_info, self_info, k, N_padded, last_dim_padded);
-      });
+      if(use_vec){
+        auto self_info = cuda::detail::getTensorInfo<scalar_t, int64_t>(self);
+        BOOL_SWITCH(self.is_same(result), inplace, [&] {
+          triu_tril_kernel_vec<scalar_t, int64_t, upper, elements_per_thread, inplace>
+            <<<dim_grid, dim_block, 0, at::cuda::getCurrentCUDAStream()>>>(
+              result_info, self_info, k, N_padded, last_dim_padded);
+        });
+      } else {
+        auto self_info = cuda::detail::getTensorInfo<const scalar_t, int64_t>(self);
+        BOOL_SWITCH(self.is_same(result), inplace, [&] {
+          triu_tril_kernel<scalar_t, int64_t, upper, elements_per_thread, inplace>
+            <<<dim_grid, dim_block, 0, at::cuda::getCurrentCUDAStream()>>>(
+              result_info, self_info, k, N_padded, last_dim_padded);
+        });
+      }
       C10_CUDA_KERNEL_LAUNCH_CHECK();
     }
   });

@@ -14,6 +14,8 @@
   ((NCCL_MAJOR > 2) || (NCCL_MAJOR == 2) && (NCCL_MINOR >= 10))
 #elif defined(USE_ROCM) && (TORCH_HIP_VERSION >= 301)
 #define HAS_NCCL_BF16_DATATYPE 1
+#elif defined(USE_HPCC)
+#define HAS_NCCL_BF16_DATATYPE 1
 #else
 #define HAS_NCCL_BF16_DATATYPE 0
 #endif

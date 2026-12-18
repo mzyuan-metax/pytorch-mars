@@ -86,7 +86,8 @@ from torch.utils._sympy.symbol import make_symbol, SymT
 from torch.utils._sympy.value_ranges import bound_sympy, ValueRanges
 
 from . import config
-from .runtime.runtime_utils import ceildiv as runtime_ceildiv
+from .runtime.runtime_utils import cache_dir, ceildiv as runtime_ceildiv
+from torch._utils_internal import USE_HPCC
 
 
 _IS_WINDOWS = sys.platform == "win32"
@@ -1192,6 +1193,9 @@ def use_triton_template(layout, *, enable_int32=False, enable_float8=False):
 
 def use_cutlass_template(layout, m, n, k):
     from .virtualized import V
+    if USE_HPCC:
+        log.warning(f"Forcing disable 'CUTLASS' backend as it is not supported in hpcc platform.")
+        return False
 
     gemm_size = V.graph.sizevars.size_hint(m * n * k, fallback=-1)
     if gemm_size <= 0 or gemm_size < config.cuda.cutlass_backend_min_gemm_size:

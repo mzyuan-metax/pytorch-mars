@@ -24,10 +24,19 @@ void threshold_kernel_impl(
     TensorIteratorBase& iter,
     scalar_t threshold,
     scalar_t value) {
-  gpu_kernel_with_scalars(
-      iter, [=] GPU_LAMBDA(scalar_t x, scalar_t other) -> scalar_t {
-        return x <= threshold ? value : other;
-      });
+  bool disable_threshold_opt = at::hpcc::get_hpcc_disable_threshold_opt();
+  if(hpcc_likely(!disable_threshold_opt)){
+    gpu_kernel_with_scalars_arity2(
+        iter, [=] GPU_LAMBDA(scalar_t x, scalar_t other) -> scalar_t {
+          return x <= threshold ? value : other;
+        });
+  }else{
+     gpu_kernel_with_scalars(
+        iter, [=] GPU_LAMBDA(scalar_t x, scalar_t other) -> scalar_t {
+          return x <= threshold ? value : other;
+        });
+  }
+
 }
 
 static void threshold_kernel_cuda(

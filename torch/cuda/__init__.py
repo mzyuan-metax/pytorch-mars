@@ -35,6 +35,7 @@ from .graphs import (
     make_graphed_callables,
 )
 from .streams import Event, ExternalStream, Stream
+from .._utils_internal import USE_HPCC
 
 
 try:
@@ -642,7 +643,8 @@ def set_stream(stream: Stream):
 
 def _parse_visible_devices() -> Union[List[int], List[str]]:
     r"""Parse CUDA_VISIBLE_DEVICES environment variable."""
-    var = os.getenv("CUDA_VISIBLE_DEVICES")
+    # USE_HPCC
+    var = os.getenv("HPCC_VISIBLE_DEVICES") or os.getenv("CUDA_VISIBLE_DEVICES")
 
     if torch.version.hip:
         hip_devices = os.getenv("HIP_VISIBLE_DEVICES")
@@ -725,20 +727,19 @@ def _raw_device_count_amdsmi() -> int:
 
 
 def _raw_device_count_nvml() -> int:
-    r"""Return number of devices as reported by NVML or negative value if NVML discovery/initialization failed."""
     from ctypes import byref, c_int, CDLL
 
-    nvml_h = CDLL("libnvidia-ml.so.1")
-    rc = nvml_h.nvmlInit()
+    htsml_h = CDLL("libhtsml.so")
+    rc = htsml_h.htSmlExInit()
     if rc != 0:
-        warnings.warn("Can't initialize NVML")
+        warnings.warn("Can't initialize HTSML")
         return -1
     dev_count = c_int(-1)
-    rc = nvml_h.nvmlDeviceGetCount_v2(byref(dev_count))
+    rc = htsml_h.htSmlExDeviceGetCount(byref(dev_count))
     if rc != 0:
-        warnings.warn("Can't get nvml device count")
+        warnings.warn("Can't get htsml device count")
         return -1
-    del nvml_h
+    del htsml_h
     return dev_count.value
 
 
@@ -932,7 +933,11 @@ def device_count() -> int:
     if _cached_device_count is not None:
         return _cached_device_count
     # bypass _device_count_nvml() if rocm (not supported)
-    nvml_count = _device_count_amdsmi() if torch.version.hip else _device_count_nvml()
+    # if USE_HPCC:
+    #     nvml_count = -1
+    # else:
+    #     nvml_count = _device_count_amdsmi() if torch.version.hip else _device_count_nvml()
+    nvml_count = _device_count_nvml()
     r = torch._C._cuda_getDeviceCount() if nvml_count < 0 else nvml_count
     # NB: Do not cache the device count prior to CUDA initialization, because
     # the number of devices can change due to changes to CUDA_VISIBLE_DEVICES

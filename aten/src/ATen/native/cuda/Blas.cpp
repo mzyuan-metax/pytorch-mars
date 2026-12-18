@@ -179,11 +179,21 @@ cuda::blas::GEMMAndBiasActivationEpilogue activation_to_gemm_and_blas_arg(Activa
 }
 
 static bool getDisableAddmmCudaLt() {
+#ifdef USE_HPCC
+  // Mars adaptation: on HPCC the cublasLt addmm path is opt-in via
+  // ENABLE_ADDMM_CUDA_LT (disabled by default), unlike upstream CUDA.
+  static const char* env_value = std::getenv("ENABLE_ADDMM_CUDA_LT");
+  if (env_value != nullptr && strcmp(env_value, "1") == 0) {
+    return false;
+  }
+  return true;
+#else
     static const char* env_value = std::getenv("DISABLE_ADDMM_CUDA_LT");
     if (env_value != nullptr && strcmp(env_value, "1") == 0) {
       return true;
     }
     return false;
+#endif
 }
 
 #ifdef USE_ROCM
@@ -823,7 +833,7 @@ Tensor& _int_mm_out_cuda(const Tensor& self, const Tensor& mat2, Tensor& result)
 
   TORCH_CHECK(result.is_contiguous(), "Expected result to be contiguous.");
 
-#if (defined(CUDA_VERSION) && (CUDA_VERSION >= 11070)) || defined(USE_ROCM)
+#if (defined(CUDA_VERSION) && (CUDA_VERSION >= 11070)) || defined(USE_ROCM) && !defined(USE_HPCC)
   cublasCommonArgs args(self, mat2, result);
 
   at::cuda::blas::int8_gemm(

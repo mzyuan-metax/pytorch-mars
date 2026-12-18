@@ -45,6 +45,14 @@
 
 #include <c10/macros/Macros.h>
 
+#ifdef USE_HPCC
+  #include "hpcc_kernels/indexing_opt.cuh"
+  #include "hpcc_kernels/Indexing_hpcc.cuh"
+  #include "hpcc_kernels/loop_utils.h"
+#else
+  static_assert(0);
+#endif
+
 namespace {
 constexpr uint64_t getDefaultMaxThreadsPerBlock() {
 #ifndef USE_ROCM
@@ -544,11 +552,135 @@ void index_put_with_sort_kernel(Tensor & self, const c10::List<std::optional<Ten
         range.const_data_ptr<int64_t>(), orig_indices.mutable_data_ptr<int64_t>(),
         num_indices, false, 0, nbits);
       }
+      
+#ifdef USE_HPCC
+        if(hpcc_unlikely(at::hpcc::get_hpcc_enable_print_indexing_backward_kernel())){
+          print_indexing_backward_kernel(src_, expandedValue, num_indices, sliceSize, strideBefore, nElemBefore, accumulate);
+        }
+#endif
 
       TORCH_INTERNAL_ASSERT(
           linearIndex.numel()*sliceSize*nElemBefore == expandedValue.numel(),
           "number of flattened indices did not match number of elements in the value tensor: ",
           linearIndex.numel()*sliceSize*nElemBefore, " vs ", expandedValue.numel());
+
+#ifdef USE_HPCC
+      bool is_opt = at::hpcc::get_hpcc_enable_indexing_backward_kernel_opt() &&
+                    src_.dim() == 2 && src_.sizes()[1] == sliceSize &&
+                    (expandedValue.scalar_type()==ScalarType::BFloat16 || expandedValue.scalar_type()==ScalarType::Half) &&
+                    sliceSize % 4 == 0;
+      bool is_opt1 = (!at::hpcc::get_hpcc_disable_indexing_backward_kernel_opt1()) &&
+                     src_.dim() == 2 && src_.sizes()[1] == sliceSize &&
+                     sliceSize % 4 == 0 && sliceSize >= 96 &&
+                     num_indices >= 3328;
+#endif
+
+#ifdef USE_HPCC
+if (is_opt) {
+        const int indices_per_block = 1;
+        const int warp_size = at::cuda::warp_size();
+        int load_num = sliceSize / warp_size;
+        int UNROLL = getVectorizedAlignment<at::BFloat16>(src_.data_ptr(), load_num);
+        dim3 grid(ceil_div(num_indices, (int64_t) indices_per_block),
+            std::min<int>(at::cuda::getCurrentDeviceProperties()->maxGridSize[1], ceil_div(sliceSize, (int64_t) (warp_size*UNROLL))),
+            std::min(std::max<int>(1,nElemBefore), at::cuda::getCurrentDeviceProperties()->maxGridSize[2]));
+        dim3 block(warp_size, indices_per_block);
+        AT_DISPATCH_ALL_TYPES_AND_COMPLEX_AND4(kComplexHalf, kHalf, kBool, kBFloat16,
+        expandedValue.scalar_type(), "indexing_backward", [&] {
+          if (UNROLL == 8) {
+            indexing_backward_kernel_opt<scalar_t, 8><<<grid, block, 0, stream>>>(
+              sorted_indices.data_ptr<int64_t>(),
+              orig_indices.data_ptr<int64_t>(),
+              expandedValue.data_ptr<scalar_t>(),
+              src_.data_ptr<scalar_t>(),
+              num_indices,
+              sliceSize,
+              strideBefore,
+              nElemBefore,
+              accumulate);
+          } else if (UNROLL == 4) {
+            indexing_backward_kernel_opt<scalar_t, 4><<<grid, block, 0, stream>>>(
+              sorted_indices.data_ptr<int64_t>(),
+              orig_indices.data_ptr<int64_t>(),
+              expandedValue.data_ptr<scalar_t>(),
+              src_.data_ptr<scalar_t>(),
+              num_indices,
+              sliceSize,
+              strideBefore,
+              nElemBefore,
+              accumulate);
+          } else if (UNROLL == 2) {
+            indexing_backward_kernel_opt<scalar_t, 2><<<grid, block, 0, stream>>>(
+              sorted_indices.data_ptr<int64_t>(),
+              orig_indices.data_ptr<int64_t>(),
+              expandedValue.data_ptr<scalar_t>(),
+              src_.data_ptr<scalar_t>(),
+              num_indices,
+              sliceSize,
+              strideBefore,
+              nElemBefore,
+              accumulate);
+          } else {
+            indexing_backward_kernel_opt<scalar_t, 1><<<grid, block, 0, stream>>>(
+              sorted_indices.data_ptr<int64_t>(),
+              orig_indices.data_ptr<int64_t>(),
+              expandedValue.data_ptr<scalar_t>(),
+              src_.data_ptr<scalar_t>(),
+              num_indices,
+              sliceSize,
+              strideBefore,
+              nElemBefore,
+              accumulate);
+          }
+          C10_CUDA_KERNEL_LAUNCH_CHECK();
+        });
+} else if (is_opt1) {
+        int unroll = 4;
+        if (sliceSize < 192 ) unroll = 2;
+        const int indices_per_block = 1;
+        const int warp_size = at::cuda::warp_size();
+
+        dim3 block(warp_size, indices_per_block);
+        dim3 grid(ceil_div(num_indices, (int64_t) indices_per_block),
+                  std::min<int>(at::cuda::getCurrentDeviceProperties()->maxGridSize[1], ceil_div(sliceSize, (int64_t) (warp_size*unroll))),
+                  std::min(std::max<int>(1,nElemBefore), at::cuda::getCurrentDeviceProperties()->maxGridSize[2]));
+
+        if (unroll == 2) {
+          AT_DISPATCH_ALL_TYPES_AND_COMPLEX_AND4(kComplexHalf, kHalf, kBool, kBFloat16,
+          expandedValue.scalar_type(), "indexing_backward", [&] {
+            indexing_backward_kernel_opt1<scalar_t, 2><<<grid, block, 0, stream>>>(
+              sorted_indices.data_ptr<int64_t>(),
+              orig_indices.data_ptr<int64_t>(),
+              expandedValue.data_ptr<scalar_t>(),
+              src_.data_ptr<scalar_t>(),
+              num_indices,
+              sliceSize,
+              strideBefore,
+              nElemBefore,
+              accumulate);
+            C10_CUDA_KERNEL_LAUNCH_CHECK();
+          });
+        } else if (unroll == 4) {
+          AT_DISPATCH_ALL_TYPES_AND_COMPLEX_AND4(kComplexHalf, kHalf, kBool, kBFloat16,
+          expandedValue.scalar_type(), "indexing_backward", [&] {
+            indexing_backward_kernel_opt1<scalar_t, 4><<<grid, block, 0, stream>>>(
+              sorted_indices.data_ptr<int64_t>(),
+              orig_indices.data_ptr<int64_t>(),
+              expandedValue.data_ptr<scalar_t>(),
+              src_.data_ptr<scalar_t>(),
+              num_indices,
+              sliceSize,
+              strideBefore,
+              nElemBefore,
+              accumulate);
+            C10_CUDA_KERNEL_LAUNCH_CHECK();
+          });
+        } else {
+          assert(0);
+        }
+} else {
+#endif
+
 #ifdef USE_ROCM
       const int UNROLL = 1;
 #else
@@ -588,7 +720,12 @@ void index_put_with_sort_kernel(Tensor & self, const c10::List<std::optional<Ten
           kBool,
           kBFloat16);
       } else {
+        // TODO(): so far we change it to make the activate be same with cuda version, we should optimize this later
+#ifdef USE_HPCC
+        if (sliceSize <= 32) {
+#else
         if (sliceSize <= warp_size) {
+#endif
           AT_DISPATCH_V2(
             expandedValue.scalar_type(),
             "indexing_backward_kernel_small_stride",
@@ -684,6 +821,10 @@ void index_put_with_sort_kernel(Tensor & self, const c10::List<std::optional<Ten
             kBFloat16);
         }
       }
+
+#ifdef USE_HPCC
+      }
+#endif
 
       if (permuted) {
         self.copy_(src_.permute(inversePerm));
@@ -981,7 +1122,55 @@ bool indexShouldBeMajor(cuda::detail::TensorInfo<scalar_t, unsigned int> &info,
   return false;
 }
 
+#if defined(USE_HPCC)
+  #include<sstream>
+  void print_indexing_info(
+    string info,
+    const Tensor& self,
+    int64_t dim,
+    const Tensor& index,
+    const Tensor& source
+  ) {
+      using namespace std;
+      std::ostringstream oss;
+
+      oss << "indexing:" << info << ", ";
+      oss << "self shape(";
+      for (int64_t i = 0; i < self.dim(); ++i)
+         oss << to_string(self.size(i)) << ",";
+      oss << ") stride(";
+      for (int64_t i = 0; i < self.dim(); ++i)
+         oss << to_string(self.stride(i)) << ",";
+      oss << ") dtype:" << c10::str(self.scalar_type()) <<",";
+
+      oss << "index shape(";
+      for (int64_t i = 0; i < index.dim(); ++i)
+         oss << to_string(index.size(i)) << ",";
+      oss << ") stride(";
+      for (int64_t i = 0; i < index.dim(); ++i)
+         oss << to_string(index.stride(i)) << ",";
+      oss << ") dtype:" << c10::str(index.scalar_type()) <<",";
+
+      oss << "source shape(";
+      for (int64_t i = 0; i < source.dim(); ++i)
+         oss << to_string(source.size(i)) << ",";
+      oss << ") stride(";
+      for (int64_t i = 0; i < source.dim(); ++i)
+         oss << to_string(source.stride(i)) << ",";
+      oss << ") dtype:" << c10::str(source.scalar_type()) <<",";
+
+      oss << "dim:" << to_string(dim) << "\n";
+      printf(oss.str().c_str());
+  }
+#endif
+
 void index_add_cuda_impl(const Tensor& self, int64_t dim, const Tensor& index, const Tensor& source, const Scalar& alpha, const Tensor& result) {
+  #if defined(USE_HPCC)
+    bool is_print = at::hpcc::get_hpcc_enable_print_indexing_info();
+    if (C10_UNLIKELY(is_print)) {
+      print_indexing_info("add", self, dim, index, source);
+    }
+  #endif
   if (!result.is_same(self)) {
     result.copy_(self);
   }
@@ -1043,6 +1232,36 @@ void index_add_cuda_impl(const Tensor& self, int64_t dim, const Tensor& index, c
       selfAddDimSize, selfNumel, reduce_add, alpha_value);                  \
   C10_CUDA_KERNEL_LAUNCH_CHECK();
 
+#ifdef USE_HPCC
+#define SMALL_INDEX_WITHOUT_ASSERT(TENSOR_TYPE, INDICES_TYPE, TYPE, SELF_DIM, SOURCE_DIM, IDX_DIM)     \
+  index::indexFuncSmallIndexWithoutAssert<TENSOR_TYPE, INDICES_TYPE, TYPE, SELF_DIM, SOURCE_DIM, IDX_DIM>   \
+    <<<smallIndexGrid, smallIndexBlock, 0, stream>>>(                                   \
+      selfInfo, sourceInfo, indexInfo,                                                  \
+      selfAddDim, sourceAddDim, sliceSize, selfAddDimSize,                              \
+      selfNumel, reduce_add, alpha_value);                                              \
+  C10_CUDA_KERNEL_LAUNCH_CHECK();
+
+#define LARGE_INDEX_WITHOUT_ASSERT(TENSOR_TYPE, INDICES_TYPE, TYPE,                        \
+                    SELF_DIM, SOURCE_DIM, IDX_DIM, IDX_IS_MAJOR)            \
+  index::indexFuncLargeIndexWithoutAssert<TENSOR_TYPE, INDICES_TYPE, TYPE,                      \
+                      SELF_DIM, SOURCE_DIM, IDX_DIM, IDX_IS_MAJOR>          \
+    <<<largeIndexGrid, largeIndexBlock, 0, stream>>>(                       \
+      selfInfo, sourceInfo, indexInfo,                                      \
+      selfAddDim, sourceAddDim, sourceTotalSize,                            \
+      (IDX_IS_MAJOR) ? sliceSize : numIndex,                                \
+      selfAddDimSize, selfNumel, reduce_add, alpha_value);                  \
+  C10_CUDA_KERNEL_LAUNCH_CHECK();
+#endif
+
+#ifdef USE_HPCC
+  const dim3 smallIndexGrid(std::min(ceil_div(sliceSize, (ptrdiff_t)128), (ptrdiff_t)(mpc * 8 * 4)));
+  const dim3 smallIndexBlock(std::min(sliceSize, (ptrdiff_t)128));
+
+  const dim3 largeIndexGrid(std::min(ceil_div(sourceTotalSize, (ptrdiff_t)128), (ptrdiff_t)(mpc * 8 * 4 * 2)));
+  const dim3 largeIndexBlock(std::min(sourceTotalSize, (ptrdiff_t)128));
+
+  bool enable_indexing_with_assert = at::hpcc::get_hpcc_enable_indexing_assert_kernel();
+#else
   uint64_t defaultMaxBlockThreads = getDefaultMaxThreadsPerBlock();
   const dim3 smallIndexGrid(std::min(ceil_div(sliceSize, (uint64_t)128), (uint64_t)(mpc * 8)));
   const dim3 smallIndexBlock(std::min(sliceSize, (uint64_t)128));
@@ -1050,6 +1269,7 @@ void index_add_cuda_impl(const Tensor& self, int64_t dim, const Tensor& index, c
   const dim3 largeIndexGrid(std::min(ceil_div(sourceTotalSize, (uint64_t)128), (uint64_t)(mpc * 8)));
   //On ROCm, std::min -> ::min did not work as expected on when outTotalSize>=2147483648
   dim3 largeIndexBlock( (sourceTotalSize < defaultMaxBlockThreads) ? sourceTotalSize : defaultMaxBlockThreads );
+#endif
 
   if (cuda::detail::canUse32BitIndexMath(result) &&
       cuda::detail::canUse32BitIndexMath(source) &&
@@ -1072,37 +1292,166 @@ void index_add_cuda_impl(const Tensor& self, int64_t dim, const Tensor& index, c
 
         // A reasonable choice for when to have each thread iterate over
         // index to choose
+#ifdef USE_HPCC
+        bool disable_opt_indexing = at::hpcc::get_hpcc_disable_opt_indexing();
         if (numIndex <= 16) {
           if (selfInfo.dims == 1 && sourceInfo.dims == 1 && indContig) {
-            SMALL_INDEX(scalar_t, index_t, unsigned int, 1, 1, -2);
+            if (hpcc_unlikely(enable_indexing_with_assert)) {
+              SMALL_INDEX(scalar_t, index_t, unsigned int, 1, 1, -2);
+            } else {
+              SMALL_INDEX_WITHOUT_ASSERT(scalar_t, index_t, unsigned int, 1, 1, -2);
+            }
           } else if (selfInfo.dims == 2 && sourceInfo.dims == 2 && indContig) {
-            SMALL_INDEX(scalar_t, index_t, unsigned int, 2, 2, -2);
+            if (hpcc_unlikely(enable_indexing_with_assert)) {
+              SMALL_INDEX(scalar_t, index_t, unsigned int, 2, 2, -2);
+            } else {
+              SMALL_INDEX_WITHOUT_ASSERT(scalar_t, index_t, unsigned int, 2, 2, -2);
+            }
           } else if (selfInfo.dims == 3 && sourceInfo.dims == 3 && indContig) {
-            SMALL_INDEX(scalar_t, index_t, unsigned int, 3, 3, -2);
+            if (hpcc_unlikely(enable_indexing_with_assert)) {
+              SMALL_INDEX(scalar_t, index_t, unsigned int, 3, 3, -2);
+            } else {
+              SMALL_INDEX_WITHOUT_ASSERT(scalar_t, index_t, unsigned int, 3, 3, -2);
+            }
           } else {
-            SMALL_INDEX(scalar_t, index_t, unsigned int, -1, -1, -1);
+            if (hpcc_unlikely(enable_indexing_with_assert)) {
+              SMALL_INDEX(scalar_t, index_t, unsigned int, -1, -1, -1);
+            } else {
+              SMALL_INDEX_WITHOUT_ASSERT(scalar_t, index_t, unsigned int, -1, -1, -1);
+            }
           }
         } else {
           const bool indexIsMajor = indexShouldBeMajor(selfInfo, selfAddDim);
+          bool opt_large0 = self_.dim() >= 2 && dim <= (self_.dim() -2 ) && index.dim() == 1 &&
+                             self_.is_contiguous() && source.is_contiguous() && index.is_contiguous() &&
+                             (self_.scalar_type() == ScalarType::BFloat16 || self_.scalar_type() == ScalarType::Half) &&
+                             (self_.scalar_type() == source.scalar_type()) && 
+                             selfInfo.dims == 3 && sourceInfo.dims == 3 && 
+                             indContig && indexIsMajor && sourceTotalSize >= 4096 &&
+                             selfInfo.sizes[0] == sourceInfo.sizes[0] && selfInfo.strides[0] == sourceInfo.strides[0] &&
+                             selfInfo.sizes[1] == sourceInfo.sizes[1] && selfInfo.strides[1] == sourceInfo.strides[1] &&
+                             selfInfo.sizes[2] == sourceInfo.sizes[2] && selfInfo.strides[2] == sourceInfo.strides[2];
 
-          if (selfInfo.dims == 1 && sourceInfo.dims == 1 && indContig) {
-            LARGE_INDEX(scalar_t, index_t, unsigned int, 1, 1, -2, true);
+          bool opt_large1 = self_.dim() == 2 && source.dim() == 2 && index.dim() == 1 &&
+                            self_.is_contiguous() && source.is_contiguous() && index.is_contiguous() &&
+                            dim == 0 && sliceSize % 256 == 0 &&
+                            (self_.scalar_type() == ScalarType::BFloat16 || self_.scalar_type() == ScalarType::Half) && 
+                            (self_.scalar_type() == source.scalar_type()) &&
+                            reinterpret_cast<uint64_t>(selfInfo.data) % 4 == 0 && reinterpret_cast<uint64_t>(sourceInfo.data) % 4 == 0;
+
+          if (hpcc_likely(!disable_opt_indexing) && opt_large0) {
+              dim3 grid(std::min(ceil_div(sourceTotalSize, (ptrdiff_t)128), (ptrdiff_t)(mpc * 8 * 4 * 2)));
+              dim3 block(std::min(sourceTotalSize, (ptrdiff_t)128));
+              index::indexFuncLargeIndex_3_3_true_half<
+                 scalar_t, index_t, unsigned int, 3, 3, -2, true>
+                 <<<grid, block, 0, stream>>>(
+                selfInfo.data, sourceInfo.data, indexInfo.data,
+                selfInfo.sizes[0],     sourceInfo.sizes[0],     indexInfo.sizes[0],
+                selfInfo.sizes[1],     sourceInfo.sizes[1],
+                selfInfo.sizes[2],     sourceInfo.sizes[2],
+                selfInfo.strides[0],   sourceInfo.strides[0],   indexInfo.strides[0],
+                selfInfo.strides[1],   sourceInfo.strides[1],
+                selfInfo.strides[2],   sourceInfo.strides[2],
+                selfInfo.strides[selfAddDim],
+                sourceInfo.strides[sourceAddDim],
+                sourceTotalSize,
+                sliceSize,
+                selfAddDimSize,
+                selfNumel,
+                reduce_add, 
+                alpha_value);
+          } else if(hpcc_likely(!disable_opt_indexing) && opt_large1) {
+            dim3 grid(std::min(ceil_div(sourceTotalSize, (ptrdiff_t)128), (ptrdiff_t)(mpc * 8 * 4 * 2)));
+            dim3 block(std::min(sourceTotalSize, (ptrdiff_t)128));
+            index::indexFuncLargeIndexAdd_2_2_true<scalar_t, index_t, unsigned int, 2, 2, -2, true>
+            <<<grid, block, 0, stream>>>(
+              selfInfo,
+              sourceInfo,
+              indexInfo,
+              selfAddDim,
+              sourceAddDim,
+              sourceTotalSize,
+              sliceSize,
+              selfAddDimSize,
+              selfNumel,
+              reduce_add,
+              alpha_value
+            );
+          } else if (selfInfo.dims == 1 && sourceInfo.dims == 1 && indContig) {
+            if (hpcc_unlikely(enable_indexing_with_assert)) {
+              LARGE_INDEX(scalar_t, index_t, unsigned int, 1, 1, -2, true);
+            } else {
+              LARGE_INDEX_WITHOUT_ASSERT(scalar_t, index_t, unsigned int, 1, 1, -2, true);
+            }
           } else if (selfInfo.dims == 2 && sourceInfo.dims == 2 && indContig) {
             if (indexIsMajor) {
-              LARGE_INDEX(scalar_t, index_t, unsigned int, 2, 2, -2, true);
+              if (hpcc_unlikely(enable_indexing_with_assert)) {
+                LARGE_INDEX(scalar_t, index_t, unsigned int, 2, 2, -2, true);
+              } else {
+                LARGE_INDEX_WITHOUT_ASSERT(scalar_t, index_t, unsigned int, 2, 2, -2, true);
+              }
             } else {
-              LARGE_INDEX(scalar_t, index_t, unsigned int, 2, 2, -2, false);
+              if (hpcc_unlikely(enable_indexing_with_assert)) {
+                LARGE_INDEX(scalar_t, index_t, unsigned int, 2, 2, -2, false);
+              } else {
+                LARGE_INDEX_WITHOUT_ASSERT(scalar_t, index_t, unsigned int, 2, 2, -2, false);
+              }
             }
           } else if (selfInfo.dims == 3 && sourceInfo.dims == 3 && indContig) {
             if (indexIsMajor) {
-              LARGE_INDEX(scalar_t, index_t, unsigned int, 3, 3, -2, true);
+              if (hpcc_unlikely(enable_indexing_with_assert)) {
+                LARGE_INDEX(scalar_t, index_t, unsigned int, 3, 3, -2, true);
+              } else {
+                LARGE_INDEX_WITHOUT_ASSERT(scalar_t, index_t, unsigned int, 3, 3, -2, true);
+              }
             } else {
-              LARGE_INDEX(scalar_t, index_t, unsigned int, 3, 3, -2, false);
+              if (hpcc_unlikely(enable_indexing_with_assert)) {
+                LARGE_INDEX(scalar_t, index_t, unsigned int, 3, 3, -2, false);
+              } else {
+                LARGE_INDEX_WITHOUT_ASSERT(scalar_t, index_t, unsigned int, 3, 3, -2, false);
+              }
             }
           } else {
-            LARGE_INDEX(scalar_t, index_t, unsigned int, -1, -1, -1, true);
+            if (hpcc_unlikely(enable_indexing_with_assert)) {
+              LARGE_INDEX(scalar_t, index_t, unsigned int, -1, -1, -1, true);
+            } else {
+              LARGE_INDEX_WITHOUT_ASSERT(scalar_t, index_t, unsigned int, -1, -1, -1, true);
+            }
           }
+        }  
+#else
+    if (numIndex <= 16) {
+      if (selfInfo.dims == 1 && sourceInfo.dims == 1 && indContig) {
+        SMALL_INDEX(scalar_t, index_t, unsigned int, 1, 1, -2);
+      } else if (selfInfo.dims == 2 && sourceInfo.dims == 2 && indContig) {
+        SMALL_INDEX(scalar_t, index_t, unsigned int, 2, 2, -2);
+      } else if (selfInfo.dims == 3 && sourceInfo.dims == 3 && indContig) {
+        SMALL_INDEX(scalar_t, index_t, unsigned int, 3, 3, -2);
+      } else {
+        SMALL_INDEX(scalar_t, index_t, unsigned int, -1, -1, -1);
+      }
+    } else {
+      const bool indexIsMajor = indexShouldBeMajor(selfInfo, selfAddDim);
+
+      if (selfInfo.dims == 1 && sourceInfo.dims == 1 && indContig) {
+        LARGE_INDEX(scalar_t, index_t, unsigned int, 1, 1, -2, true);
+      } else if (selfInfo.dims == 2 && sourceInfo.dims == 2 && indContig) {
+        if (indexIsMajor) {
+          LARGE_INDEX(scalar_t, index_t, unsigned int, 2, 2, -2, true);
+        } else {
+          LARGE_INDEX(scalar_t, index_t, unsigned int, 2, 2, -2, false);
         }
+      } else if (selfInfo.dims == 3 && sourceInfo.dims == 3 && indContig) {
+        if (indexIsMajor) {
+          LARGE_INDEX(scalar_t, index_t, unsigned int, 3, 3, -2, true);
+        } else {
+          LARGE_INDEX(scalar_t, index_t, unsigned int, 3, 3, -2, false);
+        }
+      } else {
+        LARGE_INDEX(scalar_t, index_t, unsigned int, -1, -1, -1, true);
+      }
+    }
+#endif 
       });
     });
   } else {
@@ -1123,13 +1472,25 @@ void index_add_cuda_impl(const Tensor& self, int64_t dim, const Tensor& index, c
           cuda::detail::getTensorInfo<const index_t, uint64_t>(index);
         indexInfo.collapseDims();
 
+#ifdef USE_HPCC
+        if (hpcc_unlikely(enable_indexing_with_assert)) {
+          LARGE_INDEX(scalar_t, index_t, uint64_t, -1, -1, -1, true);
+        } else {
+          LARGE_INDEX_WITHOUT_ASSERT(scalar_t, index_t, uint64_t, -1, -1, -1, true);
+        }
+#else
         LARGE_INDEX(scalar_t, index_t, uint64_t, -1, -1, -1, true);
+#endif
       });
     });
   }
 
 #undef SMALL_INDEX
 #undef LARGE_INDEX
+#ifdef USE_HPCC
+  #undef SMALL_INDEX_WITHOUT_ASSERT
+  #undef LARGE_INDEX_WITHOUT_ASSERT
+#endif
 }
 
 template <typename func_t>
@@ -1142,6 +1503,14 @@ void index_reduce_func_cuda_impl(
   const ReductionType& reduce,
   const func_t& reduce_func,
   const Tensor& result) {
+
+  #if defined(USE_HPCC)
+    bool is_print = at::hpcc::get_hpcc_enable_print_indexing_info();
+    if (C10_UNLIKELY(is_print)) {
+      print_indexing_info("reduce", self, dim, index, source);
+    }
+  #endif
+
   globalContext().alertNotDeterministic("index_reduce_cuda");
 
   if (!result.is_same(self)) result.copy_(self);
@@ -1218,6 +1587,36 @@ void index_reduce_func_cuda_impl(
       selfReduceDimSize, selfNumel, reduce_func, alpha_value);                           \
   C10_CUDA_KERNEL_LAUNCH_CHECK();
 
+#ifdef USE_HPCC
+#define SMALL_INDEX_WITHOUT_ASSERT(TENSOR_TYPE, INDICES_TYPE, TYPE, SELF_DIM, SOURCE_DIM, IDX_DIM)                  \
+  index::indexFuncSmallIndexWithoutAssert<TENSOR_TYPE, INDICES_TYPE, TYPE, SELF_DIM, SOURCE_DIM, IDX_DIM>                \
+    <<<smallIndexGrid, smallIndexBlock, 0, stream>>>(                                                \
+      selfInfo, sourceInfo, indexInfo,                                                               \
+      selfReduceDim, sourceReduceDim, sliceSize, selfReduceDimSize,                                  \
+      selfNumel, reduce_func, alpha_value);                                                          \
+  C10_CUDA_KERNEL_LAUNCH_CHECK();
+
+#define LARGE_INDEX_WITHOUT_ASSERT(TENSOR_TYPE, INDICES_TYPE, TYPE,                                     \
+                    SELF_DIM, SOURCE_DIM, IDX_DIM, IDX_IS_MAJOR)                         \
+  index::indexFuncLargeIndexWithoutAssert<TENSOR_TYPE, INDICES_TYPE, TYPE,                                   \
+                     SELF_DIM, SOURCE_DIM, IDX_DIM, IDX_IS_MAJOR>                        \
+    <<<largeIndexGrid, largeIndexBlock, 0, stream>>>(                                    \
+      selfInfo, sourceInfo, indexInfo,                                                   \
+      selfReduceDim, sourceReduceDim, sourceTotalSize,                                   \
+      (IDX_IS_MAJOR) ? sliceSize : numIndex,                                             \
+      selfReduceDimSize, selfNumel, reduce_func, alpha_value);                           \
+  C10_CUDA_KERNEL_LAUNCH_CHECK();
+#endif
+
+#ifdef USE_HPCC
+  dim3 smallIndexGrid(std::min(ceil_div(sliceSize, (ptrdiff_t)128), (ptrdiff_t)(mpc * 8 * 4)));
+  dim3 smallIndexBlock(std::min(sliceSize, (ptrdiff_t)128));
+
+  dim3 largeIndexGrid(std::min(ceil_div(sourceTotalSize, (ptrdiff_t)128), (ptrdiff_t)(mpc * 8 * 4 * 2)));
+  dim3 largeIndexBlock(std::min(sourceTotalSize, (ptrdiff_t)128));
+
+  bool enable_indexing_with_assert = at::hpcc::get_hpcc_enable_indexing_assert_kernel();
+#else
   uint64_t defaultMaxBlockThreads = getDefaultMaxThreadsPerBlock();
   dim3 smallIndexGrid(std::min(ceil_div(sliceSize, (uint64_t)128), (uint64_t)(mpc * 8)));
   dim3 smallIndexBlock(std::min(sliceSize, (uint64_t)128));
@@ -1225,6 +1624,7 @@ void index_reduce_func_cuda_impl(
   dim3 largeIndexGrid(std::min(ceil_div(sourceTotalSize, (uint64_t)128), (uint64_t)(mpc * 8)));
   //On ROCm, std::min -> ::min did not work as expected on when outTotalSize>=2147483648
   dim3 largeIndexBlock( (sourceTotalSize < defaultMaxBlockThreads) ? sourceTotalSize : defaultMaxBlockThreads );
+#endif
 
   if (cuda::detail::canUse32BitIndexMath(result) &&
       cuda::detail::canUse32BitIndexMath(source) &&
@@ -1247,6 +1647,79 @@ void index_reduce_func_cuda_impl(
 
         // A reasonable choice for when to have each thread iterate over
         // index to choose
+#ifdef USE_HPCC
+        if (numIndex <= 16) {
+          if (selfInfo.dims == 1 && sourceInfo.dims == 1 && indContig) {
+            if (hpcc_unlikely(enable_indexing_with_assert)) {
+              SMALL_INDEX(scalar_t, index_t, unsigned int, 1, 1, -2);
+            } else {
+              SMALL_INDEX_WITHOUT_ASSERT(scalar_t, index_t, unsigned int, 1, 1, -2);
+            }
+          } else if (selfInfo.dims == 2 && sourceInfo.dims == 2 && indContig) {
+            if (hpcc_unlikely(enable_indexing_with_assert)) {
+              SMALL_INDEX(scalar_t, index_t, unsigned int, 2, 2, -2);
+            } else {
+              SMALL_INDEX_WITHOUT_ASSERT(scalar_t, index_t, unsigned int, 2, 2, -2);
+            }
+          } else if (selfInfo.dims == 3 && sourceInfo.dims == 3 && indContig) {
+            if (hpcc_unlikely(enable_indexing_with_assert)) {
+              SMALL_INDEX(scalar_t, index_t, unsigned int, 3, 3, -2);
+            } else {
+              SMALL_INDEX_WITHOUT_ASSERT(scalar_t, index_t, unsigned int, 3, 3, -2);
+            }
+          } else {
+            if (hpcc_unlikely(enable_indexing_with_assert)) {
+              SMALL_INDEX(scalar_t, index_t, unsigned int, -1, -1, -1);
+            } else {
+              SMALL_INDEX_WITHOUT_ASSERT(scalar_t, index_t, unsigned int, -1, -1, -1);
+            }
+          }
+        } else {
+          bool indexIsMajor = indexShouldBeMajor(selfInfo, selfReduceDim);
+
+          if (selfInfo.dims == 1 && sourceInfo.dims == 1 && indContig) {
+            if (hpcc_unlikely(enable_indexing_with_assert)) {
+              LARGE_INDEX(scalar_t, index_t, unsigned int, 1, 1, -2, true);
+            } else {
+              LARGE_INDEX_WITHOUT_ASSERT(scalar_t, index_t, unsigned int, 1, 1, -2, true);
+            }
+          } else if (selfInfo.dims == 2 && sourceInfo.dims == 2 && indContig) {
+            if (indexIsMajor) {
+              if (hpcc_unlikely(enable_indexing_with_assert)) {
+                LARGE_INDEX(scalar_t, index_t, unsigned int, 2, 2, -2, true);
+              } else {
+                LARGE_INDEX_WITHOUT_ASSERT(scalar_t, index_t, unsigned int, 2, 2, -2, true);
+              }
+            } else {
+              if (hpcc_unlikely(enable_indexing_with_assert)) {
+                LARGE_INDEX(scalar_t, index_t, unsigned int, 2, 2, -2, false);
+              } else {
+                LARGE_INDEX_WITHOUT_ASSERT(scalar_t, index_t, unsigned int, 2, 2, -2, false);
+              }
+            }
+          } else if (selfInfo.dims == 3 && sourceInfo.dims == 3 && indContig) {
+            if (indexIsMajor) {
+              if (hpcc_unlikely(enable_indexing_with_assert)) {
+                LARGE_INDEX(scalar_t, index_t, unsigned int, 3, 3, -2, true);
+              } else {
+                LARGE_INDEX_WITHOUT_ASSERT(scalar_t, index_t, unsigned int, 3, 3, -2, true);
+              }
+            } else {
+              if (hpcc_unlikely(enable_indexing_with_assert)) {
+                LARGE_INDEX(scalar_t, index_t, unsigned int, 3, 3, -2, false);
+              } else {
+                LARGE_INDEX_WITHOUT_ASSERT(scalar_t, index_t, unsigned int, 3, 3, -2, false);
+              }
+            }
+          } else {
+            if (hpcc_unlikely(enable_indexing_with_assert)) {
+              LARGE_INDEX(scalar_t, index_t, unsigned int, -1, -1, -1, true);
+            } else {
+              LARGE_INDEX_WITHOUT_ASSERT(scalar_t, index_t, unsigned int, -1, -1, -1, true);
+            }
+          }
+        }
+#else     
         if (numIndex <= 16) {
           if (selfInfo.dims == 1 && sourceInfo.dims == 1 && indContig) {
             SMALL_INDEX(scalar_t, index_t, unsigned int, 1, 1, -2);
@@ -1278,6 +1751,7 @@ void index_reduce_func_cuda_impl(
             LARGE_INDEX(scalar_t, index_t, unsigned int, -1, -1, -1, true);
           }
         }
+#endif
       });
     });
   } else {
@@ -1297,14 +1771,25 @@ void index_reduce_func_cuda_impl(
         cuda::detail::TensorInfo<const index_t, uint64_t> indexInfo =
           cuda::detail::getTensorInfo<const index_t, uint64_t>(index);
         indexInfo.collapseDims();
-
+#ifdef USE_HPCC
+        if (hpcc_unlikely(enable_indexing_with_assert)) {
+          LARGE_INDEX(scalar_t, index_t, uint64_t, -1, -1, -1, true);
+        } else {
+          LARGE_INDEX_WITHOUT_ASSERT(scalar_t, index_t, uint64_t, -1, -1, -1, true);
+        }
+#else
         LARGE_INDEX(scalar_t, index_t, uint64_t, -1, -1, -1, true);
+#endif
       });
     });
   }
 
 #undef SMALL_INDEX
 #undef LARGE_INDEX
+#ifdef USE_HPCC
+  #undef SMALL_INDEX_WITHOUT_ASSERT
+  #undef LARGE_INDEX_WITHOUT_ASSERT
+#endif
 }
 
 TORCH_IMPL_FUNC(index_add_cuda_out)
@@ -1516,6 +2001,35 @@ void index_select_out_cuda_impl(
       selfSelectDimSize);                                                      \
   C10_CUDA_KERNEL_LAUNCH_CHECK();
 
+#ifdef USE_HPCC
+#define SMALL_INDEX_WITHOUT_ASSERT(TENSOR_TYPE, INDICES_TYPE, TYPE, DST_DIM, SRC_DIM, IDX_DIM)       \
+  index::indexSelectSmallIndexWithoutAssert<TENSOR_TYPE, INDICES_TYPE, TYPE, DST_DIM, SRC_DIM, IDX_DIM>     \
+    <<<smallIndexGrid, smallIndexBlock, 0, stream>>>(                                                \
+      outInfo, selfInfo, indicesInfo,                                                                \
+      outSelectDim, selfSelectDim, static_cast<TYPE>(sliceSize),                                     \
+      selfSelectDimSize);                                                                            \
+  C10_CUDA_KERNEL_LAUNCH_CHECK();
+
+#define LARGE_INDEX_WITHOUT_ASSERT(TENSOR_TYPE, INDICES_TYPE, TYPE,            \
+                    DST_DIM, SRC_DIM, IDX_DIM, IDX_IS_MAJOR)                   \
+  index::indexSelectLargeIndexWithoutAssert<TENSOR_TYPE, INDICES_TYPE, TYPE,          \
+                        DST_DIM, SRC_DIM, IDX_DIM, IDX_IS_MAJOR>               \
+    <<<largeIndexGrid, largeIndexBlock, 0, stream>>>(                          \
+      outInfo, selfInfo, indicesInfo,                                          \
+      outSelectDim, selfSelectDim, static_cast<TYPE>(outTotalSize),            \
+      static_cast<TYPE>((IDX_IS_MAJOR) ? sliceSize : numIndices),              \
+      selfSelectDimSize);                                                      \
+  C10_CUDA_KERNEL_LAUNCH_CHECK();
+#endif
+
+#ifdef USE_HPCC
+  dim3 smallIndexGrid(std::min(ceil_div(sliceSize, (ptrdiff_t)128), (ptrdiff_t)(mpc * 8 * 4)));
+  dim3 smallIndexBlock(std::min(sliceSize, (ptrdiff_t)128));
+
+  dim3 largeIndexGrid(std::min(ceil_div(outTotalSize, (ptrdiff_t)128), (ptrdiff_t)(mpc * 8 * 4 * 2)));
+  dim3 largeIndexBlock(std::min(outTotalSize, (ptrdiff_t)128));
+  bool enable_indexing_with_assert = at::hpcc::get_hpcc_enable_indexing_assert_kernel();
+#else
   uint64_t defaultMaxBlockThreads = getDefaultMaxThreadsPerBlock();
   dim3 smallIndexGrid(std::min(ceil_div(sliceSize, defaultMaxBlockThreads), (uint64_t) (mpc * 8)));
   dim3 smallIndexBlock(std::min(sliceSize, defaultMaxBlockThreads));
@@ -1525,7 +2039,7 @@ void index_select_out_cuda_impl(
   // 1: ptrdiff_t was used but it is signed int,  outTotalSize of 2147483648 can cause overflow
   // 2: On ROCm, std::min -> ::min did not work as expected on when outTotalSize>=2147483648
   dim3 largeIndexBlock( (outTotalSize < defaultMaxBlockThreads) ? outTotalSize : defaultMaxBlockThreads );
-
+#endif
   if (cuda::detail::canUse32BitIndexMath(out) &&
       cuda::detail::canUse32BitIndexMath(self) &&
       cuda::detail::canUse32BitIndexMath(index)) {
@@ -1541,8 +2055,81 @@ void index_select_out_cuda_impl(
       auto indicesInfo = tensorInfoLegacyIfScalar(cuda::detail::getTensorInfo<const index_t, unsigned int>(index));
       indicesInfo.collapseDims();
 
+#ifdef USE_HPCC
       // A reasonable choice for when to have each thread iterate over
       // indices to choose
+      if (numIndices <= 16) {
+        if (outInfo.dims == 1 && selfInfo.dims == 1 && indContig) {
+          if (hpcc_unlikely(enable_indexing_with_assert)) {
+            SMALL_INDEX(scalar_t, index_t, unsigned int, 1, 1, -2);
+          } else {
+            SMALL_INDEX_WITHOUT_ASSERT(scalar_t, index_t, unsigned int, 1, 1, -2);
+          }
+        } else if (outInfo.dims == 2 && selfInfo.dims == 2 && indContig) {
+          if (hpcc_unlikely(enable_indexing_with_assert)) {
+            SMALL_INDEX(scalar_t, index_t, unsigned int, 2, 2, -2);
+          } else {
+            SMALL_INDEX_WITHOUT_ASSERT(scalar_t, index_t, unsigned int, 2, 2, -2);
+          }
+        } else if (outInfo.dims == 3 && selfInfo.dims == 3 && indContig) {
+          if (hpcc_unlikely(enable_indexing_with_assert)) {
+            SMALL_INDEX(scalar_t, index_t, unsigned int, 3, 3, -2);
+          } else {
+            SMALL_INDEX_WITHOUT_ASSERT(scalar_t, index_t, unsigned int, 3, 3, -2);
+          }
+        } else {
+          if (hpcc_unlikely(enable_indexing_with_assert)) {
+            SMALL_INDEX(scalar_t, index_t, unsigned int, -1, -1, -1);
+          } else {
+            SMALL_INDEX_WITHOUT_ASSERT(scalar_t, index_t, unsigned int, -1, -1, -1);
+          }
+        }
+      } else {
+        bool indexIsMajor = indexShouldBeMajor(outInfo, outSelectDim);
+
+        if (outInfo.dims == 1 && selfInfo.dims == 1 && indContig) {
+          if (hpcc_unlikely(enable_indexing_with_assert)) {
+            LARGE_INDEX(scalar_t, index_t, unsigned int, 1, 1, -2, true);
+          } else {
+            LARGE_INDEX_WITHOUT_ASSERT(scalar_t, index_t, unsigned int, 1, 1, -2, true);
+          }
+        } else if (outInfo.dims == 2 && selfInfo.dims == 2 && indContig) {
+          if (indexIsMajor) {
+            if (hpcc_unlikely(enable_indexing_with_assert)) {
+              LARGE_INDEX(scalar_t, index_t, unsigned int, 2, 2, -2, true);
+            } else {
+              LARGE_INDEX_WITHOUT_ASSERT(scalar_t, index_t, unsigned int, 2, 2, -2, true);
+            }
+          } else {
+            if (hpcc_unlikely(enable_indexing_with_assert)) {
+              LARGE_INDEX(scalar_t, index_t, unsigned int, 2, 2, -2, false);
+            } else {
+              LARGE_INDEX_WITHOUT_ASSERT(scalar_t, index_t, unsigned int, 2, 2, -2, false);
+            }
+          }
+        } else if (outInfo.dims == 3 && selfInfo.dims == 3 && indContig) {
+          if (indexIsMajor) {
+            if (hpcc_unlikely(enable_indexing_with_assert)) {
+              LARGE_INDEX(scalar_t, index_t, unsigned int, 3, 3, -2, true);
+            } else {
+              LARGE_INDEX_WITHOUT_ASSERT(scalar_t, index_t, unsigned int, 3, 3, -2, true);
+            }
+          } else {
+            if (hpcc_unlikely(enable_indexing_with_assert)) {
+              LARGE_INDEX(scalar_t, index_t, unsigned int, 3, 3, -2, false);
+            } else {
+              LARGE_INDEX_WITHOUT_ASSERT(scalar_t, index_t, unsigned int, 3, 3, -2, false);
+            }
+          }
+        } else {
+          if (hpcc_unlikely(enable_indexing_with_assert)) {
+            LARGE_INDEX(scalar_t, index_t, unsigned int, -1, -1, -1, true);
+          } else {
+            LARGE_INDEX_WITHOUT_ASSERT(scalar_t, index_t, unsigned int, -1, -1, -1, true);
+          }
+        }
+      }
+#else
       if (numIndices <= 16) {
         if (outInfo.dims == 1 && selfInfo.dims == 1 && indContig) {
           SMALL_INDEX(scalar_t, index_t, unsigned int, 1, 1, -2);
@@ -1574,6 +2161,7 @@ void index_select_out_cuda_impl(
           LARGE_INDEX(scalar_t, index_t, unsigned int, -1, -1, -1, true);
         }
       }
+#endif
     });
   } else {
     auto outInfo = tensorInfoLegacyIfScalar(cuda::detail::getTensorInfo<scalar_t, uint64_t>(out));
@@ -1586,12 +2174,23 @@ void index_select_out_cuda_impl(
     AT_DISPATCH_INDEX_TYPES(index.scalar_type(), "index_select_out_cuda_impl", [&] () {
       auto indicesInfo = tensorInfoLegacyIfScalar(cuda::detail::getTensorInfo<const index_t, uint64_t>(index));
       indicesInfo.collapseDims();
-
+#ifdef USE_HPCC
+      if (hpcc_unlikely(enable_indexing_with_assert)) {
+        LARGE_INDEX(scalar_t, index_t, uint64_t, -1, -1, -1, true);
+      } else {
+        LARGE_INDEX_WITHOUT_ASSERT(scalar_t, index_t, uint64_t, -1, -1, -1, true);
+      }
+#else
       LARGE_INDEX(scalar_t, index_t, uint64_t, -1, -1, -1, true);
+#endif
     });
   }
 #undef SMALL_INDEX
 #undef LARGE_INDEX
+#ifdef USE_HPCC
+#undef SMALL_INDEX_WITHOUT_ASSERT
+#undef LARGE_INDEX_WITHOUT_ASSERT
+#endif
 }
 } // anonymous namespace
 
@@ -1656,10 +2255,20 @@ Tensor index_select_quantized_cuda(const Tensor& self, int64_t dim, const Tensor
 namespace {
 
 void masked_fill_kernel(TensorIterator& iter, const Scalar& value) {
-  AT_DISPATCH_ALL_TYPES_AND_COMPLEX_AND4(
+  AT_DISPATCH_ALL_TYPES_AND_COMPLEX_AND4_OPT_TYPE(
       kBool, kHalf, kBFloat16, kComplexHalf, iter.common_dtype(), "masked_fill_", [&]() {
         const auto value_ = value.to<scalar_t>();
         gpu_kernel(
+            iter, [value_] GPU_LAMBDA(scalar_t self, bool mask) -> scalar_t {
+              if (mask) {
+                return value_;
+              }
+              return self;
+            });
+      },
+      [&]() {
+        const auto value_ = value.to<scalar_t>();
+        gpu_kernel_hpcc_arity2(
             iter, [value_] GPU_LAMBDA(scalar_t self, bool mask) -> scalar_t {
               if (mask) {
                 return value_;

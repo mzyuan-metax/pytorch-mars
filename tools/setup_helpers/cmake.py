@@ -23,12 +23,13 @@ def _mkdir_p(d: str) -> None:
         raise RuntimeError(
             f"Failed to create folder {os.path.abspath(d)}: {e.strerror}"
         ) from e
-
+# USE_HPCC
+USE_HPCC = True if os.getenv('HPCC_PATH') else False  
 
 # Ninja
 # Use ninja if it is on the PATH. Previous version of PyTorch required the
 # ninja python package, but we no longer use it, so we do not have to import it
-USE_NINJA = not check_negative_env_flag("USE_NINJA") and which("ninja") is not None
+USE_NINJA = not check_negative_env_flag("USE_NINJA") and which("ninja") is not None and not USE_HPCC
 if "CMAKE_GENERATOR" in os.environ:
     USE_NINJA = os.environ["CMAKE_GENERATOR"].lower() == "ninja"
 
@@ -75,6 +76,8 @@ class CMake:
                 cmake_command = "cmake3"
             else:
                 cmake_command = "cmake"
+        if USE_HPCC:
+            cmake_command = "cmake_hpcc"
         return cmake_command
 
     @staticmethod
@@ -305,7 +308,12 @@ class CMake:
             )
             sys.exit(1)
         build_options.update(cmake__options)
-
+        if USE_HPCC:
+            build_options.update(
+                {
+                    "USE_HPCC": "ON",
+                }
+            )
         CMake.defines(
             args,
             Python_EXECUTABLE=sys.executable,

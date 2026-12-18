@@ -845,29 +845,32 @@ void all2all_single_equal_split(
   const auto* sendbuff = reinterpret_cast<const char*>(input.const_data_ptr());
   auto* recvbuff = reinterpret_cast<char*>(output.data_ptr());
   auto comm = to_nccl_comm(_comm);
-#if defined(USE_ROCM) || defined(NCCL_ALLTOALL_SUPPORTED)
+#if defined(USE_ROCM) || defined(NCCL_ALLTOALL_SUPPORTED) || defined(USE_HPCC)
   // NCCL_ALLTOALL_SUPPORTED is used so NCCL can differentiate send/recv
   // operations issued as a part of the collective (e.g. alltoall) vs those
   // inside traditional p2p operations.
-  NCCL_CHECK(ncclAllToAll(sendbuff, recvbuff, count, type, comm, stream));
-#else
-  int numranks = 0;
-  NCCL_CHECK(ncclCommCount(comm, &numranks));
-  NCCL_CHECK(ncclGroupStart());
-  for (const auto r : c10::irange(numranks)) {
-    if (_nccl_should_send_recv(count)) {
-      NCCL_CHECK(
-          ncclSend(sendbuff + r * rankdiff, count, type, r, comm, stream));
-      NCCL_CHECK(
-          ncclRecv(recvbuff + r * rankdiff, count, type, r, comm, stream));
+  if (!at::hpcc::get_hpcc_disable_alltoall_opt()) {
+    NCCL_CHECK(ncclAllToAll(sendbuff, recvbuff, count, type, comm, stream));
+  } else
+#endif
+  {
+    int numranks = 0;
+    NCCL_CHECK(ncclCommCount(comm, &numranks));
+    NCCL_CHECK(ncclGroupStart());
+    for (const auto r : c10::irange(numranks)) {
+      if (_nccl_should_send_recv(count)) {
+        NCCL_CHECK(
+            ncclSend(sendbuff + r * rankdiff, count, type, r, comm, stream));
+        NCCL_CHECK(
+            ncclRecv(recvbuff + r * rankdiff, count, type, r, comm, stream));
+      }
     }
-  }
 #ifndef NCCL_HAS_COMM_NONBLOCKING
-  NCCL_CHECK(ncclGroupEnd());
+    NCCL_CHECK(ncclGroupEnd());
 #else
-  NCCL_CHECK_TIMEOUT(ncclGroupEnd(), _comm);
+    NCCL_CHECK_TIMEOUT(ncclGroupEnd(), _comm);
 #endif
-#endif
+  }
 #else
   TORCH_CHECK(false, "all2all is only supported for NCCL lib version >= 2.7.0");
 #endif
@@ -894,50 +897,53 @@ void all2all_single_unequal_split(
 
   auto type = to_nccl_data_type(_type);
   auto comm = to_nccl_comm(_comm);
-#if defined(USE_ROCM) || defined(NCCL_ALLTOALLV_SUPPORTED)
+#if defined(USE_ROCM) || defined(NCCL_ALLTOALLV_SUPPORTED) || defined(USE_HPCC)
   // NCCL_ALLTOALLV_SUPPORTED is used so NCCL can differentiate send/recv
   // operations issued as a part of the collective (e.g. alltoallv) vs those
   // inside traditional p2p operations.
-  NCCL_CHECK(ncclAllToAllv(
-      sendbuff,
-      sendcounts,
-      senddispls,
-      recvbuff,
-      recvcounts,
-      recvdispls,
-      type,
-      comm,
-      stream.stream()));
-#else
-  int numranks = 0;
-  NCCL_CHECK(ncclCommCount(comm, &numranks));
-  NCCL_CHECK(ncclGroupStart());
-  for (const auto r : c10::irange(numranks)) {
-    if (_nccl_should_send_recv(sendcounts[r])) {
-      NCCL_CHECK(ncclSend(
-          ((char*)sendbuff) + senddispls[r] * size,
-          sendcounts[r],
-          type,
-          r,
-          comm,
-          stream));
+  if (!at::hpcc::get_hpcc_disable_alltoall_opt()) {
+    NCCL_CHECK(ncclAllToAllv(
+        sendbuff,
+        sendcounts,
+        senddispls,
+        recvbuff,
+        recvcounts,
+        recvdispls,
+        type,
+        comm,
+        stream.stream()));
+  } else
+#endif
+  {
+    int numranks = 0;
+    NCCL_CHECK(ncclCommCount(comm, &numranks));
+    NCCL_CHECK(ncclGroupStart());
+    for (const auto r : c10::irange(numranks)) {
+      if (_nccl_should_send_recv(sendcounts[r])) {
+        NCCL_CHECK(ncclSend(
+            ((char*)sendbuff) + senddispls[r] * size,
+            sendcounts[r],
+            type,
+            r,
+            comm,
+            stream));
+      }
+      if (_nccl_should_send_recv(recvcounts[r])) {
+        NCCL_CHECK(ncclRecv(
+            ((char*)recvbuff) + recvdispls[r] * size,
+            recvcounts[r],
+            type,
+            r,
+            comm,
+            stream));
+      }
     }
-    if (_nccl_should_send_recv(recvcounts[r])) {
-      NCCL_CHECK(ncclRecv(
-          ((char*)recvbuff) + recvdispls[r] * size,
-          recvcounts[r],
-          type,
-          r,
-          comm,
-          stream));
-    }
-  }
 #ifndef NCCL_HAS_COMM_NONBLOCKING
-  NCCL_CHECK(ncclGroupEnd());
+    NCCL_CHECK(ncclGroupEnd());
 #else
-  NCCL_CHECK_TIMEOUT(ncclGroupEnd(), _comm);
+    NCCL_CHECK_TIMEOUT(ncclGroupEnd(), _comm);
 #endif
-#endif
+  }
 #else
   TORCH_CHECK(false, "all2all is only supported for NCCL lib version >= 2.7.0");
 #endif
@@ -956,6 +962,40 @@ void all2all(
     ((NCCL_MAJOR > 2) || ((NCCL_MAJOR == 2) && (NCCL_MINOR >= 7)))
   using namespace torch::cuda::nccl::detail;
   auto comm = to_nccl_comm(_comm);
+
+#if defined(USE_HPCC) && !defined(NCCL_ALLTOALLV_SUPPORTED)
+  // Mars HPCC fast path: use the list-based alltoall collective when the
+  // stock NCCL alltoallv collective is not available.
+  if (!at::hpcc::get_hpcc_disable_alltoall_opt()) {
+    std::vector<void*> input_ptr_list;
+    std::vector<void*> output_ptr_list;
+    std::vector<size_t> input_count_list;
+    std::vector<size_t> output_count_list;
+    for (const auto r : c10::irange(outputTensors.size())) {
+      at::Tensor& input = inputTensors[r];
+      at::Tensor& output = outputTensors[r];
+      auto* sendbuff = reinterpret_cast<void*>(input.data_ptr());
+      input_ptr_list.push_back(sendbuff);
+      input_count_list.push_back(input.numel());
+      auto* recvbuff = reinterpret_cast<void*>(output.data_ptr());
+      output_ptr_list.push_back(recvbuff);
+      output_count_list.push_back(output.numel());
+    }
+    if (output_ptr_list.size() > 0) {
+      auto inptr = reinterpret_cast<void**>(&input_ptr_list[0]);
+      auto outptr = reinterpret_cast<void**>(&output_ptr_list[0]);
+      NCCL_CHECK(ncclAllToAlld(
+          (const void**)inptr,
+          &input_count_list[0],
+          outptr,
+          &output_count_list[0],
+          to_nccl_data_type(inputTensors[0]),
+          comm,
+          stream));
+    }
+    return;
+  }
+#endif
 
 #ifdef NCCL_ALLTOALLV_SUPPORTED
   // NCCL_ALLTOALLV_SUPPORTED is used so NCCL can differentiate send/recv

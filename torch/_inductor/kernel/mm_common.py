@@ -15,6 +15,8 @@ from ..codegen.wrapper import PythonWrapperCodegen
 from ..ir import Layout
 from ..runtime.runtime_utils import next_power_of_2
 from ..utils import ceildiv as cdiv, get_backend_num_stages
+from torch._utils_internal import USE_HPCC
+import os
 
 
 log = logging.getLogger(__name__)
@@ -370,6 +372,18 @@ if torch.version.hip and torch.cuda.is_available():
     int8_platform_configs = build_rocm_gemm_configs(int8_platform_configs)
     mixed_mm_platform_configs = build_rocm_gemm_configs(mixed_mm_platform_configs)
     scaled_mm_platform_configs = build_rocm_gemm_configs(scaled_mm_platform_configs)
+
+# TODO(HPCC):
+if USE_HPCC:
+    # "BLOCK_M", "BLOCK_N", "BLOCK_K", "num_stages", "num_warps"
+    #  hpcc trition config(temporary solution with an extension, not guaranteed for performance)
+    if os.getenv("TORCH_INDUCTOR_ENABLE_TRITON_MM", False):
+        mm_platform_configs = (
+            (32, 32, 16, 1, 2),
+            (128, 128, 16, 2, 8)
+        )
+    else:
+        mm_platform_configs = tuple()
 
 mm_configs = functools.partial(
     filtered_configs,

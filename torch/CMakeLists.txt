@@ -131,6 +131,10 @@ if(USE_CUDA)
     list(APPEND TORCH_PYTHON_SRCS ${GENERATED_THNN_CXX_CUDA})
 
     list(APPEND TORCH_PYTHON_COMPILE_DEFINITIONS USE_CUDA)
+    if(USE_HPCC)
+      list(APPEND TORCH_PYTHON_COMPILE_DEFINITIONS USE_HPCC)
+      list(APPEND TORCH_PYTHON_COMPILE_DEFINITIONS NV_ARCH_A100)
+    endif()
     if(USE_CUDNN)
         list(APPEND TORCH_PYTHON_LINK_LIBRARIES torch::cudnn)
         list(APPEND TORCH_PYTHON_COMPILE_DEFINITIONS USE_CUDNN)
@@ -488,6 +492,10 @@ if(NOT ${CMAKE_SYSTEM_NAME} MATCHES "Darwin")
           ${TORCH_SRC_DIR}/csrc/jit/backends/nnapi/nnapi_backend_lib.cpp
           ${TORCH_SRC_DIR}/csrc/jit/backends/nnapi/nnapi_backend_preprocess.cpp
           )
+  if(USE_HPCC)
+    target_compile_options(nnapi_backend PRIVATE "-DUSE_HPCC")
+    target_compile_options(nnapi_backend PRIVATE "-DNV_ARCH_A100")
+  endif()
   # Pybind11 requires explicit linking of the torch_python library
   if(BUILD_LIBTORCHLESS)
     target_link_libraries(nnapi_backend PRIVATE ${TORCH_LIB} torch_python pybind::pybind11)

@@ -258,6 +258,16 @@ inline at::ScalarType scalar_type(at::ScalarType s) {
       AT_DISPATCH_CASE_FLOATING_TYPES_AND2(    \
           SCALARTYPE1, SCALARTYPE2, __VA_ARGS__))
 
+#define AT_DISPATCH_FLOATING_TYPES_AND2_DOUBLE_SPECIAL(       \
+    SCALARTYPE1, SCALARTYPE2, TYPE, NAME, NORMAL_FUNC, DOUBLE_FUNC) \
+  AT_DISPATCH_SWITCH(                          \
+      TYPE,                                    \
+      NAME,                                    \
+      AT_DISPATCH_CASE(at::ScalarType::Float, NORMAL_FUNC)   \
+      AT_DISPATCH_CASE(at::ScalarType::Double, DOUBLE_FUNC)   \
+      AT_DISPATCH_CASE(SCALARTYPE1, NORMAL_FUNC)             \
+      AT_DISPATCH_CASE(SCALARTYPE2, NORMAL_FUNC))
+
 #define AT_DISPATCH_CASE_FLOATING_TYPES_AND3(   \
     SCALARTYPE1, SCALARTYPE2, SCALARTYPE3, ...) \
   AT_DISPATCH_CASE_FLOATING_TYPES(__VA_ARGS__)  \
@@ -366,6 +376,18 @@ inline at::ScalarType scalar_type(at::ScalarType s) {
       NAME,                                             \
       AT_DISPATCH_CASE_FLOATING_AND_COMPLEX_TYPES_AND2( \
           SCALARTYPE1, SCALARTYPE2, __VA_ARGS__))
+
+#define AT_DISPATCH_FLOATING_AND_COMPLEX_TYPES_AND2_FLOAT_AND_HALF_SPECIAL(    \
+    SCALARTYPE1, SCALARTYPE2, TYPE, NAME, OPT_FUNC, NORMAL_FUNC)          \
+  AT_DISPATCH_SWITCH(                                   \
+      TYPE,                                             \
+      NAME,                                             \
+      AT_DISPATCH_CASE(at::ScalarType::ComplexDouble, NORMAL_FUNC) \
+      AT_DISPATCH_CASE(at::ScalarType::ComplexFloat, NORMAL_FUNC) \
+      AT_DISPATCH_CASE(at::ScalarType::Float, OPT_FUNC)   \
+      AT_DISPATCH_CASE(at::ScalarType::Double, NORMAL_FUNC)   \
+      AT_DISPATCH_CASE(SCALARTYPE1, OPT_FUNC)             \
+      AT_DISPATCH_CASE(SCALARTYPE2, OPT_FUNC))
 
 #define AT_DISPATCH_CASE_FLOATING_AND_COMPLEX_TYPES_AND3(  \
     SCALARTYPE1, SCALARTYPE2, SCALARTYPE3, ...)            \
@@ -632,6 +654,20 @@ inline at::ScalarType scalar_type(at::ScalarType s) {
       NAME,                                                              \
       AT_DISPATCH_CASE_ALL_TYPES_AND_COMPLEX_AND4(                       \
           SCALARTYPE1, SCALARTYPE2, SCALARTYPE3, SCALARTYPE4, __VA_ARGS__))
+
+#define AT_DISPATCH_ALL_TYPES_AND_COMPLEX_AND4_OPT_TYPE(                                   \
+    SCALARTYPE1, SCALARTYPE2, SCALARTYPE3, SCALARTYPE4, TYPE, NAME, NORMAL_FUNC, OPT_FUNC) \
+    AT_DISPATCH_SWITCH(                                                                    \
+      TYPE,                                                                                \
+      NAME,                                                                                \
+      AT_DISPATCH_CASE(SCALARTYPE1, NORMAL_FUNC)                                           \
+      AT_DISPATCH_CASE(SCALARTYPE2, OPT_FUNC)                                              \
+      AT_DISPATCH_CASE(SCALARTYPE3, OPT_FUNC)                                              \
+      AT_DISPATCH_CASE(SCALARTYPE4, NORMAL_FUNC)                                           \
+      AT_DISPATCH_CASE_COMPLEX_TYPES(NORMAL_FUNC)                                          \
+      AT_DISPATCH_CASE_INTEGRAL_TYPES(NORMAL_FUNC)                                         \
+      AT_DISPATCH_CASE(at::ScalarType::Double, NORMAL_FUNC)                                \
+      AT_DISPATCH_CASE(at::ScalarType::Float, OPT_FUNC))
 
 #define AT_DISPATCH_CASE_ALL_TYPES_AND_COMPLEX_AND5(                      \
     SCALARTYPE1, SCALARTYPE2, SCALARTYPE3, SCALARTYPE4, SCALARTYPE5, ...) \

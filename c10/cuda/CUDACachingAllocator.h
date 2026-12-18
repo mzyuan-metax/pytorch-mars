@@ -183,6 +183,12 @@ enum struct RecordContext {
   ALL = 3, // additionally record stacks for when something is freed
 };
 
+#ifdef USE_HPCC
+// Use for hpcc reduce
+C10_CUDA_API int getReduceAsyncMemcpyByteSize();
+C10_CUDA_API const int* getReduceAsyncMemcpySrc();
+#endif
+
 using OutOfMemoryObserver = std::function<void(
     int64_t device,
     size_t allocated,

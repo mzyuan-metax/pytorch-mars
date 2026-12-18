@@ -39,6 +39,10 @@ if(CXX_AVX2_FOUND)
         PRIVATE "-mavx"
         PRIVATE "-mf16c")
   endif()
+  if(USE_HPCC)
+      target_compile_options(Caffe2_perfkernels_avx2 PRIVATE "-DUSE_HPCC")
+      target_compile_options(Caffe2_perfkernels_avx2 PRIVATE "-DNV_ARCH_A100")
+  endif()
   caffe2_interface_library(
       Caffe2_perfkernels_avx2 Caffe2_perfkernels_avx2_interface)
   list(APPEND

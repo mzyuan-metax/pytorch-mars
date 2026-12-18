@@ -80,6 +80,30 @@ C10_HOST_DEVICE inline dest_t fetch_and_cast(
   return dest_t(0); // just to avoid compiler warning
 }
 
+#define FETCH_AND_CAST_CASE_NULL(type, scalartype) \
+  case ScalarType::scalartype:                \
+    break;
+
+inline void fetch_and_cast_check(const ScalarType src_type) {
+  switch (src_type) {
+    AT_FORALL_SCALAR_TYPES_WITH_COMPLEX(FETCH_AND_CAST_CASE_NULL)
+    default:
+      TORCH_CHECK(false, "Unexpected scalar type");
+  }
+}
+
+template <typename dest_t>
+C10_HOST_DEVICE inline dest_t fetch_and_cast_without_assert(
+    const ScalarType src_type,
+    const void* ptr) {
+  switch (src_type) {
+    AT_FORALL_SCALAR_TYPES_WITH_COMPLEX(FETCH_AND_CAST_CASE)
+    // default:
+    //   ERROR_UNSUPPORTED_CAST
+  }
+  return dest_t(0); // just to avoid compiler warning
+}
+
 // Cast a value with static type src_t into dynamic dest_type, and store it to
 // ptr.
 #define CAST_AND_STORE_CASE(type, scalartype) \
@@ -99,6 +123,18 @@ C10_HOST_DEVICE inline void cast_and_store(
     default:;
   }
   ERROR_UNSUPPORTED_CAST
+}
+
+template <typename src_t>
+C10_HOST_DEVICE inline void cast_and_store_without_assert(
+    const ScalarType dest_type,
+    void* ptr,
+    src_t value) {
+  switch (dest_type) {
+    AT_FORALL_SCALAR_TYPES_WITH_COMPLEX(CAST_AND_STORE_CASE)
+    default:;
+  }
+  // ERROR_UNSUPPORTED_CAST
 }
 
 #define DEFINE_UNCASTABLE(T, scalartype_)                     \

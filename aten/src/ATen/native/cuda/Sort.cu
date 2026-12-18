@@ -205,6 +205,27 @@ struct MediumRadixSort {
 
     int64_t ceilPowerOf2 = nextHighestPowerOf2(keySliceSize);
     TORCH_INTERNAL_ASSERT(ceilPowerOf2 <= 4096);
+
+#ifdef USE_HPCC
+    if (keySlices <= 1024 && (ceilPowerOf2 == 1024 || ceilPowerOf2 == 2048 || ceilPowerOf2 == 4096)){
+      switch (ceilPowerOf2) {
+        case 4096:
+          HANDLE_CASE(4096, 8);
+        break;
+        case 2048:
+          HANDLE_CASE(2048, 8);
+        break;
+        case 1024:
+          HANDLE_CASE(1024, 8);
+        break;
+        default:
+          TORCH_INTERNAL_ASSERT(false);
+
+      }
+      return;
+    }
+#endif
+
     switch (ceilPowerOf2) {
       case 4096:
         HANDLE_CASE(4096, 32);
@@ -215,12 +236,20 @@ struct MediumRadixSort {
       case 1024:
       case 512:
       case 256:
+#ifdef USE_HPCC
+      HANDLE_CASE(1024, 16);
+#else
         HANDLE_CASE(1024, 32);
+#endif
         break;
       case 128:
       case 64:
 #if !HAS_WARP_MERGE_SORT()
+#ifdef USE_HPCC
+      HANDLE_CASE(128, 2);
+#else
         HANDLE_CASE(128, 4);
+#endif
         break;
 #endif
       case 32:

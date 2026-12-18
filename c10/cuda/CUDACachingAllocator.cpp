@@ -41,6 +41,19 @@ TORCH_SDT_DEFINE_SEMAPHORE(free)
 
 namespace c10 {
 
+namespace cuda {
+
+namespace  {
+
+bool get_hpcc_graph_mem_policy_default() {
+  static char const* temp = std::getenv("PYTORCH_GRAPH_MEM_POLICY_DEFAULT");
+  return temp != nullptr;
+}
+
+}
+
+}
+
 C10_DEFINE_REGISTRY(FreeCudaMemoryCallbacksRegistry, FreeMemoryCallback);
 
 namespace cuda::CUDACachingAllocator {
@@ -973,7 +986,7 @@ class RingBuffer {
 } // namespace Native
 
 static std::string reportProcessMemoryInfo(c10::DeviceIndex device) {
-#ifdef PYTORCH_C10_DRIVER_API_SUPPORTED
+#if !defined PYTORCH_C10_DRIVER_API_SUPPORTED && !defined(USE_HPCC)
   void* nvml_handle = DriverAPI::get_nvml_handle();
   if (!nvml_handle) {
     return "";
@@ -1231,15 +1244,28 @@ class DeviceCachingAllocator {
       // cudaMalloc. So far this function has not modified allocator state, but
       // keep in mind that any observed allocator state may change across calls
       // to alloc_block since it may release the lock.
-      block_found = alloc_block(params, false, context, lock)
-          // Free enough available cached blocks to satisfy alloc and retry
-          // alloc.
-          || (release_available_cached_blocks(params, context) &&
-              alloc_block(params, false, context, lock))
-          // Free all non-split cached blocks and retry alloc.
-          || (C10_LIKELY(captures_underway.empty()) &&
-              release_cached_blocks(context) &&
-              alloc_block(params, true, context, lock));
+
+      if (C10_UNLIKELY(c10::cuda::get_hpcc_graph_mem_policy_default())) {
+        block_found = alloc_block(params, false, context, lock)
+            // Free enough available cached blocks to satisfy alloc and retry
+            // alloc.
+            || (release_available_cached_blocks(params, context) &&
+                alloc_block(params, false, context, lock))
+            // Free all non-split cached blocks and retry alloc.
+            || (C10_LIKELY(captures_underway.empty()) &&
+                release_cached_blocks(context) &&
+                alloc_block(params, true, context, lock));
+      } else {
+        block_found = alloc_block(params, false, context, lock)
+            // Free enough available cached blocks to satisfy alloc and retry
+            // alloc.
+            || (C10_LIKELY(captures_underway.empty()) && release_available_cached_blocks(params, context) &&
+                alloc_block(params, false, context, lock))
+            // Free all non-split cached blocks and retry alloc.
+            || (C10_LIKELY(captures_underway.empty()) &&
+                release_cached_blocks(context) &&
+                alloc_block(params, true, context, lock));
+      }
     }
 
     if (!block_found) {
@@ -3924,6 +3950,19 @@ void local_raw_delete(void* ptr) {
 }
 
 } // namespace Native
+
+#ifdef USE_HPCC
+// The reduce_async_memcpy_src_size is set to 256 for reduce.
+constexpr int reduce_async_memcpy_src_size = 256;
+constexpr int reduceAsyncMemcpySrc[reduce_async_memcpy_src_size] = {0};
+int getReduceAsyncMemcpyByteSize() {
+  return reduce_async_memcpy_src_size * sizeof(int);
+}
+
+const int* getReduceAsyncMemcpySrc() {
+  return reduceAsyncMemcpySrc;
+}
+#endif
 
 namespace CudaMallocAsync {
 // If this is put in its own header file, it gets incorrectly renamed in HIPify.

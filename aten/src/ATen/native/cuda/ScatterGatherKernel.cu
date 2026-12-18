@@ -15,6 +15,13 @@
 #include <ATen/cuda/Atomic.cuh>
 #include <ATen/cuda/CUDAContext.h>
 
+#ifdef USE_HPCC
+  #include <ATen/native/cuda/hpcc_kernels/loop_utils.h>
+  #include <ATen/native/cuda/hpcc_kernels/ScatterGatherKernel_hpcc.cuh>
+#else
+  static_assert(0);
+#endif
+
 namespace at::native {
 
 // Implement as functors since lambdas don't get optimized.
@@ -97,7 +104,33 @@ __global__ void _scatter_gather_elementwise_kernel(int N, func_t f) {
     }
   }
 }
-
+template <int nt, int vt, typename scalar_t,typename func_t0,typename func_t1>
+C10_LAUNCH_BOUNDS_2(nt, vt)
+__global__ void _scatter_gather_elementwise_kernel_opt_pw(int N, func_t0 f0,func_t1 f1) {
+  constexpr int nv = nt * vt;
+  int idx = nv * blockIdx.x + threadIdx.x;
+  if(blockIdx.x<(gridDim.x-1)){
+    __shared__ scalar_t sm_val[nt];
+     __shared__ int sm_gid[nt];
+    const unsigned int Times=64/sizeof(scalar_t);
+    const unsigned int rMask=Times-1;
+    const unsigned int lMask=~rMask;
+    #pragma unroll
+    for (int i = 0; i < vt; ++i) {
+        f0(idx,sm_gid,sm_val,rMask,lMask,Times);
+        idx += nt;
+    }
+  }
+  else{
+    #pragma unroll
+    for (int i = 0; i < vt; ++i) {
+      if (idx < N) {
+        f1(idx);
+        idx += nt;
+      }
+    }
+  }
+}
 template <int nt, int vt, typename func_t>
 static void _launch_scatter_gather_kernel(int64_t N, const func_t& f) {
   TORCH_INTERNAL_ASSERT(N >= 0 && N <= std::numeric_limits<int32_t>::max());
@@ -111,9 +144,21 @@ static void _launch_scatter_gather_kernel(int64_t N, const func_t& f) {
   _scatter_gather_elementwise_kernel<nt, vt, func_t><<<grid, block, 0, stream>>>(N, f);
   C10_CUDA_KERNEL_LAUNCH_CHECK();
 }
+template <int nt, int vt, typename scalar_t,typename func_t0,typename func_t1>
+static void _launch_scatter_gather_kernel_opt_pw(int64_t N, const func_t0& f0, const func_t1& f1) {
+  TORCH_INTERNAL_ASSERT(N >= 0 && N <= std::numeric_limits<int32_t>::max());
+  if (N == 0) {
+    return;
+  }
 
+  const dim3 block(nt);
+  const dim3 grid((N + block.x * vt - 1) / (block.x * vt));
+  const auto stream = at::cuda::getCurrentCUDAStream();
+  _scatter_gather_elementwise_kernel_opt_pw<nt, vt, scalar_t><<<grid, block, 0, stream>>>(N, f0,f1);
+  C10_CUDA_KERNEL_LAUNCH_CHECK();
+}
 
-template <bool is_scatter_like, typename scalar_t>
+template <bool is_scatter_like, typename scalar_t,typename scalar_t0>
 struct _cuda_scatter_gather_internal_kernel {
   template <typename func_t>
   void operator() (
@@ -125,7 +170,7 @@ struct _cuda_scatter_gather_internal_kernel {
   ) {
     if (!iter.can_use_32bit_indexing()) {
       for (auto& sub_iter : iter.with_32bit_indexing()) {
-        _cuda_scatter_gather_internal_kernel<is_scatter_like, scalar_t>()(
+        _cuda_scatter_gather_internal_kernel<is_scatter_like, scalar_t,scalar_t0>()(
           sub_iter, index_size, index_stride, numel, f
         );
       }
@@ -137,22 +182,176 @@ struct _cuda_scatter_gather_internal_kernel {
     char* index_ptr = (char*)iter.data_ptr(2);
 
     auto offset_calc = make_offset_calculator<3>(iter);
-    auto loop = [=]C10_DEVICE(int i) {
-      auto offsets = offset_calc.get(i);
+    bool disable_scatter_gather_without_assert = at::hpcc::get_hpcc_disable_scatter_gather_without_assert();
+    bool disable_scatter_gather_dim2_opt = at::hpcc::get_hpcc_disable_scatter_gather_dim2_opt();
+    bool disable_scatter_gather_dim2_opt_assign = at::hpcc::get_hpcc_disable_scatter_gather_dim2_opt_assign();
+    int ndim = iter.ndim();
+    bool enable_scatter_pw_opt = at::hpcc::get_hpcc_enable_scatter_pw_opt();
+    if (ndim == 2 && hpcc_likely(!disable_scatter_gather_dim2_opt) && (sizeof(scalar_t) == 2 || sizeof(scalar_t) == 4) && !is_scatter_like &&
+      offset_calc.strides_[0][0] == sizeof(scalar_t) && offset_calc.strides_[1][0] == sizeof(scalar_t) * offset_calc.sizes_[0].divisor &&
+      offset_calc.strides_[0][2] == 0 && offset_calc.strides_[1][2] == 8 &&
+      offset_calc.sizes_[0].divisor % C10_WARP_SIZE == 0) {
+      get_elementwise_info<3>(ndim, 2, offset_calc, "p_e_launch_scatter_gather_elementwise_kernel_dim2_opt", f);
+      _launch_gather_kernel_dim2_opt<num_threads(), thread_work_size(), is_scatter_like, scalar_t>(
+        iter.numel(), index_size, index_stride, self_ptr, src_ptr, index_ptr,
+        offset_calc.sizes_[0].divisor, offset_calc.sizes_[1].divisor,
+        offset_calc.strides_[0][0], offset_calc.strides_[0][1], offset_calc.strides_[0][2],
+        offset_calc.strides_[1][0], offset_calc.strides_[1][1], offset_calc.strides_[1][2], f);
+    } else if (ndim == 2 && hpcc_likely(!disable_scatter_gather_dim2_opt_assign) && 
+      typeid(f) == typeid(TensorAssign) && (sizeof(scalar_t) == 2 || sizeof(scalar_t) == 4) && is_scatter_like &&
+      offset_calc.strides_[0][1] == sizeof(scalar_t) && offset_calc.strides_[1][1] == sizeof(scalar_t) * offset_calc.sizes_[0].divisor &&
+      offset_calc.strides_[0][0] == sizeof(scalar_t) && offset_calc.strides_[1][0] == 0 &&
+      offset_calc.strides_[0][2] == 0 && offset_calc.strides_[1][2] == 8 &&
+      offset_calc.sizes_[0].divisor % C10_WARP_SIZE == 0 && 
+      (offset_calc.sizes_[0].divisor / C10_WARP_SIZE) * offset_calc.sizes_[1].divisor >= getMaxWaveNum()) {
+      get_elementwise_info<3>(ndim, 2, offset_calc, "p_e_launch_scatter_elementwise_kernel_dim2_opt_assign", f);
+      _launch_scatter_kernel_dim2_opt_assign<num_threads(), thread_work_size(), is_scatter_like, scalar_t>(
+        iter.numel(), index_size, index_stride, self_ptr, src_ptr, index_ptr,
+        offset_calc.sizes_[0].divisor, offset_calc.sizes_[1].divisor,
+        offset_calc.strides_[0][0], offset_calc.strides_[0][1], offset_calc.strides_[0][2],
+        offset_calc.strides_[1][0], offset_calc.strides_[1][1], offset_calc.strides_[1][2], f);
+    } else if (ndim == 2 && hpcc_likely(!disable_scatter_gather_dim2_opt) && (sizeof(scalar_t) == 2 || sizeof(scalar_t) == 4) && is_scatter_like &&
+      offset_calc.strides_[0][1] == sizeof(scalar_t) && offset_calc.strides_[1][1] == sizeof(scalar_t) * offset_calc.sizes_[0].divisor &&
+      offset_calc.strides_[0][0] == sizeof(scalar_t) && offset_calc.strides_[1][0] == 0 &&
+      offset_calc.strides_[0][2] == 0 && offset_calc.strides_[1][2] == 8 &&
+      offset_calc.sizes_[0].divisor % C10_WARP_SIZE == 0 &&
+      (offset_calc.sizes_[0].divisor / C10_WARP_SIZE) * offset_calc.sizes_[1].divisor >= getMaxWaveNum()) {
+      get_elementwise_info<3>(ndim, 2, offset_calc, "p_e_launch_scatter_elementwise_kernel_dim2_opt", f);
+      _launch_scatter_kernel_dim2_opt<num_threads(), thread_work_size(), is_scatter_like, scalar_t>(
+        iter.numel(), index_size, index_stride, self_ptr, src_ptr, index_ptr,
+        offset_calc.sizes_[0].divisor, offset_calc.sizes_[1].divisor,
+        offset_calc.strides_[0][0], offset_calc.strides_[0][1], offset_calc.strides_[0][2],
+        offset_calc.strides_[1][0], offset_calc.strides_[1][1], offset_calc.strides_[1][2], f);
+    } else if(is_scatter_like && hpcc_likely(enable_scatter_pw_opt) && index_stride >= 32  && typeid(f)==typeid(TensorAssign)&& (sizeof(scalar_t)==4 || sizeof(scalar_t)==2 || sizeof(scalar_t)==8)){
+      get_elementwise_info<3>(ndim, 2, offset_calc, "p_e_launch_gather_elementwise_kernel_pw_opt", f);
 
-      int64_t idx_dim = *(int64_t*)(index_ptr + offsets[2]);
-      CUDA_KERNEL_ASSERT(idx_dim >= 0 && idx_dim < index_size
-        && "index out of bounds");
+      auto loop0 = [=]C10_DEVICE(int i,int* sm_gid,scalar_t* sm_val,const unsigned int rMask,const unsigned int lMask,int Times) {
+            auto offsets = offset_calc.get(i);
+            int64_t idx_dim = *(int64_t*)(index_ptr + offsets[2]);
+            sm_val[threadIdx.x]=*((scalar_t*)(src_ptr + offsets[1]));
+            sm_gid[threadIdx.x]=idx_dim * index_stride+offsets[0]/sizeof(scalar_t);
+            __syncthreads();
+            if(sizeof(scalar_t)==4 ){
+              #pragma unroll
+              for(int i=0;i<Times;i++){
+                int id=(threadIdx.x & lMask) +i;
+                int index=(sm_gid[id] & lMask)+(threadIdx.x & rMask);
+                unsigned int old=*((unsigned int*)(&((scalar_t*)(self_ptr))[index]));
+                unsigned int val = index==sm_gid[id]?*((unsigned int*)(&sm_val[id])):old;
+                atomicCAS((unsigned int*)(&((scalar_t*)(self_ptr))[index]),old,val);
+              }
+            }
+            else if(sizeof(scalar_t)==2){
+              #pragma unroll
+              for(int i=0;i<Times;i++){
+                int id=(threadIdx.x & lMask) +i;
+                int index=(sm_gid[id] & lMask)+(threadIdx.x & rMask);
+                unsigned short int old=*(( unsigned short int*)(&((scalar_t*)(self_ptr))[index]));
+                unsigned short int val = index==sm_gid[id]?*(( unsigned short int*)(&sm_val[id])):old;
+                atomicCAS(( unsigned short int*)(&((scalar_t*)(self_ptr))[index]),old,val);
+              }
+            }
+            else{
+              #pragma unroll
+              for(int i=0;i<Times;i++){
+                int id=(threadIdx.x & lMask) +i;
+                int index=(sm_gid[id] & lMask)+(threadIdx.x & rMask);
+                unsigned long long int old=*(( unsigned long long int*)(&((scalar_t*)(self_ptr))[index]));
+                unsigned long long int val = index==sm_gid[id]?*(( unsigned long long int*)(&sm_val[id])):old;
+                atomicCAS(( unsigned long long int*)(&((scalar_t*)(self_ptr))[index]),old,val);
+              }
+            }
+          };
+      auto loop1 = [=]C10_DEVICE(int i) {
+            auto offsets = offset_calc.get(i);
 
-      f(
-        (scalar_t*)(self_ptr + offsets[0]),
-        is_scatter_like ? idx_dim * index_stride : 0,
-        numel,
-        (scalar_t*)(src_ptr + offsets[1]) + (is_scatter_like ? 0 : idx_dim * index_stride)
-      );
-    };
+            int64_t idx_dim = *(int64_t*)(index_ptr + offsets[2]);
 
-    _launch_scatter_gather_kernel<num_threads(), thread_work_size()>(iter.numel(), loop);
+            f(
+              (scalar_t*)(self_ptr + offsets[0]),
+              idx_dim * index_stride ,
+              numel,
+              (scalar_t*)(src_ptr + offsets[1])
+            );
+
+          };
+
+      _launch_scatter_gather_kernel_opt_pw<num_threads(), thread_work_size(),scalar_t>(iter.numel(), loop0,loop1);
+
+    } else if(is_scatter_like && hpcc_likely(enable_scatter_pw_opt) && index_stride >= 32   && typeid(f)==typeid(ReduceAdd)  ){
+      get_elementwise_info<3>(ndim, 2, offset_calc, "p_e_launch_gather_elementwise_kernel_pw_opt", f);
+
+      auto loop0 = [=]C10_DEVICE(int i,int* sm_gid,scalar_t0* sm_val,const unsigned int rMask,const unsigned int lMask,int Times) {
+            auto offsets = offset_calc.get(i);
+            int64_t idx_dim = *(int64_t*)(index_ptr + offsets[2]);
+            sm_val[threadIdx.x]=*((scalar_t0*)(src_ptr + offsets[1]));
+            sm_gid[threadIdx.x]=idx_dim * index_stride+offsets[0]/sizeof(scalar_t0);
+
+            __syncthreads();
+
+            #pragma unroll
+            for(int i=0;i<Times;i++){
+              int id=(threadIdx.x & lMask) +i;
+              int index=(sm_gid[id] & lMask)+(threadIdx.x & rMask);
+              scalar_t0 val=index==sm_gid[id]?sm_val[id]:scalar_t0(0);
+              gpuAtomicAddNoReturn(&((scalar_t0*)(self_ptr))[index], val);
+
+            }
+
+          };
+      auto loop1 = [=]C10_DEVICE(int i) {
+            auto offsets = offset_calc.get(i);
+
+            int64_t idx_dim = *(int64_t*)(index_ptr + offsets[2]);
+
+            f(
+              (scalar_t0*)(self_ptr + offsets[0]),
+              idx_dim * index_stride ,
+              numel,
+              (scalar_t0*)(src_ptr + offsets[1])
+            );
+
+          };
+
+      _launch_scatter_gather_kernel_opt_pw<num_threads(), thread_work_size(),scalar_t0>(iter.numel(), loop0,loop1);
+    }else {
+      get_elementwise_info<3>(ndim, 2, offset_calc, "p_e_launch_scatter_gather_elementwise_kernel", f);
+      if (!disable_scatter_gather_without_assert) {
+        auto loop = [=]C10_DEVICE(int i) {
+          auto offsets = offset_calc.get(i);
+
+          int64_t idx_dim = *(int64_t*)(index_ptr + offsets[2]);
+          // CUDA_KERNEL_ASSERT(idx_dim >= 0 && idx_dim < index_size
+          //   && "index out of bounds");
+
+          f(
+            (scalar_t*)(self_ptr + offsets[0]),
+            is_scatter_like ? idx_dim * index_stride : 0,
+            numel,
+            (scalar_t*)(src_ptr + offsets[1]) + (is_scatter_like ? 0 : idx_dim * index_stride)
+          );
+        };
+
+        _launch_scatter_gather_kernel<num_threads(), thread_work_size()>(iter.numel(), loop);
+      } else {
+          auto loop = [=]C10_DEVICE(int i) {
+          auto offsets = offset_calc.get(i);
+
+          int64_t idx_dim = *(int64_t*)(index_ptr + offsets[2]);
+          CUDA_KERNEL_ASSERT(idx_dim >= 0 && idx_dim < index_size
+            && "index out of bounds");
+
+          f(
+            (scalar_t*)(self_ptr + offsets[0]),
+            is_scatter_like ? idx_dim * index_stride : 0,
+            numel,
+            (scalar_t*)(src_ptr + offsets[1]) + (is_scatter_like ? 0 : idx_dim * index_stride)
+          );
+        };
+
+        _launch_scatter_gather_kernel<num_threads(), thread_work_size()>(iter.numel(), loop);
+      }
+    }
   }
 }; // struct _cuda_scatter_fill_internal_kernel
 
@@ -209,7 +408,7 @@ struct cuda_scatter_gather_base_kernel {
         using dtype = typename std::conditional<cast_to_opaque,
           OpaqueType<sizeof(scalar_t)>, scalar_t>::type;
 
-        _cuda_scatter_gather_internal_kernel<is_scatter_like, dtype>()(
+        _cuda_scatter_gather_internal_kernel<is_scatter_like, dtype,scalar_t>()(
           iter, index_size, index_stride, self.numel(), f
         );
       }
@@ -246,8 +445,8 @@ struct cuda_scatter_gather_base_kernel {
       .check_all_same_dtype(false)
       .resize_outputs(false)
       .add_output(self_restrided)
-      .add_const_input(src_restrided)
-      .add_const_input(index)
+      .add_input(src_restrided)
+      .add_input(index)
       .build();
 
     auto self_dim_stride = ensure_nonempty_stride(self, dim);
@@ -267,7 +466,7 @@ struct cuda_scatter_gather_base_kernel {
         using dtype = typename std::conditional<cast_to_opaque,
           OpaqueType<sizeof(scalar_t)>, scalar_t>::type;
 
-        _cuda_scatter_gather_internal_kernel<is_scatter_like, dtype>()(
+        _cuda_scatter_gather_internal_kernel<is_scatter_like, dtype,scalar_t>()(
           iter, index_size, index_stride, self.numel(), f
         );
       }
@@ -326,7 +525,7 @@ struct cuda_scatter_gather_base_kernel {
         using dtype = typename std::conditional<cast_to_opaque,
           OpaqueType<sizeof(scalar_t)>, scalar_t>::type;
 
-        _cuda_scatter_gather_internal_kernel<is_scatter_like, dtype>()(
+        _cuda_scatter_gather_internal_kernel<is_scatter_like, dtype,scalar_t>()(
           iter, index_size, index_stride, self.numel(), f
         );
       }

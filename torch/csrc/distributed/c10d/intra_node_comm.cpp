@@ -23,8 +23,10 @@ static int intraNodeCommIdx = 0;
  * Query the nvlink connection among devices.
  */
 static NvlMesh getNvlMesh(const std::vector<int>& rankToDeviceIdx) {
-  auto connectivity = detect_dma_connectivity(c10::DeviceType::CUDA, "nvlink");
   NvlMesh nvlMesh = {};
+#if !defined(USE_ROCM) && defined(PYTORCH_C10_DRIVER_API_SUPPORTED) && \
+    !defined(USE_HPCC)
+  auto connectivity = detect_dma_connectivity(c10::DeviceType::CUDA, "nvlink");
   for (size_t srcRank = 0; srcRank < kMaxDevices; ++srcRank) {
     for (size_t dstRank = 0; dstRank < kMaxDevices; ++dstRank) {
       if (srcRank < rankToDeviceIdx.size() &&
@@ -35,6 +37,7 @@ static NvlMesh getNvlMesh(const std::vector<int>& rankToDeviceIdx) {
       }
     }
   }
+#endif
   return nvlMesh;
 }
 
@@ -164,8 +167,13 @@ bool IntraNodeComm::rendezvous() {
   }
 
   {
+#if defined(USE_HPCC) && defined(__GNUC__) && __GNUC__ < 9
+    std::unordered_set<int> uniqueDeviceIdxs(
+        rankToDeviceIdx.begin(), rankToDeviceIdx.end());
+#else
     std::unordered_set uniqueDeviceIdxs(
         rankToDeviceIdx.begin(), rankToDeviceIdx.end());
+#endif
     if (uniqueDeviceIdxs.size() != worldSize_) {
       LOG(WARNING)
           << "Skipping IntraNodeComm::rendezvous() because participants have "

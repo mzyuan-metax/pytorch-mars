@@ -54,6 +54,9 @@ try:
 except ImportError:
     triton = None
 
+from torch._utils_internal import USE_HPCC
+
+
 if triton is not None:
     from triton import Config
     from triton.compiler import CompiledKernel
@@ -402,8 +405,7 @@ class CachingAutotuner(KernelInterface):
     def get_device_interface(self):
         # this code cannot run in compile workers, because it imports from torch
         from torch._dynamo.device_interface import get_interface_for_device
-
-        return get_interface_for_device(self.device_props.type.replace("hip", "cuda"))
+        return get_interface_for_device(self.device_props.type.replace("hip", "cuda").replace("hpcc", "cuda"))
 
     def _precompile_config(self, cfg: Config, warm_cache_only: bool):
         """Ahead of time compile a given autotuner config."""
@@ -450,21 +452,21 @@ class CachingAutotuner(KernelInterface):
                 rocm_warp_size = 32
             else:
                 rocm_warp_size = 64
-
+            hpcc_warp_size = 64
             if GPUTarget:
                 target = GPUTarget(
                     compile_meta["device_type"],
                     compile_meta["cc"],
-                    rocm_warp_size if torch.version.hip else 32,
+                    rocm_warp_size if torch.version.hip else( hpcc_warp_size if USE_HPCC else 32),
                 )
             else:
                 target = (
                     (compile_meta["device_type"], compile_meta["cc"])
-                    if not torch.version.hip
+                    if not (torch.version.hip or USE_HPCC)
                     else [
                         compile_meta["device_type"],
                         compile_meta["cc"],
-                        rocm_warp_size,
+                        hpcc_warp_size if USE_HPCC else rocm_warp_size,
                     ]
                 )
 
@@ -954,7 +956,10 @@ class CachingAutotuner(KernelInterface):
         }
         from torch._inductor.codecache import CudaKernelParamCache
 
-        bin_type = {"hip": "hsaco", "xpu": "spv"}.get(self.device_props.type, "cubin")
+        # USE_HPCC
+        bin_type = {"hip": "hsaco", "xpu": "spv", "hpcc": "mcfatbin"}.get(
+            self.device_props.type, "cubin"
+        )
         binary = launcher.bin.asm[bin_type]
         CudaKernelParamCache.set(key, params, binary, bin_type)
 

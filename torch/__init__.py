@@ -2736,7 +2736,6 @@ from torch import _logging
 
 _logging._init_logs()
 
-
 def _import_device_backends():
     """
     Leverage the Python plugin mechanism to load out-of-the-tree device extensions.
@@ -2796,3 +2795,13 @@ def _as_tensor_fullprec(t):
         return torch.as_tensor(t, dtype=torch.int64)
     else:
         return torch.as_tensor(t)
+
+# USE_HPCC
+disable_flash_attn = os.getenv("DISABLE_PYTORCH_USE_FLASHATTN", False)
+try:
+    import os
+    import flash_attn
+except ImportError:
+    import warnings
+    warnings.warn(f"Could not find flash_attn package installed. Please try to install flash_attn whl pacakge using pip command and make sure it can be imported properly", stacklevel=2)
+    disable_flash_attn = True

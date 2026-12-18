@@ -650,8 +650,8 @@ constexpr BackendComponent toBackendComponent(DispatchKey k) {
       k >= DispatchKey::StartOfAutogradFunctionalityBackends &&
       k <= DispatchKey::EndOfAutogradFunctionalityBackends) {
     return static_cast<BackendComponent>(
-        static_cast<uint8_t>(k) -
-        static_cast<uint8_t>(
+        static_cast<uint32_t>(k) -
+        static_cast<uint32_t>(
             DispatchKey::StartOfAutogradFunctionalityBackends));
   } else {
     return BackendComponent::InvalidBit;

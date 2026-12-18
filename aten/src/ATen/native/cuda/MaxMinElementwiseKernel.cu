@@ -26,7 +26,7 @@ void maximum_kernel_cuda(TensorIteratorBase& iter) {
     });
   } else {
     AT_DISPATCH_FLOATING_TYPES_AND2(at::ScalarType::Half, at::ScalarType::BFloat16, iter.dtype(), "max_elementwise_cuda", [&]() {
-      opmath_symmetric_gpu_kernel_with_scalars<scalar_t>(
+      opmath_symmetric_gpu_kernel_with_scalars_arity2<scalar_t>(
           iter, []GPU_LAMBDA(scalar_t a, scalar_t b) -> scalar_t {
         if (a != a) {
           return a;
@@ -53,7 +53,7 @@ void minimum_kernel_cuda(TensorIteratorBase& iter) {
     });
   } else {
     AT_DISPATCH_FLOATING_TYPES_AND2(at::ScalarType::Half, at::ScalarType::BFloat16, iter.dtype(), "min_elementwise_cuda", [&]() {
-      opmath_symmetric_gpu_kernel_with_scalars<scalar_t>(iter, []GPU_LAMBDA(scalar_t a, scalar_t b) -> scalar_t {
+      opmath_symmetric_gpu_kernel_with_scalars_arity2<scalar_t>(iter, []GPU_LAMBDA(scalar_t a, scalar_t b) -> scalar_t {
         if (a != a) {
           return a;
         } else if (b != b) {

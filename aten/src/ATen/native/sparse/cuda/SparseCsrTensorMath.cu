@@ -259,7 +259,7 @@ Tensor& add_out_dense_sparse_compressed_cuda(
 
               cudaStream_t stream = at::cuda::getCurrentCUDAStream();
               at::cuda::ThrustAllocator allocator;
-              auto policy = thrust::cuda::par(allocator).on(stream);
+              auto policy = thrust::hc::par(allocator).on(stream);
 
               // Note that this could be wildly imbalanced if the sparsity
               // pattern varies a lot between slices along the compressed

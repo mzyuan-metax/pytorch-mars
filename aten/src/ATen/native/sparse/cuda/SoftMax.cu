@@ -66,7 +66,7 @@ namespace {
 
 // Number of threads in a block given an input size up to MAX_BLOCK_SIZE
 static int getNumThreads(int nElem) {
-#if defined(USE_ROCM)
+#if defined(USE_ROCM) || defined(USE_HPCC)
   int threadSizes[5] = {16, 32, 64, 128, 256};
 #else
   int threadSizes[5] = {32, 64, 128, 256, 512};
@@ -238,7 +238,7 @@ Tensor get_offsets(
   */
   cudaStream_t stream = at::cuda::getCurrentCUDAStream();
   at::cuda::ThrustAllocator allocator;
-  auto policy = thrust::cuda::par(allocator).on(stream);
+  auto policy = thrust::hc::par(allocator).on(stream);
 
   auto ndim = indices.size(0);
   auto nnz = indices.size(1);
@@ -297,7 +297,7 @@ std::tuple<Tensor, Tensor, Tensor, Tensor> compute_pool_max(
   */
   cudaStream_t stream = at::cuda::getCurrentCUDAStream();
   at::cuda::ThrustAllocator allocator;
-  auto policy = thrust::cuda::par(allocator).on(stream);
+  auto policy = thrust::hc::par(allocator).on(stream);
 
   auto nnz = indices.size(1);
   auto offsets = get_offsets(indices, sizes, dim);
@@ -483,7 +483,7 @@ void cuda_sparse_coo_softmax_backward(
 
   cudaStream_t stream = at::cuda::getCurrentCUDAStream();
   at::cuda::ThrustAllocator allocator;
-  auto policy = thrust::cuda::par(allocator).on(stream);
+  auto policy = thrust::hc::par(allocator).on(stream);
 
   /* when dim >= sparse_dim the dense backward is used */
   if (dim >= sparse_dim) {

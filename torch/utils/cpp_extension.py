@@ -42,6 +42,8 @@ _TORCH_PATH = os.path.dirname(os.path.dirname(_HERE))
 TORCH_LIB_PATH = os.path.join(_TORCH_PATH, 'lib')
 
 
+HPCC_HOME = os.getenv('HPCC_PATH')
+IS_HPCC_EXTENSION = True if (HPCC_HOME is not None) else False
 SUBPROCESS_DECODE_ARGS = ('oem',) if IS_WINDOWS else ()
 MINIMUM_GCC_VERSION = (5, 0, 0)
 MINIMUM_MSVC_VERSION = (19, 0, 24215)
@@ -92,15 +94,18 @@ def _nt_quote_args(args: Optional[List[str]]) -> List[str]:
     return [f'"{arg}"' if ' ' in arg else arg for arg in args]
 
 def _find_cuda_home() -> Optional[str]:
-    """Find the CUDA install path."""
+    r'''Finds the CUDA install path.'''
     # Guess #1
     cuda_home = os.environ.get('CUDA_HOME') or os.environ.get('CUDA_PATH')
-    if cuda_home is None:
+    if cuda_home is None and IS_HPCC_EXTENSION is None:
         # Guess #2
-        nvcc_path = shutil.which("nvcc")
-        if nvcc_path is not None:
-            cuda_home = os.path.dirname(os.path.dirname(nvcc_path))
-        else:
+        try:
+            which = 'where' if IS_WINDOWS else 'which'
+            with open(os.devnull, 'w') as devnull:
+                nvcc = subprocess.check_output([which, 'nvcc'],
+                                               stderr=devnull).decode(*SUBPROCESS_DECODE_ARGS).rstrip('\r\n')
+                cuda_home = os.path.dirname(os.path.dirname(nvcc))
+        except Exception:
             # Guess #3
             if IS_WINDOWS:
                 cuda_homes = glob.glob(
@@ -113,6 +118,10 @@ def _find_cuda_home() -> Optional[str]:
                 cuda_home = '/usr/local/cuda'
             if not os.path.exists(cuda_home):
                 cuda_home = None
+    # Guess #4 for cu-bridge
+    if cuda_home is None:
+        if os.path.exists(HPCC_HOME):
+            cuda_home = os.path.join(HPCC_HOME, 'tools', 'cu-bridge')
     if cuda_home and not torch.cuda.is_available():
         print(f"No CUDA runtime is found, using CUDA_HOME='{cuda_home}'",
               file=sys.stderr)
@@ -137,8 +146,10 @@ def _find_rocm_home() -> Optional[str]:
             if os.path.exists(fallback_path):
                 rocm_home = fallback_path
     if rocm_home and torch.version.hip is None:
-        print(f"No ROCm runtime is found, using ROCM_HOME='{rocm_home}'",
-              file=sys.stderr)
+        pass
+        # USE_HPCC:
+        # print(f"No ROCm runtime is found, using ROCM_HOME='{rocm_home}'",
+        #       file=sys.stderr)
     return rocm_home
 
 def _find_sycl_home() -> Optional[str]:
@@ -236,6 +247,44 @@ if torch.version.hip is not None:
     ROCM_VERSION = tuple(int(v) for v in torch.version.hip.split('.')[:2])
 
 CUDA_HOME = _find_cuda_home() if torch.cuda._is_compiled() else None
+
+class EnvGuard:
+    '''
+    General class for auto setting and restoring environment variable`
+    Args:
+        env: Environment variable to be set and restored.
+        flag: Flags to be setting to specific environment variable.
+    '''
+    def __init__(self, env, flag):
+        assert isinstance(env, str)
+        assert isinstance(flag, str)
+        self.env = env
+        self.flag =flag
+        if not env or not flag:
+            return
+        self.stored_flag = os.environ[env] if env in os.environ.keys() else None
+        os.environ[env] = flag
+
+    def __enter__(self):
+        pass
+
+    def __exit__(self, exc_type, exc_value, traceback):
+        if not self.env or not self.flag:
+            return
+        if self.stored_flag:
+            os.environ[self.env] = self.stored_flag
+        else:
+            del os.environ[self.env]
+
+def set_wcuda_gnu_path():
+    gnu_path = os.path.join(CUDA_HOME, 'bin', 'gnu')
+    if os.path.exists(gnu_path):
+        os.environ['CXX'] = gnu_path
+    else:
+        print(f"No cu-bridge gnu is found!", file=sys.stderr)
+
+set_wcuda_gnu_path()
+
 CUDNN_HOME = os.environ.get('CUDNN_HOME') or os.environ.get('CUDNN_PATH')
 SYCL_HOME = _find_sycl_home() if torch.xpu._is_compiled() else None
 
@@ -251,6 +300,15 @@ MSVC_IGNORE_CUDAFE_WARNINGS = [
     'field_without_dll_interface',
     'dll_interface_conflict_none_assumed',
     'dll_interface_conflict_dllexport_assumed'
+]
+
+COMMON_CC_FLAGS = [
+    '-DUSE_HPCC',
+    '-DNV_ARCH_A100'
+]
+
+COMMON_WCUDA_FLAGS = [
+    '-DUSE_HPCC'
 ]
 
 COMMON_NVCC_FLAGS = [
@@ -396,7 +454,7 @@ def get_compiler_abi_compatibility_and_version(compiler) -> Tuple[bool, TorchVer
             platform=sys.platform))
         return (False, TorchVersion('0.0.0'))
 
-    if IS_MACOS:
+    if IS_MACOS or IS_HPCC_EXTENSION:
         # There is no particular minimum version we need for clang, so we're good here.
         return (True, TorchVersion('0.0.0'))
     try:
@@ -548,7 +606,7 @@ class BuildExtension(build_ext):
                     break
             extension = next(extension_iter, None)
 
-        if cuda_ext and not IS_HIP_EXTENSION:
+        if cuda_ext and not IS_HIP_EXTENSION and not IS_HPCC_EXTENSION:
             _check_cuda_version(compiler_name, compiler_version)
 
         for extension in self.extensions:
@@ -601,7 +659,8 @@ class BuildExtension(build_ext):
             cflags = (COMMON_NVCC_FLAGS +
                       ['--compiler-options', "'-fPIC'"] +
                       cflags + _get_cuda_arch_flags(cflags))
-
+            if IS_HPCC_EXTENSION:
+                cflags += COMMON_WCUDA_FLAGS
             # NVCC does not allow multiple -ccbin/--compiler-bindir to be passed, so we avoid
             # overriding the option if the user explicitly passed it.
             _ccbin = os.getenv("CC")
@@ -625,6 +684,8 @@ class BuildExtension(build_ext):
             cflags = copy.deepcopy(extra_postargs)
             try:
                 original_compiler = self.compiler.compiler_so
+                if IS_HPCC_EXTENSION:
+                    original_compiler[0] = os.environ.get('CXX', 'gcc')
                 if _is_cuda_file(src):
                     nvcc = [_join_rocm_home('bin', 'hipcc') if IS_HIP_EXTENSION else _join_cuda_home('bin', 'nvcc')]
                     self.compiler.set_executable('compiler_so', nvcc)
@@ -636,11 +697,16 @@ class BuildExtension(build_ext):
                         cflags = unix_cuda_flags(cflags)
                 elif isinstance(cflags, dict):
                     cflags = cflags['cxx']
+                    if IS_HPCC_EXTENSION:
+                        cflags += COMMON_CC_FLAGS
                 if IS_HIP_EXTENSION:
                     cflags = COMMON_HIP_FLAGS + cflags
+                if IS_HPCC_EXTENSION:
+                    cflags += COMMON_CC_FLAGS
                 append_std17_if_no_std_present(cflags)
 
-                original_compile(obj, src, ext, cc_args, cflags, pp_opts)
+                with EnvGuard('WCUDA_GUN_COMPILER', 'g++'):
+                    original_compile(obj, src, ext, cc_args, cflags, pp_opts)
             finally:
                 # Put the original compiler back in place.
                 self.compiler.set_executable('compiler_so', original_compiler)
@@ -675,6 +741,7 @@ class BuildExtension(build_ext):
                                              include_dirs, sources,
                                              depends, extra_postargs)
             common_cflags = self.compiler._get_cc_args(pp_opts, debug, extra_preargs)
+            common_cflags += COMMON_CC_FLAGS
             extra_cc_cflags = self.compiler.compiler_so[1:]
             with_cuda = any(map(_is_cuda_file, sources))
 
@@ -1142,7 +1209,8 @@ def CUDAExtension(name, sources, *args, **kwargs):
         libraries.append('c10_hip')
         libraries.append('torch_hip')
     else:
-        libraries.append('cudart')
+        if not IS_HPCC_EXTENSION:
+            libraries.append('cudart')
         libraries.append('c10_cuda')
         libraries.append('torch_cuda')
     kwargs['libraries'] = libraries
@@ -1215,8 +1283,25 @@ def include_paths(device_type: str = "cpu") -> List[str]:
         # Some internal (old) Torch headers don't properly prefix their includes,
         # so we need to pass -Itorch/lib/include/TH as well.
         os.path.join(lib_include, 'TH'),
-        os.path.join(lib_include, 'THC')
+        os.path.join(lib_include, 'THC'),
+        os.path.join(lib_include, 'ATen', 'native', 'cuda')
     ]
+    if IS_HPCC_EXTENSION:
+        # include cu-bridge wrapper headers.
+        paths.append(os.path.join(HPCC_HOME, 'include'))
+        paths.append(os.path.join(HPCC_HOME, 'include', 'hcr'))
+        paths.append(os.path.join(HPCC_HOME, 'include', 'hcblas'))
+        paths.append(os.path.join(HPCC_HOME, 'include', 'hcfft'))
+        paths.append(os.path.join(HPCC_HOME, 'include', 'hcsolver'))
+        paths.append(os.path.join(HPCC_HOME, 'include', 'hcdnn'))
+        paths.append(os.path.join(HPCC_HOME, 'include', 'common'))
+        paths.append(os.path.join(HPCC_HOME, 'include', 'hcsparse'))
+        paths.append(os.path.join(HPCC_HOME, 'include', 'hcrand'))
+        paths.append(os.path.join(HPCC_HOME, 'include', 'hckl'))
+        paths.append(os.path.join(HPCC_HOME, 'include', 'htsml'))
+        paths.append(os.path.join(HPCC_HOME, 'include', 'hctx'))
+        paths.append(os.path.join(HPCC_HOME, 'include', 'thrust', 'detail'))
+        paths.append(os.path.join(HPCC_HOME, 'tools', 'cu-bridge', 'include'))
     if device_type == "cuda" and IS_HIP_EXTENSION:
         paths.append(os.path.join(lib_include, 'THH'))
         paths.append(_join_rocm_home('include'))
@@ -1866,12 +1951,13 @@ def _write_ninja_file_and_compile_objects(
         with_cuda=with_cuda)
     if verbose:
         print('Compiling objects...', file=sys.stderr)
-    _run_ninja_build(
-        build_directory,
-        verbose,
-        # It would be better if we could tell users the name of the extension
-        # that failed to build but there isn't a good way to get it here.
-        error_prefix='Error compiling objects for extension')
+    with EnvGuard('WCUDA_GUN_COMPILER', 'g++'):
+        _run_ninja_build(
+            build_directory,
+            verbose,
+            # It would be better if we could tell users the name of the extension
+            # that failed to build but there isn't a good way to get it here.
+            error_prefix='Error compiling objects for extension')
 
 
 def _write_ninja_file_and_build_library(
@@ -1923,10 +2009,11 @@ def _write_ninja_file_and_build_library(
 
     if verbose:
         print(f'Building extension module {name}...', file=sys.stderr)
-    _run_ninja_build(
-        build_directory,
-        verbose,
-        error_prefix=f"Error building extension '{name}'")
+    with EnvGuard('WCUDA_GUN_COMPILER', 'g++'):
+        _run_ninja_build(
+            build_directory,
+            verbose,
+            error_prefix=f"Error building extension '{name}'")
 
 
 def is_ninja_available():
@@ -1995,7 +2082,8 @@ def _prepare_ldflags(extra_ldflags, with_cuda, verbose, is_standalone):
                 # Note that it's also possible both don't exist (see _find_cuda_home) - in that case we stay with "lib64"
                 extra_lib_dir = "lib"
             extra_ldflags.append(f'-L{_join_cuda_home(extra_lib_dir)}')
-            extra_ldflags.append('-lcudart')
+            if not IS_HPCC_EXTENSION:
+                extra_ldflags.append('-lcudart')
             if CUDNN_HOME is not None:
                 extra_ldflags.append(f'-L{os.path.join(CUDNN_HOME, "lib64")}')
         elif IS_HIP_EXTENSION:
@@ -2297,7 +2385,8 @@ def _write_ninja_file_to_build_library(path,
         common_cflags += [f'-isystem {shlex.quote(include)}' for include in system_includes]
 
     common_cflags += [f"{x}" for x in _get_glibcxx_abi_build_flags()]
-
+    if IS_HPCC_EXTENSION:
+        common_cflags += COMMON_CC_FLAGS
     if IS_WINDOWS:
         cflags = common_cflags + COMMON_MSVC_FLAGS + ['/std:c++17'] + extra_cflags
         cflags = _nt_quote_args(cflags)
@@ -2310,6 +2399,8 @@ def _write_ninja_file_to_build_library(path,
         cuda_flags += _get_rocm_arch_flags(cuda_flags)
     elif with_cuda:
         cuda_flags = common_cflags + COMMON_NVCC_FLAGS + _get_cuda_arch_flags()
+        if IS_HPCC_EXTENSION:
+            cuda_flags += COMMON_WCUDA_FLAGS
         if IS_WINDOWS:
             for flag in COMMON_MSVC_FLAGS:
                 cuda_flags = ['-Xcompiler', flag] + cuda_flags
@@ -2524,6 +2615,13 @@ def _join_cuda_home(*paths) -> str:
     if CUDA_HOME is None:
         raise OSError('CUDA_HOME environment variable is not set. '
                       'Please set it to your CUDA install root.')
+    if len(paths) == 2 and paths[1] == "nvcc":
+        if not os.path.exists(os.path.join(CUDA_HOME, *paths)):
+            paths_lst = list(paths)
+            paths_lst[1] = "cucc"
+            paths = tuple(paths_lst)
+            if not os.path.exists(os.path.join(CUDA_HOME, *paths)):
+                raise EnvironmentError('There is no nvcc or cucc compiler in ' + CUDA_HOME)
     return os.path.join(CUDA_HOME, *paths)
 
 

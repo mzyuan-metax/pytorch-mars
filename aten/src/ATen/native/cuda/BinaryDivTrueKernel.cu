@@ -41,16 +41,17 @@ void div_true_kernel_cuda(TensorIteratorBase& iter) {
           using opmath_t = at::opmath_type<scalar_t>;
           auto inv_b = opmath_t(1.0) / iter.scalar_value<opmath_t>(2);
           iter.remove_operand(2);
-          gpu_kernel(
-              iter,
-              BUnaryFunctor<scalar_t, scalar_t, scalar_t, MulFunctor<opmath_t>>(
-                  MulFunctor<opmath_t>(), inv_b));
+          gpu_kernel_hpcc_arity1(
+            iter,
+            BUnaryFunctor<scalar_t, scalar_t, scalar_t, MulFunctor<opmath_t>>(
+                MulFunctor<opmath_t>(), inv_b));
+
         });
   } else {
     AT_DISPATCH_FLOATING_AND_COMPLEX_TYPES_AND2(
         kHalf, kBFloat16, common_dtype, "div_true_cuda", [&]() {
           DivFunctor<scalar_t> f;
-          gpu_kernel_with_scalars(iter, f);
+          gpu_kernel_with_scalars_arity2(iter, f);
         });
   }
 }

@@ -50,6 +50,8 @@ from .mm_common import (
     mm_options,
     triton_config,
 )
+from torch._utils_internal import USE_HPCC
+
 
 
 log = logging.getLogger(__name__)

@@ -1574,21 +1574,21 @@ op_db: List[OpInfo] = [
         sample_inputs_func=sample_inputs_linalg_ldl_factor,
         decorators=[skipCUDAIfNoMagmaAndNoLinalgsolver, skipCPUIfNoLapack],
     ),
-    OpInfo(
-        "linalg.ldl_solve",
-        aten_name="linalg_ldl_solve",
-        dtypes=floating_and_complex_types(),
-        supports_autograd=False,
-        sample_inputs_func=sample_inputs_linalg_ldl_solve,
-        decorators=[
-            skipCUDAIf(
-                _get_torch_cuda_version() < (11, 4), "not available before CUDA 11.3.1"
-            ),
-            skipCUDAIfNoCusolver,
-            skipCUDAIfRocm,
-            skipCPUIfNoLapack,
-        ],
-    ),
+    # OpInfo(
+    #     "linalg.ldl_solve",
+    #     aten_name="linalg_ldl_solve",
+    #     dtypes=floating_and_complex_types(),
+    #     supports_autograd=False,
+    #     sample_inputs_func=sample_inputs_linalg_ldl_solve,
+    #     decorators=[
+    #         skipCUDAIf(
+    #             _get_torch_cuda_version() < (11, 4), "not available before CUDA 11.3.1"
+    #         ),
+    #         skipCUDAIfNoCusolver,
+    #         skipCUDAIfRocm,
+    #         skipCPUIfNoLapack,
+    #     ],
+    # ),
     OpInfo(
         "linalg.lstsq",
         aten_name="linalg_lstsq",

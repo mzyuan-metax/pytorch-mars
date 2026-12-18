@@ -5716,8 +5716,7 @@ def _in_projection(
     ), f"expecting value bias shape of {(Eq,)}, but got {b_v.shape}"
     return linear(q, w_q, b_q), linear(k, w_k, b_k), linear(v, w_v, b_v)
 
-
-scaled_dot_product_attention = _add_docstr(
+_scaled_dot_product_attention = _add_docstr(
     torch._C._nn.scaled_dot_product_attention,
     r"""scaled_dot_product_attention(query, key, value, attn_mask=None, dropout_p=0.0,
         is_causal=False, scale=None, enable_gqa=False) -> Tensor:
@@ -5879,6 +5878,36 @@ scaled_dot_product_attention = _add_docstr(
     """,
 )
 
+
+# USE_HPCC
+def scaled_dot_product_attention(query, key, value, attn_mask = None, dropout_p = 0, is_causal = False, scale = None, enable_gqa = False):
+    r"""
+    Introduce two ways to implement MHA:
+    scaled_dot_product_attention: default setting in pytorch, input layout: [batch_size, nheads, seqlen, headdim]
+    flash_attn_func: import form flash_attn, input layout: [batch_size, seqlen, nheads, headdim]
+    """
+    use_flash_attn = (not torch.disable_flash_attn) and (torch.backends.cuda.flash_sdp_enabled() or\
+                                                  torch.backends.cuda.mem_efficient_sdp_enabled())
+    shapes = query.shape
+    if use_flash_attn and len(shapes) == 4 and (query.dtype == torch.half or\
+            query.dtype == torch.bfloat16) and query.is_cuda and shapes[-1] <= 256:
+        # need transpose according to different layout.
+        from flash_attn import flash_attn_func
+        query_t = query.transpose(-2, -3)
+        key_t = key.transpose(-2, -3)
+        value_t = value.transpose(-2, -3)
+        if attn_mask is not None:
+            if attn_mask.dtype == torch.bool:
+                attn_mask_t = torch.zeros(attn_mask.shape, device=query_t.device)
+                attn_mask_t = attn_mask_t.masked_fill(attn_mask.logical_not(), float('-inf'))
+                output = flash_attn_func(query_t, key_t, value_t, dropout_p = dropout_p, causal = is_causal, attn_mask=attn_mask_t.to(dtype=query_t.dtype), softmax_scale=scale)
+            else:
+                output = flash_attn_func(query_t, key_t, value_t, dropout_p = dropout_p, causal = is_causal, attn_mask=attn_mask.to(dtype=query_t.dtype), softmax_scale=scale)
+        else:
+            output = flash_attn_func(query_t, key_t, value_t, dropout_p = dropout_p, causal = is_causal, softmax_scale=scale)
+        return output.transpose(-2, -3)
+    else:
+        return _scaled_dot_product_attention(query, key, value, attn_mask, dropout_p, is_causal, scale = scale, enable_gqa = enable_gqa)
 
 def _mha_shape_check(
     query: Tensor,

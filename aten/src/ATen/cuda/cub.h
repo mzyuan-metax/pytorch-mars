@@ -34,6 +34,17 @@ void radix_sort_pairs_impl(
 
 }  // namespace detail
 
+#ifdef USE_HPCC
+// TODO(): remove this when alignment problem is fixed
+namespace {
+#include <assert.h>
+template<class T>
+bool hcpytorch_is_int2() { return false; }
+template<>
+bool hcpytorch_is_int2<int2>() { return true; }
+}
+#endif
+
 template<typename key_t, typename value_t>
 void radix_sort_pairs(
     const key_t *keys_in, key_t *keys_out,
@@ -48,6 +59,14 @@ void radix_sort_pairs(
                 "This size of value_t is not instantiated. Please instantiate it in cub.cu"
                 " and modify this check.");
   static_assert(sizeof(value_t) == alignof(value_t), "Expected value_t to be size-aligned");
+#ifdef USE_HPCC
+  // TODO(): remove this when alignment problem is fixed
+  if (hcpytorch_is_int2<value_t>()) {
+    assert(0);
+  }
+#else
+  static_assert(sizeof(value_t) == alignof(value_t), "Expected value_t to be size-aligned");
+#endif
   detail::radix_sort_pairs_impl(
       keys_in, keys_out,
       reinterpret_cast<const opaque_t*>(values_in),

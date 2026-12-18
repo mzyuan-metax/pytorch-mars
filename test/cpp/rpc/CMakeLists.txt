@@ -23,24 +23,26 @@ if(USE_TENSORPIPE)
   )
 endif()
 
-add_executable(test_cpp_rpc ${TORCH_RPC_TEST_SOURCES})
-target_include_directories(
-  test_cpp_rpc PRIVATE
-  ${ATen_CPU_INCLUDE})
-target_include_directories(
-  test_cpp_rpc PRIVATE
-  $<BUILD_INTERFACE:${TORCH_SRC_DIR}/csrc/distributed>)
-target_link_libraries(test_cpp_rpc PRIVATE ${TORCH_RPC_TEST_DEPENDENCY_LIBS})
+if(NOT USE_HPCC)
+  add_executable(test_cpp_rpc ${TORCH_RPC_TEST_SOURCES})
+  target_include_directories(
+    test_cpp_rpc PRIVATE
+    ${ATen_CPU_INCLUDE})
+  target_include_directories(
+    test_cpp_rpc PRIVATE
+    $<BUILD_INTERFACE:${TORCH_SRC_DIR}/csrc/distributed>)
+  target_link_libraries(test_cpp_rpc PRIVATE ${TORCH_RPC_TEST_DEPENDENCY_LIBS})
 
-if(USE_CUDA)
-  target_compile_definitions(test_cpp_rpc PRIVATE "USE_CUDA")
-endif()
+  if(USE_CUDA)
+    target_compile_definitions(test_cpp_rpc PRIVATE "USE_CUDA")
+  endif()
 
-if(INSTALL_TEST)
-  set_target_properties(test_cpp_rpc PROPERTIES INSTALL_RPATH "${CMAKE_INSTALL_RPATH}:${_rpath_portable_origin}/../lib")
-  install(TARGETS test_cpp_rpc DESTINATION bin)
-  # Install PDB files for MSVC builds
-  if(MSVC AND BUILD_SHARED_LIBS)
-    install(FILES $<TARGET_PDB_FILE:test_cpp_rpc> DESTINATION bin OPTIONAL)
+  if(INSTALL_TEST)
+    set_target_properties(test_cpp_rpc PROPERTIES INSTALL_RPATH "${CMAKE_INSTALL_RPATH}:${_rpath_portable_origin}/../lib")
+    install(TARGETS test_cpp_rpc DESTINATION bin)
+    # Install PDB files for MSVC builds
+    if(MSVC AND BUILD_SHARED_LIBS)
+      install(FILES $<TARGET_PDB_FILE:test_cpp_rpc> DESTINATION bin OPTIONAL)
+    endif()
   endif()
 endif()

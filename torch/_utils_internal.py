@@ -258,7 +258,6 @@ def maybe_upload_prof_stats_to_manifold(profile_path: str) -> Optional[str]:
     print("Uploading profile stats (fb-only otherwise no-op)")
     return None
 
-
 def log_chromium_event_internal(
     event: Dict[str, Any],
     stack: List[str],
@@ -272,3 +271,5 @@ def record_chromium_event_internal(
     event: Dict[str, Any],
 ):
     return None
+
+USE_HPCC = True if os.getenv('HPCC_PATH') else False    # here use HPCC_PATH as use htcc label

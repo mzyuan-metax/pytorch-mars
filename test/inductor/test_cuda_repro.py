@@ -33,6 +33,7 @@ from torch.testing._internal.common_utils import (
     freeze_rng_state,
     IS_FBCODE,
     skipIfRocm,
+    skipIfHpcc,
     TEST_WITH_ASAN,
 )
 
@@ -1048,6 +1049,7 @@ class CudaReproTests(TestCase):
             torch._dynamo.reset()
             gc.collect()
 
+    @skipIfHpcc
     @unittest.skipIf(
         not PLATFORM_SUPPORTS_FLASH_ATTENTION, "flash attention not supported"
     )
@@ -1339,6 +1341,7 @@ class CudaReproTests(TestCase):
         self.assertEqual(graph.device_types, {"cuda"})
         self.assertEqual(compiled_fn(*inp), fn(*inp))
 
+    @skipIfHpcc
     def test_epilogue_fusion_with_view(self):
         class ToyModel(torch.nn.Module):
             def __init__(self) -> None:

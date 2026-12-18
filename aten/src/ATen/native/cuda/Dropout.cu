@@ -25,6 +25,10 @@
 #include <ATen/ops/zeros_like.h>
 #endif
 
+#ifdef USE_HPCC
+ #include "hpcc_kernels/Droupout_opt.cuh"
+#endif
+
 namespace at::native {
 
 namespace {
@@ -34,6 +38,16 @@ namespace {
 // Note: VEC <= 4 (and in most real-world cases will be 4), so same logic applies.
 const int UNROLL = 4;
 
+#ifdef USE_HPCC
+template <
+  typename scalar_t,
+  typename accscalar_t,
+  typename IndexType,
+  int ADims,
+  int VEC,
+  typename mask_t,
+  std::enable_if_t<VEC != 8, int> = 0>
+#else
 template <
     typename scalar_t,
     typename accscalar_t,
@@ -41,6 +55,7 @@ template <
     int ADims,
     int VEC,
     typename mask_t>
+#endif
 #if __CUDA_ARCH__ >= 350 || defined(USE_ROCM)
 C10_LAUNCH_BOUNDS_2(256, 4)
 #endif
@@ -118,6 +133,7 @@ fused_dropout_kernel_vec(at::cuda::detail::TensorInfo<const scalar_t, IndexType>
     __syncthreads();
   }
 }
+
 
 template <
     typename scalar_t,
@@ -199,7 +215,17 @@ int get_vector_size(at::Tensor self, at::Tensor ret, at::Tensor mask) {
   if (!self.is_non_overlapping_and_dense() || !ret.is_non_overlapping_and_dense() || !mask.is_non_overlapping_and_dense()) {
     vec_size = 1;
   } else {
-    vec_size = memory::can_vectorize_up_to<scalar_t>((const char*)self.const_data_ptr());
+#ifdef USE_HPCC
+    char *env_value = getenv("PYTORCH_ENABLE_SAME_RAND_A100");
+    bool disable_opt = env_value != nullptr && std::string(env_value) == "1";
+    if(hpcc_likely(!at::hpcc::get_hpcc_disable_fast_fused_dropout_kernel() && !disable_opt)){
+      vec_size = memory::can_vectorize_up_to_<scalar_t>((char*)self.data_ptr());
+    } else {
+#endif
+      vec_size = memory::can_vectorize_up_to<scalar_t>((const char*)self.const_data_ptr());
+#ifdef USE_HPCC
+    }
+#endif
   }
 
   // check that we'd have no remainders - prefer a smaller vector size with no remainders over a larger vector and remainder.
@@ -244,6 +270,24 @@ inline void launcher(
 
         if (vec_size > 1) {
           switch (vec_size) {
+#ifdef USE_HPCC
+            case 8:
+              dropout::fused_dropout_kernel_vec<
+                  scalar_t,
+                  accscalar_t,
+                  index_type,
+                  1,
+                  8>
+                  <<<grid, dim_block, 0, at::cuda::getCurrentCUDAStream()>>>(
+                      self_info,
+                      ret_info,
+                      mask_info,
+                      nelem,
+                      pa,
+                      rng_engine_inputs);
+              C10_CUDA_KERNEL_LAUNCH_CHECK();
+              break;
+#endif
             case 4:
               fused_dropout_kernel_vec<
                   scalar_t,
@@ -340,7 +384,17 @@ dropout_cuda(CUDAGeneratorImpl* gen, const Tensor& self, double p){
   unsigned int blocks_per_sm = at::cuda::getCurrentDeviceProperties()->maxThreadsPerMultiProcessor/block_size;
   dim3 dim_block(block_size);
   dim3 grid((nelem + block_size -1)/block_size);
+#if USE_HPCC
+  char *env_value = getenv("PYTORCH_ENABLE_SAME_RAND_A100");
+  if (env_value != nullptr && std::string(env_value) == "1") {
+    // here we simply hardcode A100's situation
+    grid.x = std::min((unsigned int)(108 * 8), grid.x);
+  } else {
+    grid.x = std::min((unsigned int)at::cuda::getCurrentDeviceProperties()->multiProcessorCount * blocks_per_sm, grid.x);
+  }
+#else
   grid.x = std::min((unsigned int)at::cuda::getCurrentDeviceProperties()->multiProcessorCount * blocks_per_sm, grid.x);
+#endif
 //number of times random will be generated per thread, to offset philox counter in thc random state
   int64_t counter_offset = ((nelem - 1)/(block_size*grid.x*UNROLL)+1)*UNROLL;
   PhiloxCudaState rng_engine_inputs;

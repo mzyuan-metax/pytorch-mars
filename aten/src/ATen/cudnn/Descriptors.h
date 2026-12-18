@@ -202,6 +202,13 @@ struct TORCH_CUDA_CPP_API ConvolutionDescriptor
   void set(cudnnDataType_t dataType, int dim, int* pad, int* stride, int * upscale /* aka dilation */, int groups, bool allow_tf32) {
     cudnnDataType_t mathType = dataType;
     if (dataType == CUDNN_DATA_HALF) mathType = CUDNN_DATA_FLOAT;
+
+    #if defined(USE_HPCC)
+      if (dataType == CUDNN_DATA_BFLOAT16) mathType = CUDNN_DATA_FLOAT;
+    #else
+      static_assert(0);
+    #endif
+
     AT_CUDNN_CHECK(cudnnSetConvolutionNdDescriptor(mut_desc(), dim, pad, stride, upscale,
                                           CUDNN_CROSS_CORRELATION, mathType));
     AT_CUDNN_CHECK(cudnnSetConvolutionGroupCount(mut_desc(), groups));
@@ -382,9 +389,15 @@ struct TORCH_CUDA_CPP_API ActivationDescriptor
           &cudnnCreateActivationDescriptor,
           &cudnnDestroyActivationDescriptor> {
   void set(cudnnActivationMode_t mode) {
-    AT_ASSERT(
+    #ifdef USE_HPCC
+      AT_ASSERT(
+        mode == CUDNN_ACTIVATION_RELU || mode == CUDNN_ACTIVATION_IDENTITY,
+        "TODO: support more cuDNN activation modes");
+    #else
+      AT_ASSERT(
         mode == CUDNN_ACTIVATION_RELU,
         "TODO: support more cuDNN activation modes");
+    #endif
     AT_CUDNN_CHECK(cudnnSetActivationDescriptor(
         mut_desc(),
         mode,
@@ -398,11 +411,19 @@ union Constant
   float f;
   double d;
   Constant(cudnnDataType_t dataType, double value) {
-    if (dataType == CUDNN_DATA_HALF || dataType == CUDNN_DATA_FLOAT) {
-      f = static_cast<float>(value);
-    } else {
-      d = value;
-    }
+    #if defined(USE_HPCC)
+      if (dataType == CUDNN_DATA_HALF || dataType == CUDNN_DATA_FLOAT || dataType == CUDNN_DATA_BFLOAT16) {
+        f = static_cast<float>(value);
+      } else {
+        d = value;
+      }
+    #else
+      if (dataType == CUDNN_DATA_HALF || dataType == CUDNN_DATA_FLOAT) {
+        f = static_cast<float>(value);
+      } else {
+        d = value;
+      }
+    #endif
   }
 };
 

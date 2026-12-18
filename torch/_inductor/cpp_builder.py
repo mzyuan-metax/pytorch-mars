@@ -24,6 +24,7 @@ from torch._dynamo.utils import dynamo_timed
 from torch._inductor import config, exc
 from torch._inductor.cpu_vec_isa import invalid_vec_isa, VecISA
 from torch._inductor.runtime.runtime_utils import cache_dir
+from torch._utils_internal import USE_HPCC
 from torch.torch_version import TorchVersion
 
 
@@ -68,6 +69,12 @@ log = logging.getLogger(__name__)
 @functools.lru_cache(1)
 def cpp_compiler_search(search: str) -> str:
     from torch._inductor.codecache import get_lock_dir, LOCK_TIMEOUT
+
+    if USE_HPCC:
+        # USE_HPCC: use cu-bridge's cucc (htcc wrapper) as the C++ compiler for
+        # inductor C++ codegen, mirroring the MACA-stack adaptation. Ported from
+        # the MetaX 2.4/2.8/2.10 inductor adaptation.
+        return os.path.join(os.getenv("HPCC_PATH"), "tools", "cu-bridge", "bin", "cucc")
 
     for cxx in search:
         try:
@@ -676,6 +683,15 @@ def _use_custom_generated_macros() -> List[str]:
     return [" C10_USING_CUSTOM_GENERATED_MACROS"]
 
 
+def _get_use_hpcc_macros() -> List[str]:
+    # USE_HPCC: expose the USE_HPCC macro to inductor-generated C++ so that
+    # hpcc-adapted torch headers take the correct code paths. Ported from the
+    # MetaX 2.4/2.8/2.10 inductor adaptation.
+    if USE_HPCC:
+        return ["USE_HPCC"]
+    return []
+
+
 def _use_fb_internal_macros() -> List[str]:
     if not _IS_WINDOWS:
         if config.is_fbcode():
@@ -1028,6 +1044,7 @@ def get_cpp_torch_options(
 
     torch_cpp_wrapper_definations = _get_torch_cpp_wrapper_defination()
     use_custom_generated_macros_definations = _use_custom_generated_macros()
+    use_hpcc_definations = _get_use_hpcc_macros()
 
     (
         sys_libs_cflags,
@@ -1062,6 +1079,7 @@ def get_cpp_torch_options(
     definations = (
         torch_cpp_wrapper_definations
         + use_custom_generated_macros_definations
+        + use_hpcc_definations
         + isa_macros
         + fb_macro_passthough_args
         + mmap_self_macros

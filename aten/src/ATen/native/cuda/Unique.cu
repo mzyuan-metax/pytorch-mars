@@ -105,7 +105,7 @@ std::tuple<Tensor, Tensor, Tensor> unique_dim_cuda_template(
 
   cudaStream_t stream = at::cuda::getCurrentCUDAStream();
   at::cuda::ThrustAllocator allocator;
-  auto policy = thrust::cuda::par(allocator).on(stream);
+  auto policy = thrust::hc::par(allocator).on(stream);
 
   auto sizes = self.sizes().vec();
   // check how many zero dimensions exist

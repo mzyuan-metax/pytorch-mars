@@ -21,6 +21,10 @@
 #include <ATen/ops/upsample_trilinear3d_backward_native.h>
 #endif
 
+#ifdef USE_HPCC
+#include "hpcc_kernels/UpSampleTrilinear3d_opt.cuh"
+#endif
+
 namespace at::native {
 namespace {
 
@@ -264,6 +268,18 @@ static void upsample_trilinear3d_out_cuda_template(
       at::cuda::getCurrentDeviceProperties()->maxThreadsPerBlock, 512);
   cudaStream_t stream = at::cuda::getCurrentCUDAStream();
 
+#ifdef USE_HPCC
+  if(hpcc_unlikely(at::hpcc::get_hpcc_enable_print_upsample3d_info())){
+    printf("Upsample trilineard info: InputSize = %d,%d,%d,%d,%d, InputStride = %d,%d,%d,%d,%d, \
+OutputSize = %d,%d,%d,%d,%d, OutputStride = %d,%d,%d,%d,%d, \
+output_size = %d,%d,%d, align_corners = %d\n",
+    input.size(0),input.size(1),input.size(2),input.size(3),input.size(4),
+    input.stride(0),input.stride(1),input.stride(2),input.stride(3),input.stride(4),
+    output.size(0),output.size(1),output.size(2),output.size(3),output.size(4),
+    output.stride(0),output.stride(1),output.stride(2),output.stride(3),output.stride(4),
+    output_depth, output_height, output_width, int(align_corners));
+  }
+#endif
   AT_DISPATCH_FLOATING_TYPES_AND2(
       at::ScalarType::Half, at::ScalarType::BFloat16,
       input.scalar_type(), "upsample_trilinear3d_out_frame", [&] {
@@ -279,6 +295,42 @@ static void upsample_trilinear3d_out_cuda_template(
         const accscalar_t rwidth = area_pixel_compute_scale<accscalar_t>(
             input_width, output_width, align_corners, scales_w);
 
+#ifdef USE_HPCC
+        if (output.size(0) * output.size(1) * num_kernels > 0 &&
+          input.is_contiguous(at::MemoryFormat::ChannelsLast3d) &&
+          output.is_contiguous(at::MemoryFormat::ChannelsLast3d) &&
+          hpcc_likely(!at::hpcc::get_hpcc_disable_upsample_trilinear3d_opt())) {
+            int batchsize = output.size(0);
+            int channels = output.size(1);
+            const int nelements = num_kernels * channels;
+            dim3 grid(ceil_div(nelements, num_threads), batchsize, 1);
+            upsample_trilinear3d_out_frame_opt_NDHWC<scalar_t, accscalar_t>
+            <<<grid,
+              num_threads,
+              0,
+              stream>>>(
+              nelements,
+              rdepth,
+              rheight,
+              rwidth,
+              align_corners,
+              idata,
+              odata);
+        } else {
+          upsample_trilinear3d_out_frame<scalar_t, accscalar_t>
+          <<<ceil_div(num_kernels, num_threads),
+              num_threads,
+              0,
+              stream>>>(
+              num_kernels,
+              rdepth,
+              rheight,
+              rwidth,
+              align_corners,
+              idata,
+              odata);
+        }
+#else
         upsample_trilinear3d_out_frame<scalar_t, accscalar_t>
             <<<ceil_div(num_kernels, num_threads),
                num_threads,
@@ -291,6 +343,7 @@ static void upsample_trilinear3d_out_cuda_template(
                 align_corners,
                 idata,
                 odata);
+#endif
         C10_CUDA_KERNEL_LAUNCH_CHECK();
       });
 }

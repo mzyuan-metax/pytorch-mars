@@ -108,7 +108,13 @@ __global__ void avg_pool2d_out_cuda_frame_nhwc(const int nthreads,
 
     accscalar_t aveval = accscalar_t(0);
     const scalar_t* const bottom_slice = bottom_data + n * channels * height * width + c;
+#ifdef USE_HPCC
+    #pragma unroll 1
+#endif
     for (int h = hstart; h < hend; ++h) {
+#ifdef USE_HPCC
+    #pragma unroll 1
+#endif
       for (int w = wstart; w < wend; ++w) {
         aveval += bottom_slice[(h * width + w) * channels];
       }

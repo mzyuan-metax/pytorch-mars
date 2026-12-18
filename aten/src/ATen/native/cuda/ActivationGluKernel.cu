@@ -22,17 +22,28 @@ namespace at::native {
 // glu forward
 // -----------------------------------
 void glu_kernel(TensorIteratorBase& iter) {
-  AT_DISPATCH_FLOATING_TYPES_AND2(
-      kHalf, kBFloat16, iter.dtype(), "glu_cuda", [&]() {
-        using opmath_t = at::opmath_type<scalar_t>;
-        gpu_kernel(iter, [] GPU_LAMBDA(scalar_t a_, scalar_t b_) -> scalar_t {
-          const opmath_t a = a_;
-          const opmath_t b = b_;
-          const opmath_t one = opmath_t(1);
-          const opmath_t sigmoid = one / (one + std::exp(-b));
-          return a * sigmoid;
-        });
+  AT_DISPATCH_FLOATING_TYPES_AND2_DOUBLE_SPECIAL(
+    kHalf, kBFloat16, iter.dtype(), "glu_cuda", 
+    [&]() {
+      using opmath_t = at::opmath_type<scalar_t>;
+      gpu_kernel_hpcc_arity2(iter, [] GPU_LAMBDA(scalar_t a_, scalar_t b_) -> scalar_t {
+        const opmath_t a = a_;
+        const opmath_t b = b_;
+        const opmath_t one = opmath_t(1);
+        const opmath_t sigmoid = one / (one + __expf(-b));
+        return a * sigmoid;
       });
+    },
+    [&]() {
+      using opmath_t = at::opmath_type<scalar_t>;
+      gpu_kernel_hpcc_arity2(iter, [] GPU_LAMBDA(scalar_t a_, scalar_t b_) -> scalar_t {
+        const opmath_t a = a_;
+        const opmath_t b = b_;
+        const opmath_t one = opmath_t(1);
+        const opmath_t sigmoid = one / (one + std::exp(-b));
+        return a * sigmoid;
+      });
+    });
 }
 
 // -----------------------------------

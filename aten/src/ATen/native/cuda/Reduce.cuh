@@ -1,5 +1,4 @@
 #pragma once
-
 #include <ATen/core/Array.h>
 #include <ATen/cuda/CUDAContext.h>
 #include <ATen/cuda/DeviceUtils.cuh>
@@ -17,15 +16,15 @@
 #include <type_traits>
 #include <utility>
 #include <thrust/pair.h>
-
 #include <ATen/native/cuda/jit_utils.h>
+#include <ATen/native/cuda/hpcc_kernels/reduce_utils.cuh>
+#include <ATen/native/cuda/hpcc_kernels/reduce_interface.cuh>
 
 namespace at::native {
-
+using at::detail::Array;
 static inline int64_t div_up(int64_t a, int64_t b) {
   return (a + b - 1) / b;
 }
-
 // returns floor(log2(n))
 static inline int last_pow2(int n) {
   n |= (n >>  1);
@@ -35,7 +34,6 @@ static inline int last_pow2(int n) {
   n |= (n >> 16);
   return std::max(1, n - (n >> 1));
 }
-
 // returns reduced fraction numerator & denominator
 C10_HOST_DEVICE static void reduce_fraction(size_t &numerator, size_t &denominator) {
   // get GCD of num and denom using Euclid's algorithm.
@@ -49,34 +47,27 @@ C10_HOST_DEVICE static void reduce_fraction(size_t &numerator, size_t &denominat
       a = b;
       b = tmp;
   }
-
   // a is now the GCD
   numerator /= a;
   denominator /= a;
 }
-
 //template for changing MAX_NUM_THREADS based on op dtype
 template <typename T>
 struct mnt_wrapper {
   static constexpr int MAX_NUM_THREADS = 512;
 };
-
 template <>
 struct mnt_wrapper <c10::complex<double>>{
   static constexpr int MAX_NUM_THREADS = 256;
 };
-
 constexpr int max_reduce_threads(c10::ScalarType type) {
   return type == kComplexDouble ? 256 : 512;
 }
-
 struct ReduceConfig {
   static constexpr int BLOCK_X = 0;
   static constexpr int BLOCK_Y = 1;
   static constexpr int CTA = 2;
-
   static constexpr int input_vec_size = 4;
-
   ReduceConfig(int element_size_bytes, int num_outputs, int num_inputs)
     : element_size_bytes(element_size_bytes)
     , num_inputs(num_inputs)
@@ -89,14 +80,11 @@ struct ReduceConfig {
   int ctas_per_output = 1;
   int input_mult[3] = {0, 0, 0};
   int output_mult[2] = {0, 0};
-
   int block_width;
   int block_height;
   int num_threads;
-
   bool vectorize_input = false;
   int output_vec_size = 1;
-
   template <typename T>
   void set_block_dimension(int64_t dim0, int64_t dim1) {
     const int max_num_threads = mnt_wrapper<T>::MAX_NUM_THREADS / output_vec_size;
@@ -107,50 +95,40 @@ struct ReduceConfig {
     block_width = std::min(dim0_pow2, int(max_num_threads / block_height));
     num_threads = block_width * block_height;
   }
-
   int split_input(int parallelism) {
     int step = step_input;
     step_input *= parallelism;
     return step;
   }
-
   int split_output(int parallelism) {
     int step = step_output;
     step_output *= parallelism;
     return step;
   }
-
   dim3 block() const {
     return dim3(block_width, block_height);
   }
-
   dim3 grid() const {
     return dim3(div_up(num_outputs / output_vec_size, step_output), ctas_per_output);
   }
-
   C10_HOST_DEVICE bool should_block_x_reduce() const {
     return input_mult[BLOCK_X] != 0;
   }
-
   C10_HOST_DEVICE bool should_block_y_reduce() const {
     return input_mult[BLOCK_Y] != 0;
   }
-
   C10_HOST_DEVICE bool should_global_reduce() const {
     return input_mult[CTA] != 0;
   }
-
   C10_DEVICE bool should_store(int output_idx) const {
     return output_idx < num_outputs &&
       (!should_block_x_reduce() || threadIdx.x == 0) &&
       (!should_block_y_reduce() || threadIdx.y == 0);
   }
-
   C10_DEVICE bool should_reduce_tail() const {
     return (!should_block_y_reduce() || threadIdx.y == 0) &&
       (!should_global_reduce() || blockIdx.y == 0);
   }
-
   C10_HOST_DEVICE int input_idx() const {
     int lane = threadIdx.x;
     int warp = threadIdx.y;
@@ -159,7 +137,6 @@ struct ReduceConfig {
             warp * input_mult[BLOCK_Y] +
             cta2 * input_mult[CTA]);
   }
-
   template <int output_vec_size>
   C10_HOST_DEVICE int output_idx() const {
     int lane = threadIdx.x;
@@ -169,11 +146,9 @@ struct ReduceConfig {
             warp * output_mult[BLOCK_Y] +
             cta1 * step_output) * output_vec_size;
   }
-
   C10_DEVICE int shared_memory_offset(int offset) const {
     return threadIdx.x + (threadIdx.y + offset) * blockDim.x;
   }
-
   C10_DEVICE int staging_memory_offset(int cta2) const {
     int offset = cta2 + blockIdx.x * gridDim.y;
     if (!should_block_x_reduce()) {
@@ -181,7 +156,6 @@ struct ReduceConfig {
     }
     return offset;
   }
-
   int shared_memory_size() const {
     if (!should_block_y_reduce() &&
         (!should_block_x_reduce() ||
@@ -190,7 +164,6 @@ struct ReduceConfig {
     }
     return element_size_bytes * num_threads * output_vec_size;
   }
-
   int64_t global_memory_size() const {
     if (!should_global_reduce()) {
       return 0;
@@ -201,27 +174,22 @@ struct ReduceConfig {
     }
     return size;
   }
-
   int semaphore_size() const {
     if (!should_global_reduce()) {
       return 0;
     }
     return sizeof(int) * grid().x;
   }
-
   int values_per_thread() const {
     return div_up(num_inputs, step_input);
   }
 };
-
 std::ostream& operator<<(std::ostream& out, const ReduceConfig& config);
-
 template<int nt, int output_vec_size, typename R>
 C10_LAUNCH_BOUNDS_2(nt, 4)
 __global__ void reduce_kernel(R reduction) {
   reduction.template run<output_vec_size>();
 }
-
 template <typename index_t>
 static OffsetCalculator<2, index_t> make_output_calculator(const TensorIterator& iter) {
   int num_reduce_dims = iter.num_reduce_dims();
@@ -235,7 +203,6 @@ static OffsetCalculator<2, index_t> make_output_calculator(const TensorIterator&
   auto shape = iter.shape().data() + num_reduce_dims;
   return OffsetCalculator<2, index_t>(num_output_dims, shape, strides.data());
 }
-
 template <typename index_t>
 static OffsetCalculator<1, index_t> make_input_calculator(const TensorIterator& iter) {
   int num_reduce_dims = iter.num_reduce_dims();
@@ -245,12 +212,10 @@ static OffsetCalculator<1, index_t> make_input_calculator(const TensorIterator& 
   };
   return OffsetCalculator<1, index_t>(num_reduce_dims, iter.shape().data(), strides.data());
 }
-
 template <typename out_scalar_t, typename func_t>
 struct func_wrapper_t {
   using arg_t = typename binary_function_traits<func_t>::arg1_t;
   using scalar_t = typename binary_function_traits<func_t>::arg2_t;
-
   func_t combine;
   static inline __device__ out_scalar_t project(arg_t arg) {
     return (out_scalar_t) arg;
@@ -258,25 +223,20 @@ struct func_wrapper_t {
   static inline __device__ arg_t warp_shfl_down(arg_t arg, int offset) {
     return WARP_SHFL_DOWN(arg, offset);
   }
-
   static __device__ arg_t translate_idx(arg_t acc, int64_t /*idx*/) {
     return acc;
   }
-
   func_wrapper_t(const func_t& op) : combine(op) {
   }
-
   // wrap a normal reduction that ignores the index
   __device__ arg_t reduce(arg_t acc, scalar_t val, int64_t idx) const {
     return combine(acc, val);
   }
 };
-
 template <typename scalar_t, typename func_t>
 func_wrapper_t<scalar_t, func_t> func_wrapper(const func_t& op) {
   return func_wrapper_t<scalar_t, func_t> { op };
 }
-
 template <typename scalar_t, typename out_scalar_t=scalar_t>
 struct ReduceJitOp {
 //ReduceJitOp is almost like ReduceOp, but it doesn't have ops functor that specifies reduction operations
@@ -285,7 +245,6 @@ struct ReduceJitOp {
   using OutputCalculator = OffsetCalculator<2, uint32_t>;
   //TODO for now arg_t is always opmath_t of the input, later we'll need to change it
   using arg_t = at::opmath_type<scalar_t>;
-
   static constexpr int input_vec_size = ReduceConfig::input_vec_size;
   //TODO - ReduceJitOp will probably need to be changed for reductions that need full functor,
   //not just wrapper
@@ -305,7 +264,6 @@ struct ReduceJitOp {
   bool accumulate;
   bool final_output;
   int noutputs;
-
   ReduceJitOp(
       ReduceConfig config,
       InputCalculator input_calc,
@@ -335,21 +293,16 @@ struct ReduceJitOp {
     }
   }
 };
-
 template <typename scalar_t, typename ops_t, typename index_t, typename out_scalar_t=scalar_t, int vt0=4>
 struct ReduceOp {
   using traits = function_traits<decltype(&ops_t::reduce)>;
   using arg_t = typename std::decay<typename traits::template arg<0>::type>::type;
-
   using InputCalculator = OffsetCalculator<1, index_t>;
   using OutputCalculator = OffsetCalculator<2, index_t>;
-
   static constexpr bool can_accumulate_in_output =
     std::is_convertible_v<arg_t, out_scalar_t>
     && std::is_convertible_v<out_scalar_t, arg_t>;
-
   static constexpr int input_vec_size = ReduceConfig::input_vec_size;
-
   ops_t ops;
   arg_t ident;
   ReduceConfig config;
@@ -367,7 +320,6 @@ struct ReduceOp {
   bool accumulate;
   bool final_output;
   int noutputs;
-
   ReduceOp(
       ops_t ops,
       ReduceConfig config,
@@ -398,7 +350,6 @@ struct ReduceOp {
       dst[1] = dst1.value();
     }
   }
-
   template <int output_vec_size>
   C10_DEVICE void run() const {
     extern __shared__ char shared_memory[];
@@ -408,12 +359,10 @@ struct ReduceOp {
 
     using arg_vec_t = std::array<arg_t, output_vec_size>;
     arg_vec_t value;
-
     if (output_idx < config.num_outputs && input_idx < config.num_inputs) {
       const scalar_t* input_slice = (const scalar_t*)((const char*)src + base_offsets1);
       value = thread_reduce<output_vec_size>(input_slice);
     }
-
     if (config.should_block_y_reduce()) {
       value = block_y_reduce<output_vec_size>(value, shared_memory);
     }
@@ -425,13 +374,11 @@ struct ReduceOp {
     using offset_vec_t = std::array<index_t, output_vec_size>;
     offset_vec_t base_offsets;
     out_ptr_vec_t out;
-
     #pragma unroll
     for (int i = 0; i < output_vec_size; i++) {
       base_offsets[i] = output_calc.get(output_idx + i)[0];
       out[i] = (out_scalar_t*)((char*)dst[0] + base_offsets[i]);
     }
-
     arg_vec_t* acc = nullptr;
     if (acc_buf != nullptr) {
       size_t numerator = sizeof(arg_t);
@@ -439,7 +386,6 @@ struct ReduceOp {
       reduce_fraction(numerator, denominator);
       acc = (arg_vec_t*)((char*)acc_buf + (base_offsets[0] * numerator / denominator));
     }
-
     if (config.should_global_reduce()) {
       value = global_reduce<output_vec_size>(value, acc, shared_memory);
     } else if (config.should_store(output_idx)) {
@@ -449,7 +395,6 @@ struct ReduceOp {
           value[i] = ops.translate_idx(value[i], base_idx);
         }
       }
-
       if (acc == nullptr) {
         if (accumulate) {
           value = accumulate_in_output<output_vec_size, can_accumulate_in_output>(out, value);
@@ -477,7 +422,6 @@ struct ReduceOp {
       }
     }
   }
-
   template <int output_vec_size>
   C10_DEVICE std::array<arg_t, output_vec_size> thread_reduce(const scalar_t* data) const {
     if (config.vectorize_input) {
@@ -497,10 +441,8 @@ struct ReduceOp {
       }
     }
   }
-
   C10_DEVICE arg_t input_vectorized_thread_reduce_impl(const scalar_t* data) const {
     index_t end = config.num_inputs;
-
     // Handle the head of input slice where data is not aligned
     arg_t value = ident;
     constexpr int align_bytes = alignof(at::native::memory::aligned_vector<scalar_t, input_vec_size>);
@@ -516,22 +458,17 @@ struct ReduceOp {
       data += align_elements;
       shift = align_elements - shift;
     }
-
     // Do the vectorized reduction
     using load_t = at::native::memory::aligned_vector<scalar_t, input_vec_size>;
-
     index_t idx = config.input_idx();
     const index_t stride = config.step_input;
-
     // Multiple accumulators to remove dependency between unrolled loops.
     arg_t value_list[input_vec_size];
     value_list[0] = value;
-
     #pragma unroll
     for (int i = 1; i < input_vec_size; i++) {
       value_list[i] = ident;
     }
-
     while (idx * input_vec_size + input_vec_size - 1 < end) {
       const auto values_vec = memory::load_vector<input_vec_size>(data, idx);
       #pragma unroll
@@ -540,7 +477,6 @@ struct ReduceOp {
       }
       idx += stride;
     }
-
     // tail
     index_t tail_start = end - end % input_vec_size;
     if (config.should_reduce_tail()) {
@@ -550,7 +486,6 @@ struct ReduceOp {
         value_list[0] = ops.reduce(value_list[0], value, idx + shift);
       }
     }
-
     // combine accumulators
     #pragma unroll
     for (int i = 1; i < input_vec_size; i++) {
@@ -558,7 +493,6 @@ struct ReduceOp {
     }
     return value_list[0];
   }
-
   template <int output_vec_size, typename offset_calc_t>
   C10_DEVICE std::array<arg_t, output_vec_size> thread_reduce_impl(const scalar_t* data_, offset_calc_t calc) const {
     index_t idx = config.input_idx();
@@ -567,10 +501,8 @@ struct ReduceOp {
 
     using arg_vec_t = std::array<arg_t, output_vec_size>;
     using load_t = at::native::memory::aligned_vector<scalar_t, output_vec_size>;
-
     // Multiple accumulators to remove dependency between unrolled loops.
     arg_vec_t value_list[vt0];
-
     #pragma unroll
     for (int i = 0; i < vt0; i++) {
       #pragma unroll
@@ -578,9 +510,7 @@ struct ReduceOp {
         value_list[i][j] = ident;
       }
     }
-
     load_t values[vt0];
-
     while (idx + (vt0 - 1) * stride < end) {
       #pragma unroll
       for (index_t i = 0; i < vt0; i++) {
@@ -596,7 +526,6 @@ struct ReduceOp {
       }
       idx += stride * vt0;
     }
-
     // tail
     int idx_ = idx;
     #pragma unroll
@@ -620,7 +549,6 @@ struct ReduceOp {
       }
       idx += stride;
     }
-
     // combine accumulators
     #pragma unroll
     for (int i = 1; i < vt0; i++) {
@@ -631,7 +559,6 @@ struct ReduceOp {
     }
     return value_list[0];
   }
-
   template <int output_vec_size>
   C10_DEVICE std::array<arg_t, output_vec_size> block_x_reduce(std::array<arg_t, output_vec_size> value, char* shared_memory) const {
     using args_vec_t = std::array<arg_t, output_vec_size>;
@@ -653,9 +580,7 @@ struct ReduceOp {
       }
       dim_x = warpSize;
     }
-
     __syncthreads();
-
     for (int offset = 1; offset < dim_x; offset <<= 1) {
       #pragma unroll
       for (int i = 0; i < output_vec_size; i++) {
@@ -665,7 +590,6 @@ struct ReduceOp {
     }
     return value;
   }
-
   template <int output_vec_size>
   C10_DEVICE std::array<arg_t, output_vec_size> block_y_reduce(std::array<arg_t, output_vec_size> value, char* shared_memory) const {
     using args_vec_t = std::array<arg_t, output_vec_size>;
@@ -684,21 +608,16 @@ struct ReduceOp {
     }
     return value;
   }
-
   C10_DEVICE bool mark_block_finished() const {
     __shared__ bool is_last_block_done_shared;
-
     __syncthreads();
     if (threadIdx.x == 0 && threadIdx.y == 0) {
       int prev_blocks_finished = atomicAdd(&semaphores[blockIdx.x], 1);
       is_last_block_done_shared = (prev_blocks_finished == gridDim.y - 1);
     }
-
     __syncthreads();
-
     return is_last_block_done_shared;
   }
-
   template <int output_vec_size, bool can_acc>
   C10_DEVICE std::array<arg_t, output_vec_size> accumulate_in_output(
     std::array<out_scalar_t*, output_vec_size> out,
@@ -712,7 +631,6 @@ struct ReduceOp {
     }
     return ret;
   }
-
   template <bool can_acc>
   C10_DEVICE out_scalar_t get_accumulated_output(
     out_scalar_t* out, arg_t value,
@@ -721,7 +639,6 @@ struct ReduceOp {
     CUDA_KERNEL_ASSERT(!final_output);
     return (out_scalar_t)value;
   }
-
   // This function should never be called --
   // it's the version of `accumulate_in_output`
   // when accumulation in the output is not possible.
@@ -734,7 +651,6 @@ struct ReduceOp {
     CUDA_KERNEL_ASSERT(false);
     return {arg_t{}};
   }
-
   // This function should never be called --
   // it's the version of `get_accumulated_output`
   // when accumulation in the output is not possible.
@@ -746,14 +662,12 @@ struct ReduceOp {
     CUDA_KERNEL_ASSERT(false);
     return *out;
   }
-
   template<class T>
   C10_DEVICE void set_results(const T x, const index_t base_offset) const {
     CUDA_KERNEL_ASSERT(noutputs == 1);
     auto res = (out_scalar_t*)((char*)dst[0] + base_offset);
     *res = x;
   }
-
   //Currently implemented for max of two outputs
   template<class T1, class T2>
   C10_DEVICE void set_results(const thrust::pair<T1, T2> x, const index_t base_offset) const {
@@ -768,7 +682,6 @@ struct ReduceOp {
       *res1 = x.second;
     }
   }
-
   template <int output_vec_size>
   C10_DEVICE void set_results_to_output(std::array<arg_t, output_vec_size> value, std::array<index_t, output_vec_size> base_offset) const {
     CUDA_KERNEL_ASSERT(final_output);
@@ -777,34 +690,28 @@ struct ReduceOp {
       set_results(ops.project(value[i]), base_offset[i]);
     }
   }
-
   template <int output_vec_size>
   C10_DEVICE std::array<arg_t, output_vec_size> global_reduce(std::array<arg_t, output_vec_size> value, std::array<arg_t, output_vec_size> *acc, char* shared_memory) const {
     using arg_vec_t = std::array<arg_t, output_vec_size>;
     using out_ptr_vec_t = std::array<out_scalar_t*, output_vec_size>;
     using offset_vec_t = std::array<index_t, output_vec_size>;
-
     arg_vec_t* reduce_buffer = (arg_vec_t*)cta_buf;
     index_t output_idx = config.output_idx<output_vec_size>();
     offset_vec_t base_offsets;
     out_ptr_vec_t out;
-
     #pragma unroll
     for (int i = 0; i < output_vec_size; i++) {
       base_offsets[i] = output_calc.get(output_idx + i)[0];
       out[i] = (out_scalar_t*)((char*)dst[0] + base_offsets[i]);
     }
-
     bool should_store = config.should_store(output_idx);
     if (should_store) {
       index_t offset = config.staging_memory_offset(blockIdx.y);
       reduce_buffer[offset] = value;
     }
-
     __threadfence(); // make sure writes are globally visible
     __syncthreads(); // if multiple warps in this block wrote to staging, make sure they're all done
     bool is_last_block_done = mark_block_finished();
-
     if (is_last_block_done) {
       __threadfence(); // complete the acquire pattern after atomic
       for (auto &v : value) {
@@ -844,7 +751,6 @@ struct ReduceOp {
             value[i] = ops.translate_idx(value[i], base_idx);
           }
         }
-
         if (acc == nullptr) {
           if (accumulate) {
             value = accumulate_in_output<output_vec_size, can_accumulate_in_output>(out, value);
@@ -872,19 +778,15 @@ struct ReduceOp {
         }
       }
     }
-
     return value;
   }
 };
-
 template<int max_threads, typename R>
 static void launch_reduce_kernel(const ReduceConfig& config, const R& reduction) {
   dim3 block = config.block();
   dim3 grid = config.grid();
-
   auto stream = at::cuda::getCurrentCUDAStream();
   int shared_memory = config.shared_memory_size();
-
   switch(config.output_vec_size) {
   case 4:
     reduce_kernel<max_threads / 4, 4, R><<<grid, block, shared_memory, stream>>>(reduction);
@@ -899,7 +801,6 @@ static void launch_reduce_kernel(const ReduceConfig& config, const R& reduction)
     C10_CUDA_KERNEL_LAUNCH_CHECK();
   }
 }
-
 inline void launch_jitted_reduce_kernel(
     std::mutex &jiterator_mutex,
     std::array<at::cuda::jit::NvrtcFunction, 3> &fn_cache,
@@ -907,7 +808,6 @@ inline void launch_jitted_reduce_kernel(
     int vt0, const ReduceConfig& config, void *reduction) {
   dim3 block = config.block();
   dim3 grid = config.grid();
-
   int shared_memory = config.shared_memory_size();
   at::cuda::jit::NvrtcFunction* fn_ptr;
   switch(config.output_vec_size) {
@@ -925,7 +825,6 @@ inline void launch_jitted_reduce_kernel(
         max_reduce_threads(desc.f_inputs_type) / config.output_vec_size;
     auto code = at::cuda::jit::generate_reduction_code(
         desc, vt0, true, false, config.output_vec_size, max_threads_codegen);
-
     *fn_ptr = at::cuda::jit::jit_pwise_function(code, "reduction_" + desc.name);
   }
   constexpr int kernel_args = 1;
@@ -933,12 +832,9 @@ inline void launch_jitted_reduce_kernel(
   args[0] = reduction;
   at::cuda::jit::launch_jitted_pwise_function(*fn_ptr, args, grid, block, shared_memory);
 }
-
-
 class AccumulationBuffer {
  public:
   AccumulationBuffer() {}
-
   AccumulationBuffer(size_t acc_t_size, size_t out_t_size, char* out_ptr, int64_t size) {
     out_ptr_ = (char*)out_ptr;
     if (out_t_size >= acc_t_size) {
@@ -955,14 +851,12 @@ class AccumulationBuffer {
       reduce_fraction(numerator_, denominator_);
     }
   }
-
   char* get_acc_slice(char* out_ptr) {
     if (acc_ptr_ == nullptr) {
       return nullptr;
     }
     return acc_ptr_ + ((out_ptr - out_ptr_) * numerator_ / denominator_);
   }
-
  private:
   char* acc_ptr_ = nullptr;
   char* out_ptr_ = nullptr;
@@ -970,7 +864,6 @@ class AccumulationBuffer {
   size_t denominator_;
   at::DataPtr buffer_;
 };
-
 template <typename scalar_t>
 int get_output_vec_size(const TensorIterator &iter) {
   int vec_size = 4;
@@ -979,13 +872,10 @@ int get_output_vec_size(const TensorIterator &iter) {
       vec_size /= 2;
     }
   };
-
   uint64_t base_address = reinterpret_cast<uint64_t>(iter.data_ptr(iter.noutputs())) / sizeof(scalar_t);
   update_vec_size(base_address);
-
   const int output_index = iter.num_reduce_dims();
   update_vec_size(iter.shape()[output_index]);
-
   int j = 0;
   for(auto i : iter.strides(iter.noutputs())) {
     if (j != output_index) {
@@ -995,7 +885,6 @@ int get_output_vec_size(const TensorIterator &iter) {
   }
   return vec_size;
 }
-
 template<typename arg_t, typename scalar_t, int vt0>
 ReduceConfig setReduceConfig(const TensorIterator& iter){
   // Start by assuming that each thread handles a single output and all
@@ -1003,14 +892,11 @@ ReduceConfig setReduceConfig(const TensorIterator& iter){
   int64_t num_outputs = iter.num_output_elements();
   int64_t inputs_per_output = iter.numel() / num_outputs;
   int input_index = iter.ntensors() - 1;
-
   auto config = ReduceConfig(sizeof(arg_t), num_outputs, inputs_per_output);
-
   int64_t dim0;
   int64_t dim1;
   int64_t fastest_moving_stride;
   bool reduction_on_fastest_striding_dimension;
-
   if (iter.ndim() > 0) {
     // Adjust block size to map block width to fastest changing dimension of input
     // tensor. This grants the best possible memory accessing pattern, given that
@@ -1047,7 +933,6 @@ ReduceConfig setReduceConfig(const TensorIterator& iter){
     dim0 = 1;
     dim1 = 1;
   }
-
   // We do vectorization to gain better memory access, there are two cases which we call
   // "vectorize along input" and "vectorize along output". Note that the "input/output"
   // here does not mean we are vectorizing load/store instructions. We always only vectorize
@@ -1075,13 +960,10 @@ ReduceConfig setReduceConfig(const TensorIterator& iter){
       dim0 /= config.output_vec_size;
     }
   }
-
   // Adjust block_width and block_height
   config.set_block_dimension<scalar_t>(dim0, dim1);
-
   int block_width = config.block_width;
   int block_height = config.block_height;
-
   if (iter.ndim() == 0 || reduction_on_fastest_striding_dimension) {
     // Split the input across lanes if the input is contiguous in the reduced
     // dimension. This will require reduction between threads using warp
@@ -1091,7 +973,6 @@ ReduceConfig setReduceConfig(const TensorIterator& iter){
     // Otherwise split the output across lanes in a warp.
     config.output_mult[0] = config.split_output(block_width);
   }
-
   constexpr int min_values_per_thread = 16;
   constexpr int max_values_per_thread = 256;
 
@@ -1168,12 +1049,10 @@ ReduceConfig setReduceConfig(const TensorIterator& iter){
   }
   return config;
 };
-
 template <typename scalar_t, typename out_scalar_t, int vt0=4, typename ops_t, typename ident_t=double>
 inline void gpu_reduce_kernel(TensorIterator& iter, const ops_t& ops, ident_t ident=0,
                               AccumulationBuffer* acc_buf_ptr=nullptr, int64_t base_idx=0) {
   AT_ASSERT(iter.numel() > 0 && iter.ntensors() - iter.noutputs() == 1 && iter.noutputs() >= 1);
-
   using traits = function_traits<decltype(&ops_t::reduce)>;
   using arg_t = typename traits::template arg<0>::type;
   // at::Half/at::ComplexHalf overflows easily as it's range is very small.
@@ -1193,8 +1072,8 @@ inline void gpu_reduce_kernel(TensorIterator& iter, const ops_t& ops, ident_t id
   static constexpr bool can_accumulate_in_output =
       std::is_convertible_v<arg_t, out_scalar_t> &&
       !(is_inp_out_type_half_or_chalf || is_inp_out_type_bfloat16);
-
   bool can_use_32bit_indexing = iter.can_use_32bit_indexing();
+  bool use_hpcc_kernel = acc_buf_ptr == NULL && can_use_32bit_indexing;
   std::unique_ptr<AccumulationBuffer> owned_buf_ptr;
   // The acc_buf_ptr is a shared pointer. It is create at the first entrance and
   // reused by all recursive function calls.
@@ -1216,17 +1095,14 @@ inline void gpu_reduce_kernel(TensorIterator& iter, const ops_t& ops, ident_t id
     }
     acc_buf_ptr = owned_buf_ptr.get();
   }
-
   if (!can_use_32bit_indexing) {
     for (auto& sub_iter : iter.with_32bit_indexing()) {
       int64_t sub_iter_base_idx = sub_iter.view_offsets()[0];
-
       gpu_reduce_kernel<scalar_t, out_scalar_t, vt0>(sub_iter, ops, ident,
           acc_buf_ptr, sub_iter_base_idx);
     }
     return;
   }
-
   const char* in_data = (char*)iter.data_ptr(iter.ntensors() - 1);
   char* out_data = (char*)iter.data_ptr(0);
   const auto noutputs = iter.noutputs();
@@ -1237,7 +1113,6 @@ inline void gpu_reduce_kernel(TensorIterator& iter, const ops_t& ops, ident_t id
     out_data_extra = std::nullopt;
   }
   char* acc_data = acc_buf_ptr->get_acc_slice(out_data);
-
   ReduceConfig config = setReduceConfig<arg_t, scalar_t, vt0>(iter);
   at::DataPtr buffer;
   at::DataPtr semaphores;
@@ -1245,11 +1120,9 @@ inline void gpu_reduce_kernel(TensorIterator& iter, const ops_t& ops, ident_t id
     auto& allocator = *c10::cuda::CUDACachingAllocator::get();
     buffer = allocator.allocate(config.global_memory_size());
     semaphores = allocator.allocate(config.semaphore_size());
-
     auto stream = at::cuda::getCurrentCUDAStream();
     AT_CUDA_CHECK(cudaMemsetAsync(semaphores.get(), 0, config.semaphore_size(), stream));
   }
-
   AT_ASSERT(can_use_32bit_indexing);
   auto output_calc = make_output_calculator<uint32_t>(iter);
   auto input_calc = make_input_calculator<uint32_t>(iter);
@@ -1270,16 +1143,29 @@ inline void gpu_reduce_kernel(TensorIterator& iter, const ops_t& ops, ident_t id
   reduce.accumulate = iter.should_accumulate();
   reduce.final_output = iter.is_final_output();
 
-  launch_reduce_kernel<mnt_wrapper<scalar_t>::MAX_NUM_THREADS>(config, reduce);
-}
+  if (hpcc_unlikely(at::hpcc::get_hpcc_enable_print_reduce_kernel())) {
+    ReduceKernelType reduce_type = get_reduce_kernel_type<scalar_t, out_scalar_t, arg_t, vt0>(iter, use_hpcc_kernel);
+    print_reduce_info<scalar_t, out_scalar_t, arg_t>(reduce_type, iter);
+    if (reduce_type ==  ReduceOriginKernel) {
+      std::cout << "cuda config: " << config << std::endl;
+    }
+  }  
 
+  auto can_vectorize = [&](void * ptr, size_t alignment){uint64_t addr = reinterpret_cast<uint64_t>(ptr); return addr % alignment == 0;};
+  bool address_can_vectorize = can_vectorize((void *)in_data, sizeof(int32_t)) && can_vectorize((void *)out_data, sizeof(int32_t))
+                             && can_vectorize((void *)(out_data_extra.value_or(nullptr)), sizeof(int32_t));
+  if (address_can_vectorize && is_launch_reduce_hpcc_kernel<scalar_t, out_scalar_t, arg_t, vt0>(iter, use_hpcc_kernel))  {
+    launch_reduce_hpcc_kernel<scalar_t, out_scalar_t, arg_t, vt0, mnt_wrapper<scalar_t>::MAX_NUM_THREADS>(iter, reduce, use_hpcc_kernel);
+  } else {
+    launch_reduce_kernel<mnt_wrapper<scalar_t>::MAX_NUM_THREADS>(config, reduce);
+  }
+}
 //TODO this is 100 lines of almost-copy-paste, because we have to have different template args for this function
 //try unifying with gpu_reduce_kernel
 template <char const* name, typename scalar_t, typename out_scalar_t, int vt0=4, typename ident_t=double>
 inline void jitted_gpu_reduce_kernel(TensorIterator& iter, const std::string& func, ident_t ident=0,
                               AccumulationBuffer* acc_buf_ptr=nullptr, int64_t base_idx=0) {
   AT_ASSERT(iter.numel() > 0 && iter.ntensors() - iter.noutputs() == 1 && iter.noutputs() >= 1);
-
   //TODO - this will be different for more complicated reductions, but for now reductions using
   //func_wrapper all have arg_t = opmath
   using arg_t = at::opmath_type<scalar_t>;
@@ -1300,10 +1186,8 @@ inline void jitted_gpu_reduce_kernel(TensorIterator& iter, const std::string& fu
   static constexpr bool can_accumulate_in_output =
       std::is_convertible_v<arg_t, out_scalar_t> &&
       !(is_inp_out_type_half_or_chalf || is_inp_out_type_bfloat16);
-
   bool can_use_32bit_indexing = iter.can_use_32bit_indexing();
   std::unique_ptr<AccumulationBuffer> owned_buf_ptr;
-
   // The acc_buf_ptr is a shared pointer. It is create at the first entrance and
   // reused by all recursive function calls.
   if (acc_buf_ptr == NULL) {
@@ -1324,17 +1208,14 @@ inline void jitted_gpu_reduce_kernel(TensorIterator& iter, const std::string& fu
     }
     acc_buf_ptr = owned_buf_ptr.get();
   }
-
   if (!can_use_32bit_indexing) {
     for (auto& sub_iter : iter.with_32bit_indexing()) {
       int64_t sub_iter_base_idx = sub_iter.view_offsets()[0];
-
       jitted_gpu_reduce_kernel<name, scalar_t, out_scalar_t, vt0>(sub_iter, func, ident,
           acc_buf_ptr, sub_iter_base_idx);
     }
     return;
   }
-
   //TODO - for now we support a single input, we may be able to relax this constraint
   const char* in_data = (char*)iter.data_ptr(iter.ntensors() - 1);
   char* out_data = (char*)iter.data_ptr(0);
@@ -1346,20 +1227,16 @@ inline void jitted_gpu_reduce_kernel(TensorIterator& iter, const std::string& fu
     out_data_extra = std::nullopt;
   }
   char* acc_data = acc_buf_ptr->get_acc_slice(out_data);
-
   ReduceConfig config = setReduceConfig<arg_t, scalar_t, vt0>(iter);
-
   at::DataPtr buffer;
   at::DataPtr semaphores;
   if (config.should_global_reduce()) {
     auto& allocator = *c10::cuda::CUDACachingAllocator::get();
     buffer = allocator.allocate(config.global_memory_size());
     semaphores = allocator.allocate(config.semaphore_size());
-
     auto stream = at::cuda::getCurrentCUDAStream();
     AT_CUDA_CHECK(cudaMemsetAsync(semaphores.get(), 0, config.semaphore_size(), stream));
   }
-
   AT_ASSERT(can_use_32bit_indexing);
   auto output_calc = make_output_calculator<uint32_t>(iter);
   auto input_calc = make_input_calculator<uint32_t>(iter);
@@ -1378,16 +1255,13 @@ inline void jitted_gpu_reduce_kernel(TensorIterator& iter, const std::string& fu
       base_idx);
   reduce.accumulate = iter.should_accumulate();
   reduce.final_output = iter.is_final_output();
-
   constexpr int nInputs = 1;
   constexpr int nOutputs = 1;
   static auto desc = at::cuda::jit::make_kernel_descriptor<
     out_scalar_t, scalar_t>(name, func, nInputs, nOutputs);
-
   static std::mutex jiterator_mutex;
   static std::vector<std::array<at::cuda::jit::NvrtcFunction, 3>> fn_cache(c10::cuda::device_count());
   auto &cache = fn_cache[iter.device().index()];
-
   launch_jitted_reduce_kernel(
       jiterator_mutex, cache, desc, vt0, config, &reduce);
 }

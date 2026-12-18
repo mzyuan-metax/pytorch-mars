@@ -96,16 +96,21 @@ if(CUDA_FOUND)
     "}\n"
     )
   if(NOT CMAKE_CROSSCOMPILING)
-    try_run(run_result compile_result ${PROJECT_RANDOM_BINARY_DIR} ${file}
-      CMAKE_FLAGS "-DINCLUDE_DIRECTORIES=${CUDA_INCLUDE_DIRS}"
-      LINK_LIBRARIES ${CUDA_LIBRARIES}
-      RUN_OUTPUT_VARIABLE cuda_version_from_header
-      COMPILE_OUTPUT_VARIABLE output_var
-      )
-    if(NOT compile_result)
-      message(FATAL_ERROR "PyTorch: Couldn't determine version from header: " ${output_var})
+    if (NOT USE_HPCC)
+      try_run(run_result compile_result ${PROJECT_RANDOM_BINARY_DIR} ${file}
+        CMAKE_FLAGS "-DINCLUDE_DIRECTORIES=${CUDA_INCLUDE_DIRS}"
+        LINK_LIBRARIES ${CUDA_LIBRARIES}
+        RUN_OUTPUT_VARIABLE cuda_version_from_header
+        COMPILE_OUTPUT_VARIABLE output_var
+        )
+      if(NOT compile_result)
+        message(FATAL_ERROR "PyTorch: Couldn't determine version from header: " ${output_var})
+      endif()
+      message(STATUS "PyTorch: Header version is: " ${cuda_version_from_header})
+    else()
+      set(cuda_version_from_header ${CUDA_VERSION_STRING})
+      message(STATUS "Caffe2: Header version now is: " ${cuda_version_from_header})
     endif()
-    message(STATUS "PyTorch: Header version is: " ${cuda_version_from_header})
     if(NOT cuda_version_from_header STREQUAL ${CUDA_VERSION_STRING})
       # Force CUDA to be processed for again next time
       # TODO: I'm not sure if this counts as an implementation detail of
@@ -190,18 +195,23 @@ endif()
 # cublas
 add_library(caffe2::cublas INTERFACE IMPORTED)
 if(CAFFE2_STATIC_LINK_CUDA AND NOT WIN32)
-    set_property(
+    if(NOT USE_HPCC)
+      set_property(
         TARGET caffe2::cublas PROPERTY INTERFACE_LINK_LIBRARIES
         # NOTE: cublas is always linked dynamically
         CUDA::cublas CUDA::cublasLt)
+    endif()
     set_property(
         TARGET caffe2::cublas APPEND PROPERTY INTERFACE_LINK_LIBRARIES
         CUDA::cudart_static rt)
 else()
+  if(NOT USE_HPCC)
     set_property(
-        TARGET caffe2::cublas PROPERTY INTERFACE_LINK_LIBRARIES
-        CUDA::cublas CUDA::cublasLt)
+      TARGET caffe2::cublas PROPERTY INTERFACE_LINK_LIBRARIES
+      CUDA::cublas CUDA::cublasLt)
+  endif()
 endif()
+
 
 # cudnn interface
 # static linking is handled by USE_STATIC_CUDNN environment variable
@@ -219,9 +229,11 @@ if(CAFFE2_USE_CUDNN)
       "Cannot find cuDNN library. Turning the option off")
     set(CAFFE2_USE_CUDNN OFF)
   else()
-    if(CUDNN_VERSION VERSION_LESS "8.1.0")
-      message(FATAL_ERROR "PyTorch requires cuDNN 8.1 and above.")
-    endif()
+    if(NOT USE_HPCC)
+      if(CUDNN_VERSION VERSION_LESS "8.0.0")
+        message(FATAL_ERROR "PyTorch requires cuDNN 8 and above.")
+      endif()
+    endif(NOT USE_HPCC)
   endif()
 
   add_library(torch::cudnn INTERFACE IMPORTED)
@@ -377,7 +389,21 @@ list(APPEND CUDA_NVCC_FLAGS "--expt-relaxed-constexpr")
 
 # Set expt-extended-lambda to support lambda on device
 list(APPEND CUDA_NVCC_FLAGS "--expt-extended-lambda")
-
+if(USE_HPCC)
+  list(APPEND CUDA_NVCC_FLAGS "-mllvm" "-enable-misched=true")
+  list(APPEND CUDA_NVCC_FLAGS "-D__HPCC_NO_HALF_OPERATORS__")
+  list(APPEND CUDA_NVCC_FLAGS "-D__FAST_BLOCK_RED__")
+  if(DEFINED ENV{PYTORCH_KEEP_IR_BYTECODE})
+    message(STATUS "HPCC_KEEP_IR_BYTECODE ON")
+    list(APPEND CUDA_NVCC_FLAGS "-aop")
+    list(APPEND CUDA_NVCC_FLAGS "--keep")
+    list(APPEND CUDA_NVCC_FLAGS "--save-temps")
+    list(APPEND CUDA_NVCC_FLAGS "-lineinfo")
+  endif()
+  if(DEFINED ENV{PYTORCH_ADDITION_KERNEL_INFO})
+    list(APPEND CUDA_NVCC_FLAGS "--addition-kernel-info")
+  endif()
+endif()
 foreach(FLAG ${CUDA_NVCC_FLAGS})
   string(FIND "${FLAG}" " " flag_space_position)
   if(NOT flag_space_position EQUAL -1)

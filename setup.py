@@ -1018,7 +1018,9 @@ def configure_extension_build():
     ################################################################################
 
     extensions = []
-    excludes = ["tools", "tools.*", "caffe2", "caffe2.*"]
+    excludes = ["tools", "tools.*", "hpcc_tools", "hpcc_tools.*"]
+    if not cmake_cache_vars["BUILD_CAFFE2"]:
+        excludes.extend(["caffe2", "caffe2.*"])
     if not cmake_cache_vars["BUILD_FUNCTORCH"]:
         excludes.extend(["functorch", "functorch.*"])
     packages = find_packages(exclude=excludes)
@@ -1219,6 +1221,8 @@ def main():
         "include/ATen/native/cpu/*.h",
         "include/ATen/native/cuda/*.h",
         "include/ATen/native/cuda/*.cuh",
+        "include/ATen/native/cuda/hpcc_kernels/*.h",
+        "include/ATen/native/cuda/hpcc_kernels/*.cuh",
         "include/ATen/native/hip/*.h",
         "include/ATen/native/hip/*.cuh",
         "include/ATen/native/mps/*.h",
@@ -1354,6 +1358,10 @@ def main():
         "utils/model_dump/skeleton.html",
         "utils/model_dump/code.js",
         "utils/model_dump/*.mjs",
+        'share/sample/libtorch_demo/*.*',
+        'share/sample/cpp_extension_cuda_demo/*.*',
+        'share/sample/cpp_extension_cuda_demo/mypackage/*.*',
+        'hpcc_tools/accuracy/*.*',
     ]
 
     if not BUILD_LIBTORCH_WHL:

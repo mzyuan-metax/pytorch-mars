@@ -1,3 +1,87 @@
+The hcPytorch project is modified from pytorch (https://github.com/pytorch/pytorch), please see the LICENSE for the license for this project.
+
+The following files of caffe2 may have been Modified by Mars Integrated Circuits (Shanghai) Co., Ltd. in 2024.  
+modified:   caffe2/perfkernels/CMakeLists.txt
+modified:   caffe2/CMakeLists.txt
+Modification copyright 2024 Mars Integrated Circuits (Shanghai) Co.,Ltd. 
+
+Some files of pytorch may have been Modified by Mars Integrated Circuits (Shanghai) Co., Ltd. in 2024.  
+Modification copyright 2024 Mars Integrated Circuits (Shanghai) Co.,Ltd.
+
+The following files of pytorch third_party may have been Modified by Mars Integrated Circuits (Shanghai) Co., Ltd. in 2024.  
+modified:   third_party/kineto/libkineto/CMakeLists.txt
+modified:   third_party/kineto/libkineto/src/CuptiActivity.cpp
+modified:   third_party/kineto/libkineto/src/CuptiActivityProfiler.cpp
+modified:   third_party/kineto/libkineto/src/CuptiNvPerfMetric.cpp
+modified:   third_party/kineto/libkineto/src/CuptiRangeProfilerApi.cpp
+modified:   third_party/kineto/libkineto/src/cupti_strings.cpp
+modified:   third_party/kineto/libkineto/src/init.cpp
+modified:   third_party/cudnn_frontend/include/cudnn_frontend/plans.h
+modified:   third_party/cudnn_frontend/include/cudnn_frontend_shim.h
+modified:   third_party/cudnn_frontend/include/cudnn_frontend_utils.h
+modified:   third_party/tensorpipe/tensorpipe/CMakeLists.txt 
+Modification copyright 2024 Mars Integrated Circuits (Shanghai) Co.,Ltd.
+
+The hcPytorch project contains third-party components with separate copyright notices and license terms. Your use of the source code for these third-party components are subject to the terms and conditions of their licenses.
+
+The following is content of the LICENSE file of pytorch (This is an exact copy of https://github.com/pytorch/pytorch/blob/main/LICENSE)
+From PyTorch:
+
+Copyright (c) 2016-     Facebook, Inc            (Adam Paszke)
+Copyright (c) 2014-     Facebook, Inc            (Soumith Chintala)
+Copyright (c) 2011-2014 Idiap Research Institute (Ronan Collobert)
+Copyright (c) 2012-2014 Deepmind Technologies    (Koray Kavukcuoglu)
+Copyright (c) 2011-2012 NEC Laboratories America (Koray Kavukcuoglu)
+Copyright (c) 2011-2013 NYU                      (Clement Farabet)
+Copyright (c) 2006-2010 NEC Laboratories America (Ronan Collobert, Leon Bottou, Iain Melvin, Jason Weston)
+Copyright (c) 2006      Idiap Research Institute (Samy Bengio)
+Copyright (c) 2001-2004 Idiap Research Institute (Ronan Collobert, Samy Bengio, Johnny Mariethoz)
+
+From Caffe2:
+
+Copyright (c) 2016-present, Facebook Inc. All rights reserved.
+
+All contributions by Facebook:
+Copyright (c) 2016 Facebook Inc.
+
+All contributions by Google:
+Copyright (c) 2015 Google Inc.
+All rights reserved.
+
+All contributions by Yangqing Jia:
+Copyright (c) 2015 Yangqing Jia
+All rights reserved.
+
+All contributions by Kakao Brain:
+Copyright 2019-2020 Kakao Brain
+
+All contributions by Cruise LLC:
+Copyright (c) 2022 Cruise LLC.
+All rights reserved.
+
+All contributions by Tri Dao:
+Copyright (c) 2024 Tri Dao.
+All rights reserved.
+
+All contributions by Arm:
+Copyright (c) 2021, 2023-2024 Arm Limited and/or its affiliates
+
+All contributions from Caffe:
+Copyright(c) 2013, 2014, 2015, the respective contributors
+All rights reserved.
+
+All other contributions:
+Copyright(c) 2015, 2016 the respective contributors
+All rights reserved.
+
+Caffe2 uses a copyright model similar to Caffe: each contributor holds
+copyright over their contributions to Caffe2. The project versioning records
+all such contribution and copyright details. If a contributor wants to further
+mark their specific copyright on a particular contribution, they should
+indicate their copyright solely in the commit message of the change when it is
+committed. 
+
+The following is the content of the NOTICE file of pytorch (This is an exact copy of https://github.com/pytorch/pytorch/blob/main/NOTICE).
 =======================================================================
 Software under third_party
 =======================================================================

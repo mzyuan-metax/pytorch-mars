@@ -44,7 +44,11 @@ struct OffsetCalculator {
     }
   }
 
+#ifdef USE_HPCC
+  C10_HOST_DEVICE __forceinline__ offset_type get(index_t linear_idx) const {
+#else
   C10_HOST_DEVICE offset_type get(index_t linear_idx) const {
+#endif
     offset_type offsets;
     #pragma unroll
     for (int arg = 0; arg < NARGS; arg++) {

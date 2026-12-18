@@ -459,8 +459,28 @@ struct MinMaxReductionOps {
     return comp_t{}(arg.first, val, arg.second, idx) ? arg : arg_t(val, idx);
   }
 
+  static C10_DEVICE void reduce_no_struct(scalar_t arg_val, int64_t arg_idx, scalar_t val, int64_t idx, scalar_t *result_val, int64_t *result_idx) {
+    if (comp_t{}(arg_val, val, arg_idx, idx)) {
+      *result_val = arg_val;
+      *result_idx = arg_idx;
+    } else {
+      *result_val = val;
+      *result_idx = idx;
+    }
+  }
+
   static C10_DEVICE arg_t combine(arg_t a, arg_t b) {
     return comp_t{}(a.first, b.first, a.second, b.second) ? a : b;
+  }
+
+  static C10_DEVICE void combine_no_struct(scalar_t arg_val, int64_t arg_idx, scalar_t val, int64_t idx, scalar_t *result_val, int64_t *result_idx) {
+    if (comp_t{}(arg_val, val, arg_idx, idx)) {
+      *result_val = arg_val;
+      *result_idx = arg_idx;
+    } else {
+      *result_val = val;
+      *result_idx = idx;
+    }
   }
 
   static C10_DEVICE arg_t translate_idx(arg_t a, int64_t base_idx) {
@@ -471,6 +491,11 @@ struct MinMaxReductionOps {
   static C10_DEVICE arg_t warp_shfl_down(arg_t arg, int offset) {
     return arg_t(WARP_SHFL_DOWN(arg.first, offset),
                  WARP_SHFL_DOWN(arg.second, offset));
+  }
+
+  static C10_DEVICE void warp_shfl_down_no_struct(scalar_t arg_val, int64_t arg_idx, scalar_t *other_val, int64_t *other_idx, int offset) {
+    *other_val = WARP_SHFL_DOWN(arg_val, offset);
+    *other_idx = WARP_SHFL_DOWN(arg_idx, offset);
   }
 #endif
 };
@@ -515,11 +540,19 @@ struct MinMaxOps {
     return combine(acc, {data, data});
   }
 
+  inline C10_DEVICE void reduce_no_struct(scalar_t arg_val, int64_t arg_idx, scalar_t val, int64_t idx, scalar_t *result_val, int64_t *result_idx) {
+    assert(false); // no struct will never be run into this op currently.
+  }
+
   inline C10_DEVICE acc_t combine(acc_t a, acc_t b) const {
     auto min_val = (at::_isnan(a.first) || a.first < b.first) ? a.first : b.first;
     auto max_val = (at::_isnan(a.second) || a.second > b.second) ? a.second : b.second;
 
     return {min_val, max_val};
+  }
+
+  inline C10_DEVICE void combine_no_struct(scalar_t arg_val, int64_t arg_idx, scalar_t val, int64_t idx, scalar_t *result_val, int64_t *result_idx) {
+    assert(false); // no struct will never be run into this op currently.
   }
 
   inline C10_DEVICE acc_t project(acc_t acc) const {
@@ -535,6 +568,10 @@ struct MinMaxOps {
     return {
       WARP_SHFL_DOWN(acc.first, offset), WARP_SHFL_DOWN(acc.second, offset)
     };
+  }
+
+  inline C10_DEVICE void warp_shfl_down_no_struct(scalar_t arg_val, int64_t arg_idx, scalar_t *other_val, int64_t *other_idx, int offset) {
+    assert(false); // no struct will never be run into this op currently.
   }
 #endif
 };

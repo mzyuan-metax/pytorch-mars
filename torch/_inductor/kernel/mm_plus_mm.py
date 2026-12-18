@@ -12,6 +12,9 @@ from ..select_algorithm import (
 from ..utils import use_aten_gemm_kernels, use_triton_template
 from ..virtualized import V
 from .mm_common import mm_args, mm_grid, mm_options
+from torch._utils_internal import USE_HPCC
+import os
+
 
 
 aten = torch.ops.aten
@@ -118,68 +121,91 @@ def mm_configs():
 
     # List of dictionaries to store the kernel configs. Configs that evaluate to true
     # will be utilised on the target platform
-    mm_triton_configs = [
-        {
-            "config": {"BLOCK_M": 64, "BLOCK_N": 64, "BLOCK_K": 32},
-            "num_stages": 2,
-            "num_warps": 4,
-            "cond": True,
-        },
-        {
-            "config": {"BLOCK_M": 64, "BLOCK_N": 64, "BLOCK_K": 32},
-            "num_stages": 3,
-            "num_warps": 8,
-            "cond": True,
-        },
-        {
-            "config": {"BLOCK_M": 64, "BLOCK_N": 64, "BLOCK_K": 32},
-            "num_stages": 4,
-            "num_warps": 16,
-            "cond": True,
-        },
-        {
-            "config": {"BLOCK_M": 64, "BLOCK_N": 32, "BLOCK_K": 32},
-            "num_stages": 4,
-            "num_warps": 8,
-            "cond": True,
-        },
-        {
-            "config": {"BLOCK_M": 32, "BLOCK_N": 64, "BLOCK_K": 32},
-            "num_stages": 4,
-            "num_warps": 8,
-            "cond": True,
-        },
-        {
-            "config": {"BLOCK_M": 128, "BLOCK_N": 128, "BLOCK_K": 32},
-            "num_stages": 1,
-            "num_warps": 8,
-            "cond": True,
-        },
-        {
-            "config": {"BLOCK_M": 64, "BLOCK_N": 64, "BLOCK_K": 64},
-            "num_stages": 1,
-            "num_warps": 8,
-            "cond": True,
-        },
-        {
-            "config": {"BLOCK_M": 32, "BLOCK_N": 32, "BLOCK_K": 128},
-            "num_stages": 1,
-            "num_warps": 8,
-            "cond": torch.version.hip is None,
-        },
-        {
-            "config": {"BLOCK_M": 64, "BLOCK_N": 64, "BLOCK_K": 16},
-            "num_stages": 2,
-            "num_warps": 4,
-            "cond": True,
-        },
-        {
-            "config": {"BLOCK_M": 32, "BLOCK_N": 32, "BLOCK_K": 16},
-            "num_stages": 1,
-            "num_warps": 2,
-            "cond": True,
-        },
-    ]
+    mm_triton_configs = (
+        [
+            {
+                "config": {"BLOCK_M": 64, "BLOCK_N": 64, "BLOCK_K": 32},
+                "num_stages": 2,
+                "num_warps": 4,
+                "cond": True,
+            },
+            {
+                "config": {"BLOCK_M": 64, "BLOCK_N": 64, "BLOCK_K": 32},
+                "num_stages": 3,
+                "num_warps": 8,
+                "cond": True,
+            },
+            {
+                "config": {"BLOCK_M": 64, "BLOCK_N": 64, "BLOCK_K": 32},
+                "num_stages": 4,
+                "num_warps": 16,
+                "cond": True,
+            },
+            {
+                "config": {"BLOCK_M": 64, "BLOCK_N": 32, "BLOCK_K": 32},
+                "num_stages": 4,
+                "num_warps": 8,
+                "cond": True,
+            },
+            {
+                "config": {"BLOCK_M": 32, "BLOCK_N": 64, "BLOCK_K": 32},
+                "num_stages": 4,
+                "num_warps": 8,
+                "cond": True,
+            },
+            {
+                "config": {"BLOCK_M": 128, "BLOCK_N": 128, "BLOCK_K": 32},
+                "num_stages": 1,
+                "num_warps": 8,
+                "cond": True,
+            },
+            {
+                "config": {"BLOCK_M": 64, "BLOCK_N": 64, "BLOCK_K": 64},
+                "num_stages": 1,
+                "num_warps": 8,
+                "cond": True,
+            },
+            {
+                "config": {"BLOCK_M": 32, "BLOCK_N": 32, "BLOCK_K": 128},
+                "num_stages": 1,
+                "num_warps": 8,
+                "cond": torch.version.hip is None,
+            },
+            {
+                "config": {"BLOCK_M": 64, "BLOCK_N": 64, "BLOCK_K": 16},
+                "num_stages": 2,
+                "num_warps": 4,
+                "cond": True,
+            },
+            {
+                "config": {"BLOCK_M": 32, "BLOCK_N": 32, "BLOCK_K": 16},
+                "num_stages": 1,
+                "num_warps": 2,
+                "cond": True,
+            },
+        ] if not USE_HPCC
+        else
+        (
+            [
+                # TODO(HPCC):
+                # hpcc triton mm config(temporary solution with an extension, not guaranteed for performance)
+                {
+                    "config": {"BLOCK_M": 32, "BLOCK_N": 32, "BLOCK_K": 16},
+                    "num_stages": 2,
+                    "num_warps": 2,
+                    "cond": True,
+                },
+                {
+                    "config": {"BLOCK_M": 128, "BLOCK_N": 128, "BLOCK_K": 16},
+                    "num_stages": 2,
+                    "num_warps": 8,
+                    "cond": True,
+                }
+            ] if not os.getenv("TORCH_INDUCTOR_ENABLE_TRITON_CONV", False)
+            else []
+        )
+    )
+
 
     # Filter out configs in which cond evaluates to true
     # On ROCm convert num_stages to 1 as pipelining provides no benefit

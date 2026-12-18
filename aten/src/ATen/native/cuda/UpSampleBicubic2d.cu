@@ -16,6 +16,10 @@
 #include <ATen/ops/upsample_bicubic2d_backward_native.h>
 #endif
 
+#ifdef USE_HPCC
+#include "hpcc_kernels/UpSampleBicubic2d_opt.cuh"
+#endif
+
 namespace at::native {
 namespace {
 
@@ -190,6 +194,17 @@ static void upsample_bicubic2d_out_cuda_template(
   // Launch kernel
   cudaStream_t stream = at::cuda::getCurrentCUDAStream();
 
+#ifdef USE_HPCC
+  if(hpcc_unlikely(at::hpcc::get_hpcc_enable_print_upsample2d_info())){
+    printf("Upsample bicubic2d info: InputSize = %d,%d,%d,%d, InputStride = %d,%d,%d,%d,\
+OutputSize = %d,%d,%d,%d, OutputStride = %d,%d,%d,%d,\
+output_size = %d,%d, align_corners = %d\n",
+    input.size(0),input.size(1),input.size(2),input.size(3), input.stride(0),input.stride(1),input.stride(2),input.stride(3),
+    output.size(0),output.size(1),output.size(2),output.size(3), output.stride(0),output.stride(1),output.stride(2),output.stride(3),
+    output_height, output_width, int(align_corners));
+  }
+#endif
+
   AT_DISPATCH_FLOATING_TYPES_AND2(
       at::ScalarType::Half, at::ScalarType::BFloat16,
       input.scalar_type(), "upsample_bicubic2d_out_frame", [&] {
@@ -203,7 +218,59 @@ static void upsample_bicubic2d_out_cuda_template(
             input_height, output_height, align_corners, scales_h);
         const accscalar_t rwidth = area_pixel_compute_scale<accscalar_t>(
             input_width, output_width, align_corners, scales_w);
-
+#ifdef USE_HPCC
+        if (input.size(0) * input.size(1) * num_output_elements > 0 && input.is_contiguous() && output.is_contiguous() &&
+            std::is_same<scalar_t, float>::value &&
+            hpcc_likely(!at::hpcc::get_hpcc_disable_upsample_bicubic2d_opt())){
+          int batchsize = input.size(0);
+          int channels = input.size(1);
+          dim3 block(512);
+          dim3 grid(ceil_div(num_output_elements, 512), channels, batchsize);
+          scalar_t *output_data = output.data_ptr<scalar_t>();
+          scalar_t *input_data = input.data_ptr<scalar_t>();
+          upsample_bicubic2d_out_frame_opt<scalar_t, accscalar_t>
+              <<<grid,
+                block,
+                0,
+                stream>>>(
+                  num_output_elements, rheight, rwidth, align_corners,
+                  input_data, output_data, batchsize, channels, 
+                  input_height, input_width, output_height, output_width
+                  );
+        } else if (input.size(0) * input.size(1) * num_output_elements > 0 &&
+            input.is_contiguous(at::MemoryFormat::ChannelsLast) && output.is_contiguous(at::MemoryFormat::ChannelsLast) &&
+            std::is_same<scalar_t, float>::value && input.size(1) % 64 == 0 &&  // channels mod(64) == 0 to avoid partial write
+            hpcc_likely(!at::hpcc::get_hpcc_disable_upsample_bicubic2d_opt())){
+          int batchsize = input.size(0);
+          int channels = input.size(1);
+          dim3 block(512);
+          // channels_per_thread = 4, threads_per_block * channels_per_thread
+          dim3 grid(ceil_div(num_output_elements * channels, 512 * 4), batchsize, 1);
+          scalar_t *output_data = output.data_ptr<scalar_t>();
+          scalar_t *input_data = input.data_ptr<scalar_t>();          
+          upsample_bicubic2d_out_frame_opt_nhwc<scalar_t, accscalar_t, 4>
+              <<<grid,
+                block,
+                0,
+                stream>>>(
+                  num_output_elements, rheight, rwidth, align_corners,
+                  input_data, output_data, batchsize, channels, 
+                  input_height, input_width, output_height, output_width
+                  );
+        } else {
+            upsample_bicubic2d_out_frame<scalar_t, accscalar_t>
+            <<<ceil_div(num_output_elements, max_threads),
+               max_threads,
+               0,
+               stream>>>(
+                num_output_elements,
+                rheight,
+                rwidth,
+                align_corners,
+                idata,
+                odata);
+        }
+#else
         upsample_bicubic2d_out_frame<scalar_t, accscalar_t>
             <<<ceil_div(num_output_elements, max_threads),
                max_threads,
@@ -215,6 +282,7 @@ static void upsample_bicubic2d_out_cuda_template(
                 align_corners,
                 idata,
                 odata);
+#endif
         C10_CUDA_KERNEL_LAUNCH_CHECK();
       });
 }

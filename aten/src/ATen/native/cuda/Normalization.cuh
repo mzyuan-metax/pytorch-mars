@@ -19,10 +19,16 @@
 #include <ATen/ops/zeros.h>
 #endif
 
+#if defined(USE_HPCC)
+  #include "hpcc_kernels/Normalization_opt.cuh"
+#else
+  static_assert(0);
+#endif
+
 namespace at::native {
 
 // The maximum number of threads in a block
-#if defined(USE_ROCM)
+#if defined(USE_ROCM) || defined(USE_HPCC)
 constexpr int MAX_BLOCK_SIZE = 256;
 #else
 constexpr int MAX_BLOCK_SIZE = 512;
@@ -32,7 +38,7 @@ constexpr unsigned MAX_GRID_SIZE = 65535u;
 
 // Number of threads in a block given an input size up to MAX_BLOCK_SIZE
 static int getNumThreads(int nElem) {
-#if defined(USE_ROCM)
+#if defined(USE_ROCM) || defined(USE_HPCC)
   int threadSizes[5] = { 16, 32, 64, 128, MAX_BLOCK_SIZE };
 #else
   int threadSizes[5] = { 32, 64, 128, 256, MAX_BLOCK_SIZE };
@@ -354,16 +360,16 @@ __global__ void batch_norm_collect_statistics_kernel(
 
 template <typename input_scalar_t, typename stat_scalar_t, typename stat_accscalar_t, typename index_t>
 __global__ void batch_norm_backward_kernel(
-    const GenericPackedTensorAccessor<const input_scalar_t, 3, DefaultPtrTraits, index_t> input,
-    const GenericPackedTensorAccessor<const input_scalar_t, 3, DefaultPtrTraits, index_t> grad_output,
+    const GenericPackedTensorAccessor<input_scalar_t, 3, DefaultPtrTraits, index_t> input,
+    const GenericPackedTensorAccessor<input_scalar_t, 3, DefaultPtrTraits, index_t> grad_output,
     GenericPackedTensorAccessor<input_scalar_t, 3, DefaultPtrTraits, index_t> grad_input,
     GenericPackedTensorAccessor<stat_scalar_t, 1, DefaultPtrTraits, index_t> grad_weight,
     GenericPackedTensorAccessor<stat_scalar_t, 1, DefaultPtrTraits, index_t> grad_bias,
-    const GenericPackedTensorAccessor<const stat_scalar_t, 1, DefaultPtrTraits, index_t> weight,
-    const GenericPackedTensorAccessor<const stat_scalar_t, 1, DefaultPtrTraits, index_t> running_mean,
-    const GenericPackedTensorAccessor<const stat_scalar_t, 1, DefaultPtrTraits, index_t> running_var,
-    const GenericPackedTensorAccessor<const stat_accscalar_t, 1, DefaultPtrTraits, index_t> save_mean,
-    const GenericPackedTensorAccessor<const stat_accscalar_t, 1, DefaultPtrTraits, index_t> save_invstd,
+    const GenericPackedTensorAccessor<stat_scalar_t, 1, DefaultPtrTraits, index_t> weight,
+    const GenericPackedTensorAccessor<stat_scalar_t, 1, DefaultPtrTraits, index_t> running_mean,
+    const GenericPackedTensorAccessor<stat_scalar_t, 1, DefaultPtrTraits, index_t> running_var,
+    const GenericPackedTensorAccessor<stat_accscalar_t, 1, DefaultPtrTraits, index_t> save_mean,
+    const GenericPackedTensorAccessor<stat_accscalar_t, 1, DefaultPtrTraits, index_t> save_invstd,
     bool train,
     stat_accscalar_t epsilon) {
 
@@ -385,8 +391,13 @@ __global__ void batch_norm_backward_kernel(
   // Compute two values across (batch, x/y/z) in one pass:
   // 1. Sum(grad_output)
   // 2. DotProduct(input - mean, grad_output)
-  GradOp<input_scalar_t, stat_accscalar_t, GenericPackedTensorAccessor<const input_scalar_t, 3, DefaultPtrTraits, index_t>> g(mean, input, grad_output);
+#ifdef USE_HPCC
+  GradOp<stat_accscalar_t, stat_accscalar_t, GenericPackedTensorAccessor<input_scalar_t, 3, DefaultPtrTraits, index_t>> g(mean, input, grad_output);
+  auto res = reduce<Float2<stat_accscalar_t, stat_accscalar_t>>(g, grad_output, plane);
+#else
+  GradOp<input_scalar_t, stat_accscalar_t, GenericPackedTensorAccessor<input_scalar_t, 3, DefaultPtrTraits, index_t>> g(mean, input, grad_output);
   auto res = reduce<Float2<input_scalar_t, stat_accscalar_t>>(g, grad_output, plane);
+#endif
 
   stat_accscalar_t grad_output_sum = res.v1;
   stat_accscalar_t dot_p = res.v2;
@@ -485,8 +496,13 @@ __global__ void batch_norm_backward_reduce_kernel(
   stat_accscalar_t r_mean = mean[plane];
   stat_accscalar_t factor = invstd[plane];
 
+#ifdef USE_HPCC
+  GradOp<stat_accscalar_t, stat_accscalar_t, GenericPackedTensorAccessor<input_scalar_t, 3, DefaultPtrTraits, index_t>> g(r_mean, input, grad_output);
+  auto res = reduce<Float2<stat_accscalar_t, stat_accscalar_t>>(g, grad_output, plane);
+#else
   GradOp<input_scalar_t, stat_accscalar_t, GenericPackedTensorAccessor<input_scalar_t, 3, DefaultPtrTraits, index_t>> g(r_mean, input, grad_output);
   auto res = reduce<Float2<input_scalar_t, stat_accscalar_t>>(g, grad_output, plane);
+#endif
 
   if (threadIdx.x == 0) {
     if (grad_weight.size(0) > 0) {
@@ -609,52 +625,190 @@ std::tuple<Tensor, Tensor, Tensor> batch_norm_backward_cuda_template(const Tenso
   Tensor grad_input_reshaped;
   Tensor grad_weight_;
   Tensor grad_bias_;
-  auto input_reshaped = input_.reshape({input_.size(0), input_.size(1), -1});
-  auto grad_output_reshaped = grad_out_.reshape(input_reshaped.sizes());
 
-  if (grad_input_mask[0]) {
-    grad_input_ = at::empty_like(input_, LEGACY_CONTIGUOUS_MEMORY_FORMAT);
-    grad_input_reshaped = grad_input_.view(input_reshaped.sizes());
+#if defined(USE_HPCC)
+  bool opt_batchnorm_nhwc = at::hpcc::get_hpcc_enable_opt_batchnorm_nhwc();
+  bool cond0 = input_.dim() == 3 &&  grad_out_.dim() == 3
+                      && (input_.scalar_type() == ScalarType::Half || input_.scalar_type() == ScalarType::BFloat16)
+                      && grad_out_.scalar_type() == input_.scalar_type()
+                      && input_.sizes()[1] == 256 &&  input_.sizes()[0] * input_.sizes()[2] >= 1024
+                      && input_.stride(1) == 1
+                      && input_.stride(2) == input_.sizes()[1]
+                      && input_.stride(0) == input_.sizes()[1] * input_.sizes()[2]
+                      && grad_out_.stride(1) == 1
+                      && grad_out_.stride(2) == input_.stride(2)
+                      && grad_out_.stride(0) == input_.stride(0);
+  const input_scalar_t* input = input_.data_ptr<input_scalar_t>();
+  const input_scalar_t* grad_output = grad_out_.data_ptr<input_scalar_t>();
+  bool cond1 = reinterpret_cast<uint64_t>(input) % 4 == 0 &&
+              reinterpret_cast<uint64_t>(grad_output) % 4 == 0;
+#endif
+
+#if defined(USE_HPCC)
+  if (hpcc_unlikely(opt_batchnorm_nhwc) && cond0 && cond1) {
+    const index_t stride = input_.sizes()[1];
+    const index_t reduction_size = input_.sizes()[0] * input_.sizes()[2];
+
+    if (grad_input_mask[0]) {
+      grad_input_ = at::empty_like(input_, input_.options());
+    }
+    if (grad_input_mask[1]) {
+      grad_weight_ = at::empty_like(weight_, LEGACY_CONTIGUOUS_MEMORY_FORMAT);
+    }
+    if (grad_input_mask[2]) {
+      grad_bias_ = at::empty_like(weight_, LEGACY_CONTIGUOUS_MEMORY_FORMAT);
+    }
+
+    auto stream = at::cuda::getCurrentCUDAStream();
+    const int MAX_BLOCK_SIZE_OPT=512;
+
+    const int vecsize_split = 8;
+    const int vecsize = 4;
+
+    const int grid_x0 = std::min((reduction_size / MAX_BLOCK_SIZE_OPT), vecsize_split * (1024 / MAX_BLOCK_SIZE_OPT) );
+    const int grid_x1 = std::min(grid_x0, C10_WARP_SIZE);
+    const int grid_x = std::max(grid_x1, 1);
+    dim3 blocks0(grid_x, stride / vecsize_split);
+    dim3 threads0(MAX_BLOCK_SIZE_OPT);
+
+    if (blocks0.x == 1) {
+      dim3 blocks1(stride / vecsize);
+      dim3 threads1(MAX_BLOCK_SIZE_OPT);
+
+      batchnorm::batch_norm_backward_kernel_opt0<vecsize, input_scalar_t, stat_scalar_t, accscalar_t, index_t>
+       <<<blocks1, threads1, 0, stream>>>(
+       input,
+       grad_output,
+       grad_input_.data_ptr<input_scalar_t>(),
+       grad_weight_.data_ptr<stat_scalar_t>(),
+       grad_bias_.data_ptr<stat_scalar_t>(),
+       weight_.data_ptr<stat_scalar_t>(),
+       running_mean_.data_ptr<stat_scalar_t>(),
+       running_var_.data_ptr<stat_scalar_t>(),
+       save_mean_.data_ptr<accscalar_t>(),
+       save_invstd_.data_ptr<accscalar_t>(),
+       train, 
+       epsilon,
+       stride,
+       reduction_size
+       );
+      C10_CUDA_KERNEL_LAUNCH_CHECK();
+
+      return std::make_tuple(grad_input_, grad_weight_, grad_bias_);
+    } else {
+      at::Tensor staging_sum0, staging_sum1;
+      at::Tensor semaphores;
+
+      staging_sum0 = at::empty({blocks0.x * stride}, save_mean_.options().dtype(
+                                  c10::CppTypeToScalarType<accscalar_t>::value));
+      staging_sum1 = at::empty({blocks0.x * stride}, save_mean_.options().dtype(
+                                c10::CppTypeToScalarType<accscalar_t>::value));
+      semaphores = at::zeros({blocks0.y}, input_.options().dtype(at::kInt));
+
+      accscalar_t* staging_sum0_ptr = staging_sum0.data_ptr<accscalar_t>();
+      accscalar_t* staging_sum1_ptr = staging_sum1.data_ptr<accscalar_t>();
+      int* semaphores_ptr = semaphores.data_ptr<int>();
+
+      batchnorm::batch_norm_backward_kernel_opt1<vecsize_split, input_scalar_t, stat_scalar_t, accscalar_t, index_t>
+        <<<blocks0, threads0, 0, stream>>>(
+        input,
+        grad_output,
+        grad_input_.data_ptr<input_scalar_t>(),
+        grad_weight_.data_ptr<stat_scalar_t>(),
+        grad_bias_.data_ptr<stat_scalar_t>(),
+        weight_.data_ptr<stat_scalar_t>(),
+        running_mean_.data_ptr<stat_scalar_t>(),
+        running_var_.data_ptr<stat_scalar_t>(),
+        save_mean_.data_ptr<accscalar_t>(),
+        save_invstd_.data_ptr<accscalar_t>(),
+        staging_sum0_ptr,
+        staging_sum1_ptr,
+        semaphores_ptr,
+        train,
+        epsilon,
+        stride,
+        reduction_size
+        );
+      C10_CUDA_KERNEL_LAUNCH_CHECK();
+
+      dim3 blocks2(1, stride / vecsize);
+      batchnorm::batch_norm_backward_kernel_grad_input_opt1<vecsize, input_scalar_t, stat_scalar_t, accscalar_t, index_t>
+        <<<blocks2, MAX_BLOCK_SIZE_OPT, 0, stream>>>(
+        input,
+        grad_output,
+        grad_input_.data_ptr<input_scalar_t>(),
+        grad_weight_.data_ptr<stat_scalar_t>(),
+        grad_bias_.data_ptr<stat_scalar_t>(),
+        weight_.data_ptr<stat_scalar_t>(),
+        running_mean_.data_ptr<stat_scalar_t>(),
+        running_var_.data_ptr<stat_scalar_t>(),
+        save_mean_.data_ptr<accscalar_t>(),
+        save_invstd_.data_ptr<accscalar_t>(),
+        staging_sum0_ptr,
+        staging_sum1_ptr,
+        semaphores_ptr,
+        train,
+        epsilon,
+        stride,
+        reduction_size
+        );
+      C10_CUDA_KERNEL_LAUNCH_CHECK();
+
+      return std::make_tuple(grad_input_, grad_weight_, grad_bias_);
+    }
+  } else {
+#endif
+
+    auto input_reshaped = input_.reshape({input_.size(0), input_.size(1), -1});
+    auto grad_output_reshaped = grad_out_.reshape(input_reshaped.sizes());
+
+    if (grad_input_mask[0]) {
+      grad_input_ = at::empty_like(input_, LEGACY_CONTIGUOUS_MEMORY_FORMAT);
+      grad_input_reshaped = grad_input_.view(input_reshaped.sizes());
+    }
+    if (grad_input_mask[1]) {
+      grad_weight_ = at::empty_like(weight_, LEGACY_CONTIGUOUS_MEMORY_FORMAT);
+    }
+    if (grad_input_mask[2]) {
+      grad_bias_ = at::empty_like(weight_, LEGACY_CONTIGUOUS_MEMORY_FORMAT);
+    }
+
+    auto input = get_packed_accessor<
+        input_scalar_t, 3, DefaultPtrTraits, index_t>(input_reshaped, "input");
+    auto grad_output = get_packed_accessor<
+        input_scalar_t, 3, DefaultPtrTraits, index_t>(grad_output_reshaped, "grad_output");
+    auto grad_input = packed_accessor_or_dummy<
+        input_scalar_t, 3, DefaultPtrTraits, index_t>(grad_input_reshaped, "grad_input");
+    auto weight = packed_accessor_or_dummy<
+        stat_scalar_t, 1, DefaultPtrTraits, index_t>(weight_, "weight");
+    auto grad_weight = packed_accessor_or_dummy<
+        stat_scalar_t, 1, DefaultPtrTraits, index_t>(grad_weight_, "grad_weight");
+    auto grad_bias = packed_accessor_or_dummy<
+        stat_scalar_t, 1, DefaultPtrTraits, index_t>(grad_bias_, "grad_bias");
+    auto running_mean = packed_accessor_or_dummy<
+        stat_scalar_t, 1, DefaultPtrTraits, index_t>(running_mean_, "running_mean");
+    auto running_var = packed_accessor_or_dummy<
+        stat_scalar_t, 1, DefaultPtrTraits, index_t>(running_var_, "running_var");
+    auto save_mean = packed_accessor_or_dummy<
+        accscalar_t, 1, DefaultPtrTraits, index_t>(save_mean_, "save_mean");
+    auto save_invstd = packed_accessor_or_dummy<
+        accscalar_t, 1, DefaultPtrTraits, index_t>(save_invstd_, "save_invstd");
+
+    auto stream = at::cuda::getCurrentCUDAStream();
+    dim3 blocks(input.size(1));
+    int tf = getNumThreads(input.size(2));
+    dim3 threads(tf, std::max<int>(1, MAX_BLOCK_SIZE/tf));
+
+    batch_norm_backward_kernel<input_scalar_t, stat_scalar_t, accscalar_t, index_t> <<<blocks, threads, 0, stream>>>
+      (input, grad_output, grad_input, grad_weight, grad_bias, weight, running_mean, running_var,
+      save_mean, save_invstd, train, epsilon);
+    C10_CUDA_KERNEL_LAUNCH_CHECK();
+
+    return std::make_tuple(grad_input_, grad_weight_, grad_bias_);
+
+#if defined(USE_HPCC)
   }
-  if (grad_input_mask[1]) {
-    grad_weight_ = at::empty_like(weight_, LEGACY_CONTIGUOUS_MEMORY_FORMAT);
-  }
-  if (grad_input_mask[2]) {
-    grad_bias_ = at::empty_like(weight_, LEGACY_CONTIGUOUS_MEMORY_FORMAT);
-  }
-
-  auto input = get_packed_accessor<
-      const input_scalar_t, 3, DefaultPtrTraits, index_t>(input_reshaped, "input");
-  auto grad_output = get_packed_accessor<
-      const input_scalar_t, 3, DefaultPtrTraits, index_t>(grad_output_reshaped, "grad_output");
-  auto grad_input = packed_accessor_or_dummy<
-      input_scalar_t, 3, DefaultPtrTraits, index_t>(grad_input_reshaped, "grad_input");
-  auto weight = packed_accessor_or_dummy<
-      const stat_scalar_t, 1, DefaultPtrTraits, index_t>(weight_, "weight");
-  auto grad_weight = packed_accessor_or_dummy<
-      stat_scalar_t, 1, DefaultPtrTraits, index_t>(grad_weight_, "grad_weight");
-  auto grad_bias = packed_accessor_or_dummy<
-      stat_scalar_t, 1, DefaultPtrTraits, index_t>(grad_bias_, "grad_bias");
-  auto running_mean = packed_accessor_or_dummy<
-      const stat_scalar_t, 1, DefaultPtrTraits, index_t>(running_mean_, "running_mean");
-  auto running_var = packed_accessor_or_dummy<
-      const stat_scalar_t, 1, DefaultPtrTraits, index_t>(running_var_, "running_var");
-  auto save_mean = packed_accessor_or_dummy<
-      const accscalar_t, 1, DefaultPtrTraits, index_t>(save_mean_, "save_mean");
-  auto save_invstd = packed_accessor_or_dummy<
-      const accscalar_t, 1, DefaultPtrTraits, index_t>(save_invstd_, "save_invstd");
-
-  auto stream = at::cuda::getCurrentCUDAStream();
-  dim3 blocks(input.size(1));
-  int tf = getNumThreads(input.size(2));
-  dim3 threads(tf, std::max<int>(1, MAX_BLOCK_SIZE/tf));
-
-  batch_norm_backward_kernel<input_scalar_t, stat_scalar_t, accscalar_t, index_t> <<<blocks, threads, 0, stream>>>
-    (input, grad_output, grad_input, grad_weight, grad_bias, weight, running_mean, running_var,
-     save_mean, save_invstd, train, epsilon);
-  C10_CUDA_KERNEL_LAUNCH_CHECK();
-
-  return std::make_tuple(grad_input_, grad_weight_, grad_bias_);
+#endif
 }
 
 template<typename scalar_t, typename index_t, typename VarTransform>
@@ -1548,6 +1702,77 @@ batch_norm_backward_reduce_cuda_channels_last_template(const at::Tensor& grad_ou
     grad_bias = at::empty({0}, mean.options());
   }
 
+#if defined(USE_HPCC)
+  bool meet_opt_condition = (stride % 64 == 0) && (reduction_size >= 64) && (input.scalar_type() == grad_output.scalar_type()) && \
+                            (input.scalar_type() == ScalarType::Half || input.scalar_type() == ScalarType::Float) && \
+                            (weight.defined() && weight.scalar_type() == ScalarType::Float);
+  bool batch_norm_backward_env = at::hpcc::get_hpcc_disable_batch_norm_backward_reduce_channels_last_kernel();
+#endif
+
+#if defined(USE_HPCC)
+  if (!batch_norm_backward_env && meet_opt_condition) {
+    dim3 block;
+    dim3 grid;
+
+    at::Tensor staging_data;
+    at::Tensor semaphores;
+    batchnorm::flexible_launch_configs_opt(reduction_size, stride, block, grid);
+
+    if (grid.y > 1) {
+      staging_data = at::empty({2*stride*grid.y}, mean.options());
+      semaphores = at::zeros({grid.x}, input.options().dtype(at::kInt));
+    }
+    auto stream = at::cuda::getCurrentCUDAStream();
+
+    if (input.scalar_type() == ScalarType::Half) {
+      AT_DISPATCH_FLOATING_TYPES_AND2(kHalf, kBFloat16, input.scalar_type(), "batchnorm_backward_reduce", [&] {
+        using accscalar_t = at::acc_type<scalar_t, true>;
+        accscalar_t* staging_data_ptr = grid.y > 1 ? staging_data.data_ptr<accscalar_t>() : nullptr;
+        int* semaphores_ptr = grid.y > 1 ? semaphores.data_ptr<int>() : nullptr;
+        batchnorm::batch_norm_backward_reduce_channels_last_kernel_opt<ELEMENTS_PER_ITER,scalar_t,accscalar_t,accscalar_t>
+            <<<grid, block, 0, stream>>>(
+            input.data_ptr<scalar_t>(),
+            grad_output.data_ptr<scalar_t>(),
+            mean.data_ptr<accscalar_t>(),
+            inv_std.data_ptr<accscalar_t>(),
+            sumn_dy.data_ptr<accscalar_t>(),
+            sum_dy_xmu.data_ptr<accscalar_t>(),
+            grad_weight.data_ptr<accscalar_t>(),
+            grad_bias.data_ptr<accscalar_t>(),
+            staging_data_ptr,
+            semaphores_ptr,
+            reduction_size,
+            stride);
+        C10_CUDA_KERNEL_LAUNCH_CHECK();
+      });
+    } else {
+      AT_DISPATCH_FLOATING_TYPES_AND2(kHalf, kBFloat16, input.scalar_type(), "batchnorm_backward_reduce", [&] {
+        using accscalar_t = at::acc_type<scalar_t, true>;
+        accscalar_t* staging_data_ptr = grid.y > 1 ? staging_data.data_ptr<accscalar_t>() : nullptr;
+        int* semaphores_ptr = grid.y > 1 ? semaphores.data_ptr<int>() : nullptr;
+        batchnorm::batch_norm_backward_reduce_channels_last_kernel_opt<ELEMENTS_PER_ITER,scalar_t,accscalar_t,scalar_t>
+            <<<grid, block, 0, stream>>>(
+            input.data_ptr<scalar_t>(),
+            grad_output.data_ptr<scalar_t>(),
+            mean.data_ptr<accscalar_t>(),
+            inv_std.data_ptr<accscalar_t>(),
+            sumn_dy.data_ptr<accscalar_t>(),
+            sum_dy_xmu.data_ptr<accscalar_t>(),
+            grad_weight.data_ptr<scalar_t>(),
+            grad_bias.data_ptr<scalar_t>() ,
+            staging_data_ptr,
+            semaphores_ptr,
+            reduction_size,
+            stride);
+        C10_CUDA_KERNEL_LAUNCH_CHECK();
+      });
+    }
+    return std::make_tuple(sumn_dy, sum_dy_xmu, grad_weight, grad_bias);
+
+  } else {
+#endif
+
+
   dim3 block;
   dim3 grid;
   flexible_launch_configs(reduction_size, stride, block, grid, true);
@@ -1609,6 +1834,11 @@ batch_norm_backward_reduce_cuda_channels_last_template(const at::Tensor& grad_ou
   }
 
   return std::make_tuple(sumn_dy, sum_dy_xmu, grad_weight, grad_bias);
+
+#if defined(USE_HPCC)
+  }
+#endif
+
 }
 
 at::Tensor batch_norm_backward_elemt_channels_last_cuda_template(

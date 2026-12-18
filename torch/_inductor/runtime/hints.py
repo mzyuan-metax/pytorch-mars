@@ -6,6 +6,7 @@ import functools
 import typing
 from enum import auto, Enum
 from typing import Dict, List, Optional, Union
+from torch._utils_internal import USE_HPCC
 
 
 # The following maximums only apply to runtime autotuning, when using FixedTritonConfig one may see larger values
@@ -133,7 +134,8 @@ class DeviceProperties(typing.NamedTuple):
 
         if torch.version.hip and device_type == "cuda":
             device_type = "hip"
-
+        if USE_HPCC:
+            device_type = "hpcc"
         device_interface = get_interface_for_device(device)
         props = device_interface.get_device_properties(device)
         try:

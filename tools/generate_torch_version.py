@@ -49,9 +49,11 @@ def get_tag(pytorch_root: str | Path) -> str:
 
 def get_torch_version(sha: str | None = None) -> str:
     pytorch_root = Path(__file__).absolute().parent.parent
-    version = open(pytorch_root / "version.txt").read().strip()
+    version = open(pytorch_root / "version.txt", "r").read().strip()
 
-    if os.getenv("PYTORCH_BUILD_VERSION"):
+    if os.getenv("PYTORCH_HPCC_VERSION"):
+        version += "+mars" + os.getenv("PYTORCH_HPCC_VERSION")
+    elif os.getenv("PYTORCH_BUILD_VERSION"):
         assert os.getenv("PYTORCH_BUILD_NUMBER") is not None
         build_number = int(os.getenv("PYTORCH_BUILD_NUMBER", ""))
         version = os.getenv("PYTORCH_BUILD_VERSION", "")

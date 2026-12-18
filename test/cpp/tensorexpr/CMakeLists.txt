@@ -55,7 +55,13 @@ if(USE_PTHREADPOOL)
 endif()
 if(USE_CUDA)
   target_compile_definitions(test_tensorexpr PRIVATE USE_CUDA)
+  if(USE_HPCC)
+    target_compile_definitions(test_tensorexpr PRIVATE USE_HPCC NV_ARCH_A100)
+  endif()
   target_compile_definitions(tutorial_tensorexpr PRIVATE USE_CUDA)
+  if(USE_HPCC)
+    target_compile_definitions(tutorial_tensorexpr PRIVATE USE_HPCC NV_ARCH_A100)
+  endif()
 elseif(USE_ROCM)
   target_link_libraries(test_tensorexpr PRIVATE
     hiprtc::hiprtc

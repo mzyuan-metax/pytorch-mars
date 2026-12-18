@@ -51,12 +51,22 @@ target_include_directories(unbox_lib PUBLIC ${TEST_ROOT} ${ATen_CPU_INCLUDE})
 target_link_libraries(unbox_lib PUBLIC torch_cpu)
 target_compile_definitions(unbox_lib PUBLIC USE_ATEN_LIB)
 
+if(USE_HPCC)
+  target_compile_definitions(unbox_lib PRIVATE USE_HPCC)
+  target_compile_definitions(unbox_lib PRIVATE NV_ARCH_A100)
+endif()
+
 add_executable(test_edge_op_registration
         ${TEST_ROOT}/test_operator_registration.cpp
         ${TEST_ROOT}/test_main.cpp
         )
 
 target_compile_definitions(test_edge_op_registration PRIVATE USE_GTEST)
+
+if(USE_HPCC)
+  target_compile_definitions(test_edge_op_registration PRIVATE USE_HPCC)
+  target_compile_definitions(test_edge_op_registration PRIVATE NV_ARCH_A100)
+endif()
 
 set(TEST_DEPENDENCIES gtest unbox_lib)
 

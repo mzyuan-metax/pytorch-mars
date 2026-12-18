@@ -100,6 +100,8 @@ from torch.testing._internal.common_dtype import get_all_dtypes
 from torch.utils._import_utils import _check_module_exists
 import torch.utils._pytree as pytree
 from torch.utils import cpp_extension
+
+from torch._utils_internal import USE_HPCC
 try:
     import pytest
     has_pytest = True
@@ -1898,7 +1900,6 @@ def skipIfMPS(fn):
             fn(*args, **kwargs)
     return wrapper
 
-
 def skipIfMPSOnMacOS13(fn):
     @wraps(fn)
     def wrapper(*args, **kwargs):
@@ -1914,6 +1915,15 @@ def skipIfHpu(fn):
     def wrapper(*args, **kwargs):
         if TEST_HPU:
             raise unittest.SkipTest("test doesn't currently work with HPU")
+        else:
+            fn(*args, **kwargs)
+    return wrapper
+
+def skipIfHpcc(fn):
+    @wraps(fn)
+    def wrapper(*args, **kwargs):
+        if USE_HPCC:
+            raise unittest.SkipTest("test doesn't currently work with HPCC")
         else:
             fn(*args, **kwargs)
     return wrapper
@@ -2259,6 +2269,8 @@ def to_gpu(obj, type_map=None):
         t = type_map.get(obj.dtype, obj.dtype)
         with torch.no_grad():
             res = obj.clone().to(dtype=t, device="cuda")
+            if USE_HPCC:
+                res = res.contiguous()
             res.requires_grad = obj.requires_grad
         return res
     elif torch.is_storage(obj):

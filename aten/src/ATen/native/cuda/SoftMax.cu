@@ -14,9 +14,8 @@
 #include <ATen/native/cuda/Loops.cuh>
 #include <ATen/native/cuda/MemoryAccess.cuh>
 #include <ATen/native/cuda/PersistentSoftmax.cuh>
-#include <ATen/native/IndexingUtils.h>
-#include <ATen/native/cuda/block_reduce.cuh>
-
+#include <c10/core/ScalarType.h>
+#include <ATen/native/cuda/hpcc_kernels/SoftMax.cuh>
 #ifndef AT_PER_OPERATOR_HEADERS
 #include <ATen/Functions.h>
 #include <ATen/NativeFunctions.h>
@@ -49,6 +48,19 @@ struct LogSoftMaxForwardEpilogue {
   const AccumT logsum;
 };
 
+template<typename T, typename OutT>
+struct LogSoftMaxForwardEpilogue<T, float, OutT> {
+  __device__ __forceinline__ LogSoftMaxForwardEpilogue(float max_input, float sum)
+    : max_input(max_input),  logsum(__logf(sum)) {}
+
+  __device__ __forceinline__ OutT operator()(T input) const {
+    return static_cast<OutT>(input - max_input - logsum);
+}
+
+  const float max_input;
+  const float logsum;
+};
+
 template<typename T, typename AccumT, typename OutT>
 struct LogSoftMaxBackwardEpilogue {
   __device__ __forceinline__ LogSoftMaxBackwardEpilogue(AccumT sum)
@@ -59,6 +71,18 @@ struct LogSoftMaxBackwardEpilogue {
   }
 
   const AccumT sum;
+};
+
+template<typename T, typename OutT>
+struct LogSoftMaxBackwardEpilogue<T, float, OutT> {
+  __device__ __forceinline__ LogSoftMaxBackwardEpilogue(float sum)
+    : sum(sum) {}
+
+  __device__ __forceinline__ T operator()(OutT gradOutput, OutT output) const {
+    return static_cast<T>(gradOutput - __expf(static_cast<float>(output)) * sum);
+  }
+
+  const float sum;
 };
 
 template<typename T, typename AccumT, typename OutT>
@@ -75,6 +99,20 @@ struct SoftMaxForwardEpilogue {
   const AccumT sum;
 };
 
+template<typename T, typename OutT>
+struct SoftMaxForwardEpilogue<T, float, OutT> {
+  __device__ __forceinline__ SoftMaxForwardEpilogue(float max_input, float sum)
+    : max_input(max_input)
+    , sum(sum) {}
+
+  __device__ __forceinline__ OutT operator()(T input) const {
+    return static_cast<OutT>(__expf(input - max_input) / sum);
+  }
+
+  const float max_input;
+  const float sum;
+};
+
 template<typename T, typename AccumT, typename OutT>
 struct SoftMaxBackwardEpilogue {
   __device__ __forceinline__ SoftMaxBackwardEpilogue(AccumT sum)
@@ -88,9 +126,6 @@ struct SoftMaxBackwardEpilogue {
 
   const AccumT sum;
 };
-
-
-
 
 ////////////////////////////////////////////////////////////////////////////////
 // Spatial kernel (fast with large inner_size and small dim_size)
@@ -196,32 +231,12 @@ struct Add {
   __device__ __forceinline__ T operator()(T a, T b) const {
     return a + b;
   }
-
-  __device__ __forceinline__ T combine(T a, T b) const {
-    return a + b;
-  }
-
-  // Needed to allow warp level reduction as a first step in the
-  // thread block reduction
-  __device__ __forceinline__ T warp_shfl_down(T data, int offset) const {
-    return WARP_SHFL_DOWN(data, offset);
-  }
 };
 
 template<typename T>
 struct Max {
   __device__ __forceinline__ T operator()(T a, T b) const {
     return a < b ? b : a;
-  }
-
-  __device__ __forceinline__ T combine(T a, T b) const {
-    return a < b ? b : a;
-  }
-
-  // Needed to allow warp level reduction as a first step in the
-  // thread block reduction
-  __device__ __forceinline__ T warp_shfl_down(T data, int offset) const {
-    return WARP_SHFL_DOWN(data, offset);
   }
 };
 
@@ -251,20 +266,20 @@ T spatialBlockReduceX(T *shared, T val) {
   return shared[0];
 }
 
-template <typename scalar_t, typename accscalar_t, typename outscalar_t, typename index_t, template<typename, typename, typename> class Epilogue>
+template <typename scalar_t, typename accscalar_t, typename outscalar_t, template<typename, typename, typename> class Epilogue>
 __global__ void cunn_SpatialSoftMaxForward(
-    outscalar_t *output, const scalar_t *input,
-    index_t outer_size, index_t dim_size, index_t inner_size)
+    outscalar_t *output, scalar_t *input,
+    uint32_t outer_size, uint32_t dim_size, uint32_t inner_size)
 {
   extern __shared__ unsigned char smem[];
   auto sdata = reinterpret_cast<accscalar_t*>(smem);
-  const index_t outer_stride = inner_size * dim_size;
-  const index_t dim_stride = inner_size;
+  const uint32_t outer_stride = inner_size * dim_size;
+  const uint32_t dim_stride = inner_size;
 
-  for (index_t outer_index = blockIdx.x; outer_index < outer_size; outer_index += gridDim.x) {
-    const index_t outer_offset = outer_index * outer_stride;
-    for (index_t inner_index = blockIdx.y * blockDim.y + threadIdx.y; inner_index < inner_size; inner_index += blockDim.y * gridDim.y) {
-      const index_t data_offset = outer_offset + inner_index;
+  for (uint32_t outer_index = blockIdx.x; outer_index < outer_size; outer_index += gridDim.x) {
+    const uint32_t outer_offset = outer_index * outer_stride;
+    for (uint32_t inner_index = blockIdx.y * blockDim.y + threadIdx.y; inner_index < inner_size; inner_index += blockDim.y * gridDim.y) {
+      const uint32_t data_offset = outer_offset + inner_index;
       ////////////////////////////////////////////////////////////
       // These two blocks are really equivalent, but specializing on
       // blockDim.x == 1 makes the kernel faster when it's unused.
@@ -274,44 +289,42 @@ __global__ void cunn_SpatialSoftMaxForward(
 
       if (blockDim.x > 1) {
         accscalar_t max_input = at::numeric_limits<accscalar_t>::lowest();
-        for (index_t d = threadIdx.x; d < dim_size; d += blockDim.x) {
+        for (uint32_t d = threadIdx.x; d < dim_size; d += blockDim.x) {
           const accscalar_t value = static_cast<accscalar_t>(input[data_offset + d * dim_stride]);
           max_input = Max<accscalar_t>()(max_input, value);
         }
         max_input = spatialBlockReduceX<accscalar_t, Max>(sdata,max_input);
 
         accscalar_t sum = 0;
-        for (index_t d = threadIdx.x; d < dim_size; d += blockDim.x)
+        for (uint32_t d = threadIdx.x; d < dim_size; d += blockDim.x)
           sum += std::exp(static_cast<accscalar_t>(input[data_offset + d * dim_stride])
                  - max_input);
         sum = spatialBlockReduceX<accscalar_t, Add>(sdata, sum);
 
         Epilogue<scalar_t, accscalar_t, outscalar_t> epilogue(max_input, sum);
-        for (index_t d = threadIdx.x; d < dim_size; d += blockDim.x)
+        for (uint32_t d = threadIdx.x; d < dim_size; d += blockDim.x)
           output[data_offset + d * dim_stride] = epilogue(input[data_offset + d * dim_stride]);
       } else {
         accscalar_t max_input = at::numeric_limits<accscalar_t>::lowest();
-        for (index_t d = threadIdx.x; d < dim_size; d += blockDim.x) {
+        for (uint32_t d = threadIdx.x; d < dim_size; d += blockDim.x) {
           const accscalar_t value = static_cast<accscalar_t>(input[data_offset + d * dim_stride]);
           max_input = Max<accscalar_t>()(max_input, value);
         }
         accscalar_t sum = 0;
-        for (index_t d = threadIdx.x; d < dim_size; d += blockDim.x)
+        for (uint32_t d = threadIdx.x; d < dim_size; d += blockDim.x)
           sum += std::exp(static_cast<accscalar_t>(input[data_offset + d * dim_stride])
                  - max_input);
         Epilogue<scalar_t, accscalar_t, outscalar_t> epilogue(max_input, sum);
-        for (index_t d = threadIdx.x; d < dim_size; d += blockDim.x)
+        for (uint32_t d = threadIdx.x; d < dim_size; d += blockDim.x)
           output[data_offset + d * dim_stride] = epilogue(input[data_offset + d * dim_stride]);
       }
     }
   }
 }
 
-
-
 template <typename scalar_t, typename accscalar_t, typename outscalar_t, template<typename, typename, typename> class Epilogue>
 __global__ void cunn_SpatialSoftMaxBackward(
-    scalar_t *gradInput, const outscalar_t *output, const outscalar_t *gradOutput,
+    scalar_t *gradInput, outscalar_t *output, outscalar_t *gradOutput,
     uint32_t outer_size, uint32_t dim_size, uint32_t inner_size)
 {
   extern __shared__ unsigned char smem[];
@@ -352,12 +365,9 @@ __global__ void cunn_SpatialSoftMaxBackward(
   }
 }
 
-
 ////////////////////////////////////////////////////////////////////////////////
 // Regular kernel (fast when dim_size is large; requires inner_size == 1)
 ////////////////////////////////////////////////////////////////////////////////
-
-
 template <typename T, typename AccumT>
 struct MaxFloat
 {
@@ -365,6 +375,7 @@ struct MaxFloat
     return ::max(max, (AccumT)v);
   }
 };
+
 
 template<typename T, typename AccumT>
 struct AddFloat
@@ -501,7 +512,7 @@ __device__ __forceinline__ void
 WriteFpropResultsVectorized(
              int size,
              const int shift,
-             const scalar_t *input,
+             scalar_t *input,
              outscalar_t *output,
              Epilogue<scalar_t, accum_t, outscalar_t> epilogue) {
   using LoadT = at::native::memory::aligned_vector<scalar_t, ILP>;
@@ -529,10 +540,10 @@ WriteFpropResultsVectorized(
   LoadT* in_value = reinterpret_cast<LoadT*>(&in_v);
 
   outscalar_t out_v[ILP];
-  const StoreT* out_value = reinterpret_cast<const StoreT*>(&out_v);
+  StoreT* out_value = reinterpret_cast<StoreT*>(&out_v);
 
   for (; offset * ILP < (size - last); offset += blockDim.x) {
-    *in_value = reinterpret_cast<const LoadT*>(input)[offset];
+    *in_value = reinterpret_cast<LoadT*>(input)[offset];
 
     #pragma unroll
     for (int j = 0; j < ILP; ++j) {
@@ -549,19 +560,19 @@ WriteFpropResultsVectorized(
   }
 }
 
-template <int ILP, typename scalar_t, typename accum_t, typename outscalar_t, template<typename, typename, typename> class Epilogue, typename index_t = int32_t>
+template <int ILP, typename scalar_t, typename accum_t, typename outscalar_t, template<typename, typename, typename> class Epilogue>
 __device__ __forceinline__ void
 WriteBpropResultsVectorized(
-             index_t size,
-             const index_t shift,
+             int size,
+             const int shift,
              scalar_t *gradInput,
-             const outscalar_t *output,
-             const outscalar_t *gradOutput,
+             outscalar_t *output,
+             outscalar_t *gradOutput,
              Epilogue<scalar_t, accum_t, outscalar_t> epilogue) {
   using gradInputT = at::native::memory::aligned_vector<scalar_t, ILP>;
   using outputT = at::native::memory::aligned_vector<outscalar_t, ILP>;
 
-  index_t offset = threadIdx.x;
+  int offset = threadIdx.x;
 
   // if unaligned, do one value / thread and move on, guaranteeing aligned reads/writes later
   if (shift > 0) {
@@ -579,7 +590,7 @@ WriteBpropResultsVectorized(
     gradOutput += blockDim.x;
   }
 
-  const index_t last = size % (ILP * blockDim.x);
+  const int last = size % (ILP * blockDim.x);
 
   scalar_t dX[ILP];
   gradInputT *dX_v = reinterpret_cast<gradInputT*>(&dX);
@@ -591,8 +602,8 @@ WriteBpropResultsVectorized(
   outputT *dY_v = reinterpret_cast<outputT*>(&dY);
 
   for (; offset * ILP < (size - last); offset += blockDim.x) {
-    *Y_v = reinterpret_cast<const outputT*>(output)[offset];
-    *dY_v = reinterpret_cast<const outputT*>(gradOutput)[offset];
+    *Y_v = reinterpret_cast<outputT*>(output)[offset];
+    *dY_v = reinterpret_cast<outputT*>(gradOutput)[offset];
 
     #pragma unroll
     for (int j = 0; j < ILP; ++j) {
@@ -609,32 +620,51 @@ WriteBpropResultsVectorized(
 }
 
 /**
- * This will apply the Epilogue with non-vectorized reads & writes for the general case
+ * This will apply the Epilogue with non-vectrorized reads & writes for the general case
  */
 template <int ILP, typename scalar_t, typename accum_t, typename outscalar_t, template<typename, typename, typename> class Epilogue>
 __device__ __forceinline__ void
 WriteFpropResults(
              int classes,
-             const scalar_t *input,
+             scalar_t *input,
              outscalar_t *output,
              Epilogue<scalar_t, accum_t, outscalar_t> epilogue) {
-  for (int offset = threadIdx.x; offset < classes; offset += blockDim.x) {
+  int offset = threadIdx.x;
+
+  int last = classes % (ILP * blockDim.x);
+
+  // Main bulk of loop with ILP
+  for (; offset < classes - last; offset += blockDim.x * ILP) {
+    scalar_t tmp[ILP];
+
+    #pragma unroll
+    for (int j = 0; j < ILP; ++j) {
+      tmp[j] = input[offset + j * blockDim.x];
+    }
+    #pragma unroll
+    for (int j = 0; j < ILP; ++j) {
+      output[offset + j * blockDim.x] = epilogue(tmp[j]);
+    }
+  }
+
+  // Remainder - no ILP
+  for (; offset < classes; offset += blockDim.x) {
     output[offset] = epilogue(input[offset]);
   }
 }
 
-template <int ILP, typename scalar_t, typename accum_t, typename outscalar_t, template<typename, typename, typename> class Epilogue, typename index_t>
+template <int ILP, typename scalar_t, typename accum_t, typename outscalar_t, template<typename, typename, typename> class Epilogue>
 __device__ __forceinline__ void
 WriteBpropResults(
              int classes,
              scalar_t *gradInput,
-             const outscalar_t *output,
-             const outscalar_t *gradOutput,
+             outscalar_t *output,
+             outscalar_t *gradOutput,
              Epilogue<scalar_t, accum_t, outscalar_t> epilogue) {
 
-  index_t offset = threadIdx.x;
+  int offset = threadIdx.x;
 
-  index_t last = classes % (ILP * blockDim.x);
+  int last = classes % (ILP * blockDim.x);
 
   for (; offset < classes - last; offset += blockDim.x * ILP) {
     outscalar_t tmpOutput[ILP];
@@ -660,10 +690,13 @@ WriteBpropResults(
 
 template <int ILP, typename scalar_t, typename accscalar_t, typename outscalar_t, template <typename, typename, typename> class Epilogue>
 __global__ void
-cunn_SoftMaxForward(outscalar_t *output, const scalar_t *input, int classes)
+cunn_SoftMaxForward(outscalar_t *output, scalar_t *input, int classes)
 {
   extern __shared__ unsigned char smem[];
   auto sdata = reinterpret_cast<accscalar_t*>(smem);
+
+  using LoadT = at::native::memory::aligned_vector<scalar_t, ILP>;
+  using StoreT = at::native::memory::aligned_vector<outscalar_t, ILP>;
 
   // forward pointers to batch[blockIdx.x]
   // each block handles a sample in the mini-batch
@@ -675,15 +708,15 @@ cunn_SoftMaxForward(outscalar_t *output, const scalar_t *input, int classes)
 
   // find the max
   accscalar_t threadMax = ilpReduce<MaxFloat, ILP, scalar_t, accscalar_t>(
-    shift, input, classes, MaxFloat<scalar_t, accscalar_t>(), -at::numeric_limits<accscalar_t>::max());
-  accscalar_t max_k = blockReduceWarp<Max, accscalar_t>(sdata, threadMax,
-    Max<accscalar_t>(), -at::numeric_limits<accscalar_t>::max());
+      shift, input, classes, MaxFloat<scalar_t, accscalar_t>(), -at::numeric_limits<accscalar_t>::max());
+  accscalar_t max_k = blockReduce<Max, accscalar_t>(
+      sdata, threadMax, Max<accscalar_t>(), -at::numeric_limits<accscalar_t>::max());
 
   // reduce all values
   accscalar_t threadExp = ilpReduce<SumExpFloat, ILP, scalar_t, accscalar_t>(
-    shift, input, classes, SumExpFloat<scalar_t, accscalar_t>(max_k), static_cast<accscalar_t>(0));
-  accscalar_t sumAll = blockReduceWarp<Add, accscalar_t>(sdata, threadExp,
-    Add<accscalar_t>(), static_cast<accscalar_t>(0));
+      shift, input, classes, SumExpFloat<scalar_t, accscalar_t>(max_k), static_cast<accscalar_t>(0));
+  accscalar_t sumAll = blockReduce<Add, accscalar_t>(
+      sdata, threadExp, Add<accscalar_t>(), static_cast<accscalar_t>(0));
 
   Epilogue<scalar_t, accscalar_t, outscalar_t> epilogue(max_k, sumAll);
 
@@ -694,6 +727,7 @@ cunn_SoftMaxForward(outscalar_t *output, const scalar_t *input, int classes)
   }
 }
 
+// default for SoftMaxForwardEpilogue
 template <int ILP, typename scalar_t, typename accscalar_t, typename outscalar_t,
   template <typename, typename, typename> class Epilogue, typename index_t = int32_t>
 __global__ void
@@ -766,13 +800,9 @@ cunn_SoftMaxForwardSmem(outscalar_t *output, const scalar_t *input, index_t clas
   }
 }
 
-C10_DEVICE bool inline is_32bit_representable(const int64_t value) {
-  return value < static_cast<int64_t>(std::numeric_limits<int32_t>::max());
-}
-
 template <int ILP, typename scalar_t, typename accscalar_t, typename outscalar_t, template<typename, typename, typename> class Epilogue>
 __global__ void
-cunn_SoftMaxBackward(scalar_t *gradInput, const outscalar_t *output, const outscalar_t *gradOutput, int64_t classes)
+cunn_SoftMaxBackward(scalar_t *gradInput, outscalar_t *output, outscalar_t *gradOutput, int classes)
 {
   using LoadT = at::native::memory::aligned_vector<scalar_t, ILP>;
   using StoreT = at::native::memory::aligned_vector<outscalar_t, ILP>;
@@ -783,36 +813,21 @@ cunn_SoftMaxBackward(scalar_t *gradInput, const outscalar_t *output, const outsc
   output += static_cast<int64_t>(blockIdx.x) * classes;
   gradOutput += static_cast<int64_t>(blockIdx.x) * classes;
 
-  const int64_t shift = ((uint64_t)gradInput) % ALIGN_BYTES / sizeof(scalar_t);
-  const int64_t output_shift = ((uint64_t)output) % ALIGN_BYTES / sizeof(outscalar_t);
-  const int64_t grad_output_shift = ((uint64_t)gradOutput) % ALIGN_BYTES / sizeof(outscalar_t);
+  const int shift = ((uint64_t)gradInput) % ALIGN_BYTES / sizeof(scalar_t);
+  const int output_shift = ((uint64_t)output) % ALIGN_BYTES / sizeof(outscalar_t);
+  const int grad_output_shift = ((uint64_t)gradOutput) % ALIGN_BYTES / sizeof(outscalar_t);
 
-  const bool can_use_32bit_indexing = is_32bit_representable(shift) && is_32bit_representable(output_shift) && is_32bit_representable(grad_output_shift) && is_32bit_representable(classes);
-  accscalar_t threadSum;
-  if (can_use_32bit_indexing) {
-    threadSum = ilpReduce<AddFloat, ILP, outscalar_t, accscalar_t, int32_t>(
-        static_cast<int32_t>(grad_output_shift), gradOutput, classes, AddFloat<outscalar_t, accscalar_t>(), accscalar_t(0));
-  } else {
-    threadSum = ilpReduce<AddFloat, ILP, outscalar_t, accscalar_t, int64_t>(
-        grad_output_shift, gradOutput, classes, AddFloat<outscalar_t, accscalar_t>(), accscalar_t(0));
-  }
+  accscalar_t threadSum = ilpReduce<AddFloat, ILP, outscalar_t, accscalar_t>(
+      grad_output_shift, gradOutput, classes, AddFloat<outscalar_t, accscalar_t>(), accscalar_t(0));
   accscalar_t sum_k = blockReduce<Add, accscalar_t>(
         sdata, threadSum, Add<accscalar_t>(), accscalar_t(0));
 
   Epilogue<scalar_t, accscalar_t, outscalar_t> epilogue(sum_k);
 
   if (shift == output_shift && shift == grad_output_shift) {
-    if (can_use_32bit_indexing) {
-      WriteBpropResultsVectorized<ILP, scalar_t, accscalar_t, outscalar_t, Epilogue, int32_t>(classes, static_cast<int32_t>(shift), gradInput, output, gradOutput, epilogue);
-    } else {
-      WriteBpropResultsVectorized<ILP, scalar_t, accscalar_t, outscalar_t, Epilogue, int64_t>(classes, shift, gradInput, output, gradOutput, epilogue);
-    }
+    WriteBpropResultsVectorized<ILP, scalar_t, accscalar_t, outscalar_t, Epilogue>(classes, shift, gradInput, output, gradOutput, epilogue);
   } else {
-    if (can_use_32bit_indexing) {
-      WriteBpropResults<ILP, scalar_t, accscalar_t, outscalar_t, Epilogue, int32_t>(classes, gradInput, output, gradOutput, epilogue);
-    } else {
-      WriteBpropResults<ILP, scalar_t, accscalar_t, outscalar_t, Epilogue, int64_t>(classes, gradInput, output, gradOutput, epilogue);
-    }
+    WriteBpropResults<ILP, scalar_t, accscalar_t, outscalar_t, Epilogue>(classes, gradInput, output, gradOutput, epilogue);
   }
 }
 
@@ -830,6 +845,17 @@ Tensor host_softmax(const Tensor & input_, const int64_t dim_, const bool half_t
   int64_t dim_size = input.size(dim);
 
   if (input.numel() > 0) {
+    bool print_softmax_info = at::hpcc::get_hpcc_print_softmax_shape();
+    if(hpcc_unlikely(print_softmax_info)){
+      printf("softmax info: shape(");
+      for (int64_t i = 0; i < input.dim(); ++i)
+      {printf("%d,",input.size(i));}
+      printf(") stride(");
+      for (int64_t i = 0; i < input.dim(); ++i)
+      {printf("%d,",input.stride(i));}
+      printf(")  dim:%d half_to_float:%d  is_log_softmax:%d\n",dim,half_to_float,is_log_softmax);
+    }
+
     int64_t inner_size = 1;
     cudaStream_t stream = at::cuda::getCurrentCUDAStream();
     for (int64_t i = 0; i < dim; ++i)
@@ -841,12 +867,15 @@ Tensor host_softmax(const Tensor & input_, const int64_t dim_, const bool half_t
 
     if (inner_size == 1) {
       dim3 grid(outer_size);
+      auto disable_softmax_opt = at::hpcc::get_hpcc_disable_softmax_opt();
       AT_DISPATCH_FLOATING_TYPES_AND2(at::ScalarType::Half, at::ScalarType::BFloat16, input.scalar_type(), "host_softmax", [&] {
         using accscalar_t = acc_type<scalar_t, true>;
+        bool is_scalar_t_double = std::is_same<double, scalar_t>::value;
+        bool is_accscalar_t_double = std::is_same<double, accscalar_t>::value;
         if (!half_to_float) {
-          auto output_ptr = output.mutable_data_ptr<scalar_t>();
-          auto input_ptr = input.const_data_ptr<scalar_t>();
           if (dim_size <= 1024 && dim_size*sizeof(scalar_t) <= 4096) {
+            auto output_ptr = output.data_ptr<scalar_t>();
+            auto input_ptr = input.data_ptr<scalar_t>();
             int64_t remaining = outer_size;
             int64_t chunk_size = (1L << 30L) / dim_size;
             while(remaining > 0) {
@@ -858,6 +887,139 @@ Tensor host_softmax(const Tensor & input_, const int64_t dim_, const bool half_t
             }
           } else {
             constexpr int ILP = sizeof(float4) / sizeof(scalar_t);
+#ifdef USE_HPCC
+            dim3 block = SoftMax_getBlockSize(ILP, dim_size);
+            const int warp_num = block.x / C10_WARP_SIZE;
+            const int share_size = sizeof(accscalar_t) * warp_num;
+            if(!(dim_size % ILP) && !is_scalar_t_double && !is_accscalar_t_double){
+              accscalar_t max_default = -at::numeric_limits<accscalar_t>::max();
+              int block_size = block.x;
+              int num_packs = dim_size / ILP;
+
+              auto output_ptr = output.data_ptr<scalar_t>();
+              auto input_ptr = input.data_ptr<scalar_t>();
+              auto ip = reinterpret_cast<uintptr_t>(input_ptr);
+              auto op = reinterpret_cast<uintptr_t>(output_ptr);
+              bool ip_aligned = !(ip % (ILP * sizeof(scalar_t)));
+              bool op_aligned = !(op % (ILP * sizeof(scalar_t)));
+              int packs_num = num_packs / block_size;
+              int packs_rem = num_packs % block_size;
+              // XXX: packs_rem > 0 will cause accumulative round-off error.
+              // so use PYTORCH_DISABLE_SOFTMAX_OPT to disable optimization if requiring high accuracy.
+              if (ip_aligned && op_aligned && !(packs_rem && disable_softmax_opt)){
+                if (warp_num == 8) {
+                  if (packs_num == 4) {
+                    cunn_SoftMaxForward_opt_no_shm_nd<ILP, 8, 4, scalar_t, accscalar_t, scalar_t, is_log_softmax>
+                      <<<grid, block, share_size, stream>>>(
+                          output.data_ptr<scalar_t>(), input.data_ptr<scalar_t>(), dim_size, max_default, packs_rem);   
+                  } else if (packs_num == 3) {
+                    cunn_SoftMaxForward_opt_no_shm_nd<ILP, 8, 3, scalar_t, accscalar_t, scalar_t, is_log_softmax>
+                      <<<grid, block, share_size, stream>>>(
+                          output.data_ptr<scalar_t>(), input.data_ptr<scalar_t>(), dim_size, max_default, packs_rem);
+                  } else if (packs_num == 2) {
+                    cunn_SoftMaxForward_opt_no_shm_nd<ILP, 8, 2, scalar_t, accscalar_t, scalar_t, is_log_softmax>
+                      <<<grid, block, share_size, stream>>>(
+                          output.data_ptr<scalar_t>(), input.data_ptr<scalar_t>(), dim_size, max_default, packs_rem);
+                  } else if (packs_num == 1) {
+                    cunn_SoftMaxForward_opt_no_shm_nd<ILP, 8, 1, scalar_t, accscalar_t, scalar_t, is_log_softmax>
+                      <<<grid, block, share_size, stream>>>(
+                          output.data_ptr<scalar_t>(), input.data_ptr<scalar_t>(), dim_size, max_default, packs_rem);
+                  } else {
+                    cunn_SoftMaxForward<ILP, scalar_t, accscalar_t, scalar_t, Epilogue>
+                      <<<grid, block, block.x * sizeof(accscalar_t), stream>>>(
+                        output.data_ptr<scalar_t>(), input.data_ptr<scalar_t>(), dim_size);
+                  }
+                } else if (warp_num == 4) {
+                  if (packs_num == 4) {
+                    cunn_SoftMaxForward_opt_no_shm_nd<ILP, 4, 4, scalar_t, accscalar_t, scalar_t, is_log_softmax>
+                      <<<grid, block, share_size, stream>>>(
+                          output.data_ptr<scalar_t>(), input.data_ptr<scalar_t>(), dim_size, max_default, packs_rem);   
+                  } else if (packs_num == 3) {
+                    cunn_SoftMaxForward_opt_no_shm_nd<ILP, 4, 3, scalar_t, accscalar_t, scalar_t, is_log_softmax>
+                      <<<grid, block, share_size, stream>>>(
+                          output.data_ptr<scalar_t>(), input.data_ptr<scalar_t>(), dim_size, max_default, packs_rem);
+                  } else if (packs_num == 2) {
+                    cunn_SoftMaxForward_opt_no_shm_nd<ILP, 4, 2, scalar_t, accscalar_t, scalar_t, is_log_softmax>
+                      <<<grid, block, share_size, stream>>>(
+                          output.data_ptr<scalar_t>(), input.data_ptr<scalar_t>(), dim_size, max_default, packs_rem);
+                  } else if (packs_num == 1) {
+                    cunn_SoftMaxForward_opt_no_shm_nd<ILP, 4, 1, scalar_t, accscalar_t, scalar_t, is_log_softmax>
+                      <<<grid, block, share_size, stream>>>(
+                          output.data_ptr<scalar_t>(), input.data_ptr<scalar_t>(), dim_size, max_default, packs_rem);
+                  } else {
+                    cunn_SoftMaxForward<ILP, scalar_t, accscalar_t, scalar_t, Epilogue>
+                      <<<grid, block, block.x * sizeof(accscalar_t), stream>>>(
+                        output.data_ptr<scalar_t>(), input.data_ptr<scalar_t>(), dim_size);
+                  } 
+                } else if (warp_num == 2) {
+                  if (packs_num == 4) {
+                    cunn_SoftMaxForward_opt_no_shm_nd<ILP, 2, 4, scalar_t, accscalar_t, scalar_t, is_log_softmax>
+                      <<<grid, block, share_size, stream>>>(
+                          output.data_ptr<scalar_t>(), input.data_ptr<scalar_t>(), dim_size, max_default, packs_rem);
+                  } else if (packs_num == 3) {
+                    cunn_SoftMaxForward_opt_no_shm_nd<ILP, 2, 3, scalar_t, accscalar_t, scalar_t, is_log_softmax>
+                      <<<grid, block, share_size, stream>>>(
+                          output.data_ptr<scalar_t>(), input.data_ptr<scalar_t>(), dim_size, max_default, packs_rem);
+                  } else if (packs_num == 2) {
+                    cunn_SoftMaxForward_opt_no_shm_nd<ILP, 2, 2, scalar_t, accscalar_t, scalar_t, is_log_softmax>
+                      <<<grid, block, share_size, stream>>>(
+                          output.data_ptr<scalar_t>(), input.data_ptr<scalar_t>(), dim_size, max_default, packs_rem);
+                  } else if (packs_num == 1) {
+                    cunn_SoftMaxForward_opt_no_shm_nd<ILP, 2, 1, scalar_t, accscalar_t, scalar_t, is_log_softmax>
+                      <<<grid, block, share_size, stream>>>(
+                          output.data_ptr<scalar_t>(), input.data_ptr<scalar_t>(), dim_size, max_default, packs_rem);
+                  } else {
+                    cunn_SoftMaxForward<ILP, scalar_t, accscalar_t, scalar_t, Epilogue>
+                      <<<grid, block, block.x * sizeof(accscalar_t), stream>>>(
+                        output.data_ptr<scalar_t>(), input.data_ptr<scalar_t>(), dim_size);
+                  }
+                } else if (warp_num == 1) {
+                  if (packs_num == 4) {
+                    cunn_SoftMaxForward_opt_no_shm_nd<ILP, 1, 4, scalar_t, accscalar_t, scalar_t, is_log_softmax>
+                      <<<grid, block, share_size, stream>>>(
+                          output.data_ptr<scalar_t>(), input.data_ptr<scalar_t>(), dim_size, max_default, packs_rem);   
+                  } else if (packs_num == 3) {
+                    cunn_SoftMaxForward_opt_no_shm_nd<ILP, 1, 3, scalar_t, accscalar_t, scalar_t, is_log_softmax>
+                      <<<grid, block, share_size, stream>>>(
+                          output.data_ptr<scalar_t>(), input.data_ptr<scalar_t>(), dim_size, max_default, packs_rem);
+                  } else if (packs_num == 2) {
+                    cunn_SoftMaxForward_opt_no_shm_nd<ILP, 1, 2, scalar_t, accscalar_t, scalar_t, is_log_softmax>
+                      <<<grid, block, share_size, stream>>>(
+                          output.data_ptr<scalar_t>(), input.data_ptr<scalar_t>(), dim_size, max_default, packs_rem);
+                  } else if (packs_num == 1) {
+                    cunn_SoftMaxForward_opt_no_shm_nd<ILP, 1, 1, scalar_t, accscalar_t, scalar_t, is_log_softmax>
+                      <<<grid, block, share_size, stream>>>(
+                          output.data_ptr<scalar_t>(), input.data_ptr<scalar_t>(), dim_size, max_default, packs_rem);
+                  } else {
+                    cunn_SoftMaxForward<ILP, scalar_t, accscalar_t, scalar_t, Epilogue>
+                      <<<grid, block, block.x * sizeof(accscalar_t), stream>>>(
+                        output.data_ptr<scalar_t>(), input.data_ptr<scalar_t>(), dim_size);
+                  }
+                } else {
+                    cunn_SoftMaxForward<ILP, scalar_t, accscalar_t, scalar_t, Epilogue>
+                      <<<grid, block, block.x * sizeof(accscalar_t), stream>>>(
+                        output.data_ptr<scalar_t>(), input.data_ptr<scalar_t>(), dim_size);
+                }
+              } else{
+              // TODO(liuyuxin): cunn_SoftMaxForward_opt is not generic, need to be fixed
+              //   cunn_SoftMaxForward_opt<ILP, scalar_t, accscalar_t, scalar_t, Epilogue>
+              //     <<<grid, block, share_size, stream>>>(
+              //         output.data_ptr<scalar_t>(), input.data_ptr<scalar_t>(), dim_size, block_size,
+              //         num_packs, max_default, warp_num);
+                cunn_SoftMaxForward<ILP, scalar_t, accscalar_t, scalar_t, Epilogue>
+                  <<<grid, block, block.x * sizeof(accscalar_t), stream>>>(
+                    output.data_ptr<scalar_t>(), input.data_ptr<scalar_t>(), dim_size);
+              }
+            }
+            else{
+              cunn_SoftMaxForward<ILP, scalar_t, accscalar_t, scalar_t, Epilogue>
+              <<<grid, block, block.x * sizeof(accscalar_t), stream>>>(
+                output.data_ptr<scalar_t>(), input.data_ptr<scalar_t>(), dim_size);
+            }
+
+#else
+            auto output_ptr = output.data_ptr<scalar_t>();
+            auto input_ptr = input.data_ptr<scalar_t>();
             dim3 block = SoftMaxForward_getBlockSize(dim_size);
             size_t smem_reduction_sz = block.x / C10_WARP_SIZE * sizeof(accscalar_t);
             auto max_elements_per_smem = (at::cuda::getCurrentDeviceProperties()->sharedMemPerBlock -
@@ -876,13 +1038,14 @@ Tensor host_softmax(const Tensor & input_, const int64_t dim_, const bool half_t
               cunn_SoftMaxForward<ILP, scalar_t, accscalar_t, scalar_t, Epilogue>
                 <<<grid, block, smem_reduction_sz, stream>>>(output_ptr, input_ptr, dim_size);
             }
+#endif
 
             C10_CUDA_KERNEL_LAUNCH_CHECK();
           }
         } else {
-          auto output_ptr = output.mutable_data_ptr<accscalar_t>();
-          auto input_ptr = input.const_data_ptr<scalar_t>();
           if (dim_size <= 1024 && dim_size*sizeof(scalar_t) <= 4096) {
+            auto output_ptr = output.data_ptr<accscalar_t>();
+            auto input_ptr = input.data_ptr<scalar_t>();
             int64_t remaining = outer_size;
             int64_t chunk_size = (1<<30) / dim_size;
             while(remaining > 0) {
@@ -893,7 +1056,138 @@ Tensor host_softmax(const Tensor & input_, const int64_t dim_, const bool half_t
               remaining -= chunk_size;
             }
           } else {
+#ifdef USE_HPCC
+            constexpr int ILP = sizeof(float4) / sizeof(accscalar_t);
+            dim3 block = SoftMax_getBlockSize(ILP, dim_size);
+            const int warp_num = block.x / C10_WARP_SIZE;
+            const int share_size = sizeof(accscalar_t) * warp_num;
+            if(!(dim_size % ILP) && !is_scalar_t_double && !is_accscalar_t_double){
+                       accscalar_t max_default = -at::numeric_limits<accscalar_t>::max();
+              int block_size = block.x;
+              int num_packs = dim_size / ILP;
+              auto output_ptr = output.data_ptr<accscalar_t>();
+              auto input_ptr = input.data_ptr<scalar_t>();
+              auto ip = reinterpret_cast<uintptr_t>(input_ptr);
+              auto op = reinterpret_cast<uintptr_t>(output_ptr);
+              bool ip_aligned = !(ip % (ILP * sizeof(scalar_t)));
+              bool op_aligned = !(op % (ILP * sizeof(accscalar_t)));
+              int packs_num = num_packs / block_size;
+              int packs_rem = num_packs % block_size;
+              if (ip_aligned && op_aligned && !(packs_rem && disable_softmax_opt)){
+                if (warp_num == 8) {
+                  if (packs_num == 4) {
+                    cunn_SoftMaxForward_opt_no_shm_nd<ILP, 8, 4, scalar_t, accscalar_t, accscalar_t, is_log_softmax>
+                      <<<grid, block, share_size, stream>>>(
+                          output.data_ptr<accscalar_t>(), input.data_ptr<scalar_t>(), dim_size, max_default, packs_rem);
+                  } else if (packs_num == 3) {
+                    cunn_SoftMaxForward_opt_no_shm_nd<ILP, 8, 3, scalar_t, accscalar_t, accscalar_t, is_log_softmax>
+                      <<<grid, block, share_size, stream>>>(
+                          output.data_ptr<accscalar_t>(), input.data_ptr<scalar_t>(), dim_size, max_default, packs_rem);
+                  } else if (packs_num == 2) {
+                    cunn_SoftMaxForward_opt_no_shm_nd<ILP, 8, 2, scalar_t, accscalar_t, accscalar_t, is_log_softmax>
+                      <<<grid, block, share_size, stream>>>(
+                          output.data_ptr<accscalar_t>(), input.data_ptr<scalar_t>(), dim_size, max_default, packs_rem);
+                  } else if (packs_num == 1) {
+                    cunn_SoftMaxForward_opt_no_shm_nd<ILP, 8, 1, scalar_t, accscalar_t, accscalar_t, is_log_softmax>
+                      <<<grid, block, share_size, stream>>>(
+                          output.data_ptr<accscalar_t>(), input.data_ptr<scalar_t>(), dim_size, max_default, packs_rem);
+                  } else {
+                    cunn_SoftMaxForward<ILP, scalar_t, accscalar_t, accscalar_t, Epilogue>
+                      <<<grid, block, block.x * sizeof(accscalar_t), stream>>>(
+                        output.data_ptr<accscalar_t>(), input.data_ptr<scalar_t>(), dim_size);
+                  }
+                } else if (warp_num == 4) {
+                  if (packs_num == 4) {
+                    cunn_SoftMaxForward_opt_no_shm_nd<ILP, 4, 4, scalar_t, accscalar_t, accscalar_t, is_log_softmax>
+                      <<<grid, block, share_size, stream>>>(
+                          output.data_ptr<accscalar_t>(), input.data_ptr<scalar_t>(), dim_size, max_default, packs_rem);
+                  } else if (packs_num == 3) {
+                    cunn_SoftMaxForward_opt_no_shm_nd<ILP, 4, 3, scalar_t, accscalar_t, accscalar_t, is_log_softmax>
+                      <<<grid, block, share_size, stream>>>(
+                          output.data_ptr<accscalar_t>(), input.data_ptr<scalar_t>(), dim_size, max_default, packs_rem);
+                  } else if (packs_num == 2) {
+                    cunn_SoftMaxForward_opt_no_shm_nd<ILP, 4, 2, scalar_t, accscalar_t, accscalar_t, is_log_softmax>
+                      <<<grid, block, share_size, stream>>>(
+                          output.data_ptr<accscalar_t>(), input.data_ptr<scalar_t>(), dim_size, max_default, packs_rem);
+                  } else if (packs_num == 1) {
+                    cunn_SoftMaxForward_opt_no_shm_nd<ILP, 4, 1, scalar_t, accscalar_t, accscalar_t, is_log_softmax>
+                      <<<grid, block, share_size, stream>>>(
+                          output.data_ptr<accscalar_t>(), input.data_ptr<scalar_t>(), dim_size, max_default, packs_rem);
+                  } else {
+                    cunn_SoftMaxForward<ILP, scalar_t, accscalar_t, accscalar_t, Epilogue>
+                      <<<grid, block, block.x * sizeof(accscalar_t), stream>>>(
+                        output.data_ptr<accscalar_t>(), input.data_ptr<scalar_t>(), dim_size);
+                  }
+                } else if (warp_num == 2) {
+                  if (packs_num == 4) {
+                    cunn_SoftMaxForward_opt_no_shm_nd<ILP, 2, 4, scalar_t, accscalar_t, accscalar_t, is_log_softmax>
+                      <<<grid, block, share_size, stream>>>(
+                          output.data_ptr<accscalar_t>(), input.data_ptr<scalar_t>(), dim_size, max_default, packs_rem);
+                  } else if (packs_num == 3) {
+                    cunn_SoftMaxForward_opt_no_shm_nd<ILP, 2, 3, scalar_t, accscalar_t, accscalar_t, is_log_softmax>
+                      <<<grid, block, share_size, stream>>>(
+                          output.data_ptr<accscalar_t>(), input.data_ptr<scalar_t>(), dim_size, max_default, packs_rem);
+                  } else if (packs_num == 2) {
+                    cunn_SoftMaxForward_opt_no_shm_nd<ILP, 2, 2, scalar_t, accscalar_t, accscalar_t, is_log_softmax>
+                      <<<grid, block, share_size, stream>>>(
+                          output.data_ptr<accscalar_t>(), input.data_ptr<scalar_t>(), dim_size, max_default, packs_rem);
+                  } else if (packs_num == 1) {
+                    cunn_SoftMaxForward_opt_no_shm_nd<ILP, 2, 1, scalar_t, accscalar_t, accscalar_t, is_log_softmax>
+                      <<<grid, block, share_size, stream>>>(
+                          output.data_ptr<accscalar_t>(), input.data_ptr<scalar_t>(), dim_size, max_default, packs_rem);
+                  } else {
+                    cunn_SoftMaxForward<ILP, scalar_t, accscalar_t, accscalar_t, Epilogue>
+                      <<<grid, block, block.x * sizeof(accscalar_t), stream>>>(
+                        output.data_ptr<accscalar_t>(), input.data_ptr<scalar_t>(), dim_size);
+                  }
+                } else if (warp_num == 1) {
+                  if (packs_num == 4) {
+                    cunn_SoftMaxForward_opt_no_shm_nd<ILP, 1, 4, scalar_t, accscalar_t, accscalar_t, is_log_softmax>
+                      <<<grid, block, share_size, stream>>>(
+                          output.data_ptr<accscalar_t>(), input.data_ptr<scalar_t>(), dim_size, max_default, packs_rem);
+                  } else if (packs_num == 3) {
+                    cunn_SoftMaxForward_opt_no_shm_nd<ILP, 1, 3, scalar_t, accscalar_t, accscalar_t, is_log_softmax>
+                      <<<grid, block, share_size, stream>>>(
+                          output.data_ptr<accscalar_t>(), input.data_ptr<scalar_t>(), dim_size, max_default, packs_rem);
+                  } else if (packs_num == 2) {
+                    cunn_SoftMaxForward_opt_no_shm_nd<ILP, 1, 2, scalar_t, accscalar_t, accscalar_t, is_log_softmax>
+                      <<<grid, block, share_size, stream>>>(
+                          output.data_ptr<accscalar_t>(), input.data_ptr<scalar_t>(), dim_size, max_default, packs_rem);
+                  } else if (packs_num == 1) {
+                    cunn_SoftMaxForward_opt_no_shm_nd<ILP, 1, 1, scalar_t, accscalar_t, accscalar_t, is_log_softmax>
+                      <<<grid, block, share_size, stream>>>(
+                          output.data_ptr<accscalar_t>(), input.data_ptr<scalar_t>(), dim_size, max_default, packs_rem);
+                  } else {
+                    cunn_SoftMaxForward<ILP, scalar_t, accscalar_t, accscalar_t, Epilogue>
+                      <<<grid, block, block.x * sizeof(accscalar_t), stream>>>(
+                        output.data_ptr<accscalar_t>(), input.data_ptr<scalar_t>(), dim_size);
+                  }
+                } else {
+                  cunn_SoftMaxForward<ILP, scalar_t, accscalar_t, accscalar_t, Epilogue>
+                    <<<grid, block, block.x * sizeof(accscalar_t), stream>>>(
+                      output.data_ptr<accscalar_t>(), input.data_ptr<scalar_t>(), dim_size);
+                }
+              } else {
+                // TODO(liuyuxin): cunn_SoftMaxForward_opt is not generic, need to be fixed
+                // cunn_SoftMaxForward_opt<ILP, scalar_t, accscalar_t, accscalar_t, Epilogue>
+                //   <<<grid, block, share_size, stream>>>(
+                //       output.data_ptr<accscalar_t>(), input.data_ptr<scalar_t>(), dim_size, block_size,
+                //       num_packs, max_default, warp_num);
+                cunn_SoftMaxForward<ILP, scalar_t, accscalar_t, accscalar_t, Epilogue>
+                  <<<grid, block, block.x * sizeof(accscalar_t), stream>>>(
+                    output.data_ptr<accscalar_t>(), input.data_ptr<scalar_t>(), dim_size);
+              }
+            }
+            else{
+              cunn_SoftMaxForward<ILP, scalar_t, accscalar_t, accscalar_t, Epilogue>
+                <<<grid, block, block.x * sizeof(accscalar_t), stream>>>(
+                  output.data_ptr<accscalar_t>(), input.data_ptr<scalar_t>(), dim_size);
+            }
+
+#else
             constexpr int ILP = sizeof(float4) / sizeof(scalar_t);
+            auto output_ptr = output.data_ptr<accscalar_t>();
+            auto input_ptr = input.data_ptr<scalar_t>();
             dim3 block = SoftMaxForward_getBlockSize(dim_size);
             size_t smem_reduction_sz = block.x / C10_WARP_SIZE * sizeof(accscalar_t);
             auto max_elements_per_smem = (at::cuda::getCurrentDeviceProperties()->sharedMemPerBlock -
@@ -912,6 +1206,7 @@ Tensor host_softmax(const Tensor & input_, const int64_t dim_, const bool half_t
               cunn_SoftMaxForward<ILP, scalar_t, accscalar_t, accscalar_t, Epilogue>
                 <<<grid, block, smem_reduction_sz, stream>>>(output_ptr, input_ptr, dim_size);
             }
+#endif
 
             C10_CUDA_KERNEL_LAUNCH_CHECK();
           }
@@ -925,29 +1220,25 @@ Tensor host_softmax(const Tensor & input_, const int64_t dim_, const bool half_t
       dim3 grid, block;
       AT_DISPATCH_FLOATING_TYPES_AND2(at::ScalarType::Half, at::ScalarType::BFloat16, input.scalar_type(), "host_softmax", [&] {
         using accscalar_t = acc_type<scalar_t, true>;
-        AT_DISPATCH_INDEX_TYPES(
-            at::native::canUse32BitIndexMath(input, INT_MAX) ? ScalarType::Int : ScalarType::Long,
-        "host_softmax_launcher", [&] {
-            if (!half_to_float) {
-                SpatialSoftMax_getLaunchSizes<accscalar_t>(
-                    &cunn_SpatialSoftMaxForward<scalar_t, accscalar_t, scalar_t, index_t, Epilogue>,
-                    outer_size, dim_size, inner_size,
-                    grid, block, smem_size);
-                cunn_SpatialSoftMaxForward<scalar_t, accscalar_t, scalar_t, index_t, Epilogue>
-                  <<<grid, block, smem_size, stream>>>(
-                  output.mutable_data_ptr<scalar_t>(), input.const_data_ptr<scalar_t>(), outer_size, dim_size, inner_size);
-                C10_CUDA_KERNEL_LAUNCH_CHECK();
-            } else {
-                SpatialSoftMax_getLaunchSizes<accscalar_t>(
-                    &cunn_SpatialSoftMaxForward<scalar_t, accscalar_t, accscalar_t, index_t, Epilogue>,
-                    outer_size, dim_size, inner_size,
-                    grid, block, smem_size);
-                cunn_SpatialSoftMaxForward<scalar_t, accscalar_t, accscalar_t, index_t, Epilogue>
-                  <<<grid, block, smem_size, stream>>>(
-                  output.mutable_data_ptr<accscalar_t>(), input.const_data_ptr<scalar_t>(), outer_size, dim_size, inner_size);
-                C10_CUDA_KERNEL_LAUNCH_CHECK();
-            }
-         });
+        if (!half_to_float) {
+            SpatialSoftMax_getLaunchSizes<accscalar_t>(
+                &cunn_SpatialSoftMaxForward<scalar_t, accscalar_t, scalar_t, Epilogue>,
+                outer_size, dim_size, inner_size,
+                grid, block, smem_size);
+            cunn_SpatialSoftMaxForward<scalar_t, accscalar_t, scalar_t, Epilogue>
+              <<<grid, block, smem_size, stream>>>(
+              output.data_ptr<scalar_t>(), input.data_ptr<scalar_t>(), outer_size, dim_size, inner_size);
+            C10_CUDA_KERNEL_LAUNCH_CHECK();
+        } else {
+            SpatialSoftMax_getLaunchSizes<accscalar_t>(
+                &cunn_SpatialSoftMaxForward<scalar_t, accscalar_t, accscalar_t, Epilogue>,
+                outer_size, dim_size, inner_size,
+                grid, block, smem_size);
+            cunn_SpatialSoftMaxForward<scalar_t, accscalar_t, accscalar_t, Epilogue>
+              <<<grid, block, smem_size, stream>>>(
+              output.data_ptr<accscalar_t>(), input.data_ptr<scalar_t>(), outer_size, dim_size, inner_size);
+            C10_CUDA_KERNEL_LAUNCH_CHECK();
+        }
       });
     }
   }
@@ -981,9 +1272,9 @@ void host_softmax_backward(const Tensor &grad_, const Tensor &output_, int64_t d
     using accscalar_t = acc_type<scalar_t, true>;
     if (!half_to_float) {
       if (dim_size <= 1024 && dim_size*sizeof(scalar_t) <= 4096) {
-        auto gI_ptr = gI.mutable_data_ptr<scalar_t>();
-        auto grad_ptr = grad.const_data_ptr<scalar_t>();
-        auto output_ptr = output.const_data_ptr<scalar_t>();
+        auto gI_ptr = gI.data_ptr<scalar_t>();
+        auto grad_ptr = grad.data_ptr<scalar_t>();
+        auto output_ptr = output.data_ptr<scalar_t>();
         int64_t remaining = outer_size;
         int64_t chunk_size = (1<<30) / dim_size;
         while(remaining > 0) {
@@ -997,17 +1288,31 @@ void host_softmax_backward(const Tensor &grad_, const Tensor &output_, int64_t d
       } else {
         constexpr int ILP = sizeof(float4) / sizeof(scalar_t);
         dim3 block = SoftMax_getBlockSize(ILP, dim_size);
-        cunn_SoftMaxBackward<ILP, scalar_t, accscalar_t, scalar_t, Epilogue>
+        const int warp_num = block.x / C10_WARP_SIZE;
+        const int shift = ((uint64_t)gI.data_ptr<scalar_t>()) % ALIGN_BYTES / sizeof(scalar_t);
+        const int output_shift = ((uint64_t)output.data_ptr<scalar_t>()) % ALIGN_BYTES / sizeof(scalar_t);
+        const int grad_output_shift = ((uint64_t)grad.data_ptr<scalar_t>()) % ALIGN_BYTES / sizeof(scalar_t);
+        bool disable_softmax_backward_opt = at::hpcc::get_hpcc_disable_softmax_backward();
+        if (!disable_softmax_backward_opt && !(dim_size % ILP) && dim_size / ILP % block.x == 0 && warp_num == 2 && shift == 0 && output_shift == 0 && grad_output_shift == 0){
+          const int share_size = sizeof(accscalar_t) * warp_num;
+          cunn_SoftMaxBackward_opt2_no_shm<ILP, scalar_t, accscalar_t, scalar_t, Epilogue, 0>
+         <<<grid, block, share_size, stream>>>(
+            gI.data_ptr<scalar_t>(), output.data_ptr<scalar_t>(), grad.data_ptr<scalar_t>(), dim_size
+          );
+        }
+        else{
+          cunn_SoftMaxBackward<ILP, scalar_t, accscalar_t, scalar_t, Epilogue>
          <<<grid, block, block.x * sizeof(accscalar_t), stream>>>(
-            gI.mutable_data_ptr<scalar_t>(), output.const_data_ptr<scalar_t>(), grad.const_data_ptr<scalar_t>(), dim_size
-        );
+            gI.data_ptr<scalar_t>(), output.data_ptr<scalar_t>(), grad.data_ptr<scalar_t>(), dim_size
+          );
+        }
         C10_CUDA_KERNEL_LAUNCH_CHECK();
       }
     } else {
       if (dim_size <= 1024 && dim_size*sizeof(scalar_t) <= 4096) {
-        auto gI_ptr = gI.mutable_data_ptr<scalar_t>();
-        auto grad_ptr = grad.const_data_ptr<accscalar_t>();
-        auto output_ptr = output.const_data_ptr<accscalar_t>();
+        auto gI_ptr = gI.data_ptr<scalar_t>();
+        auto grad_ptr = grad.data_ptr<accscalar_t>();
+        auto output_ptr = output.data_ptr<accscalar_t>();
         int64_t remaining = outer_size;
         int64_t chunk_size = (1<<30) / dim_size;
         while(remaining > 0) {
@@ -1023,7 +1328,7 @@ void host_softmax_backward(const Tensor &grad_, const Tensor &output_, int64_t d
         dim3 block = SoftMax_getBlockSize(ILP, dim_size);
         cunn_SoftMaxBackward<ILP, scalar_t, accscalar_t, accscalar_t, Epilogue>
          <<<grid, block, block.x * sizeof(accscalar_t), stream>>>(
-            gI.mutable_data_ptr<scalar_t>(), output.const_data_ptr<accscalar_t>(), grad.const_data_ptr<accscalar_t>(), dim_size
+            gI.data_ptr<scalar_t>(), output.data_ptr<accscalar_t>(), grad.data_ptr<accscalar_t>(), dim_size
         );
         C10_CUDA_KERNEL_LAUNCH_CHECK();
       }
@@ -1042,7 +1347,7 @@ void host_softmax_backward(const Tensor &grad_, const Tensor &output_, int64_t d
 
           cunn_SpatialSoftMaxBackward<scalar_t, accscalar_t, scalar_t, Epilogue>
             <<<grid, block, smem_size, stream>>>(
-              gI.mutable_data_ptr<scalar_t>(), output.const_data_ptr<scalar_t>(), grad.const_data_ptr<scalar_t>(),
+              gI.data_ptr<scalar_t>(), output.data_ptr<scalar_t>(), grad.data_ptr<scalar_t>(),
               outer_size, dim_size, inner_size
           );
           C10_CUDA_KERNEL_LAUNCH_CHECK();
@@ -1054,7 +1359,7 @@ void host_softmax_backward(const Tensor &grad_, const Tensor &output_, int64_t d
 
           cunn_SpatialSoftMaxBackward<scalar_t, accscalar_t, accscalar_t, Epilogue>
             <<<grid, block, smem_size, stream>>>(
-              gI.mutable_data_ptr<scalar_t>(), output.const_data_ptr<accscalar_t>(), grad.const_data_ptr<accscalar_t>(),
+              gI.data_ptr<scalar_t>(), output.data_ptr<accscalar_t>(), grad.data_ptr<accscalar_t>(),
               outer_size, dim_size, inner_size
           );
           C10_CUDA_KERNEL_LAUNCH_CHECK();
@@ -1113,8 +1418,9 @@ TORCH_IMPL_FUNC(softmax_backward_cuda_out)
   host_softmax_backward<SoftMaxBackwardEpilogue, false>(tmp, output, dim, half_to_float, grad_input);
 }
 
-Tensor masked_softmax_cuda(const Tensor& input_, const Tensor& mask_, const std::optional<int64_t> dim_, const std::optional<int64_t> mask_type_) {
-  Tensor output = at::empty_like(input_, input_.options());
+Tensor masked_softmax_cuda(const Tensor& input_, const Tensor& mask_, const c10::optional<int64_t> dim_, const c10::optional<int64_t> mask_type_) {
+  auto input_contiguous = input_.contiguous();
+  Tensor output = at::empty_like(input_contiguous, input_contiguous.options());
   TORCH_CHECK(mask_.scalar_type() == ScalarType::Bool, "Mask should be a boolean tensor");
 
   TORCH_CHECK(mask_type_.has_value(), "Mask Type should be defined");
@@ -1124,17 +1430,17 @@ Tensor masked_softmax_cuda(const Tensor& input_, const Tensor& mask_, const std:
   // If input is [B, H, T, T] and mask is [B, T]
   // we have special fast kernel
   // mask_type == 1 => mask_ is a src_key_padding_mask
-  bool is_BxT_mask = (mask_type == 1) && (input_.dim() == 4 && mask_.dim() == 2 && input_.size(0) == mask_.size(0) && input_.size(2) == mask_.size(1) && input_.size(3) == mask_.size(1));
+  bool is_BxT_mask = (mask_type == 1) && (input_contiguous.dim() == 4 && mask_.dim() == 2 && input_contiguous.size(0) == mask_.size(0) && input_contiguous.size(2) == mask_.size(1) && input_contiguous.size(3) == mask_.size(1));
 
   // If input is [B, H, T, T] and mask is [T, T]
   // expand mask to [B, H, T, T] and treat it like regular mask
   // TODO We should have special fast kernel for TxT mask as well
   // mask_type == 0 => mask_ is a src_mask
-  bool is_TxT_mask = (mask_type == 0) && input_.dim() == 4 && mask_.dim() == 2 && input_.size(3) == mask_.size(1) && input_.size(2) == mask_.size(0) && mask_.size(0) == mask_.size(1);
+  bool is_TxT_mask = (mask_type == 0) && input_contiguous.dim() == 4 && mask_.dim() == 2 && input_contiguous.size(3) == mask_.size(1) && input_contiguous.size(2) == mask_.size(0) && mask_.size(0) == mask_.size(1);
   // If mask_type == 2, then mask_.sizes() must equal input_.sizes()
-  TORCH_CHECK(mask_.sizes() == input_.sizes() || is_BxT_mask || is_TxT_mask, "Mask shape should match input. mask: ", mask_.sizes(), " input: ", input_.sizes());
+  TORCH_CHECK(mask_.sizes() == input_contiguous.sizes() || is_BxT_mask || is_TxT_mask, "Mask shape should match input. mask: ", mask_.sizes(), " input: ", input_contiguous.sizes());
 
-  auto input = input_.dim() == 0 ? input_.view(1) : input_;
+  auto input = input_contiguous.dim() == 0 ? input_contiguous.view(1) : input_contiguous;
   auto mask = mask_.dim() == 0 ? mask_.view(1) : mask_;
   if (is_TxT_mask) {
     mask = mask.expand(input.sizes());
@@ -1175,12 +1481,12 @@ Tensor masked_softmax_cuda(const Tensor& input_, const Tensor& mask_, const std:
       [&] {
         using accscalar_t = acc_type<scalar_t, true>;
         dispatch_softmax_forward<scalar_t, scalar_t, accscalar_t, false/* is_log_softmax */, true/* is_masked */>(
-          output.mutable_data_ptr<scalar_t>(),    // dst
-          input.const_data_ptr<scalar_t>(),       // src
+          output.data_ptr<scalar_t>(),      // dst
+          input.data_ptr<scalar_t>(),       // src
           softmax_elements,
           softmax_elements,
           batch_count,
-          mask.const_data_ptr<bool>(),
+          mask.data_ptr<bool>(),
           chunk_size,
           true // is_transformer_mask
         );
@@ -1195,12 +1501,12 @@ Tensor masked_softmax_cuda(const Tensor& input_, const Tensor& mask_, const std:
       [&] {
         using accscalar_t = acc_type<scalar_t, true>;
         dispatch_softmax_forward<scalar_t, scalar_t, accscalar_t, false/* is_log_softmax */, true/* is_masked */>(
-          output.mutable_data_ptr<scalar_t>(),    // dst
-          input.const_data_ptr<scalar_t>(),       // src
+          output.data_ptr<scalar_t>(),      // dst
+          input.data_ptr<scalar_t>(),       // src
           softmax_elements,
           softmax_elements,
           batch_count,
-          mask.const_data_ptr<bool>()
+          mask.data_ptr<bool>()
         );
       });
   }
@@ -1211,7 +1517,7 @@ Tensor masked_softmax_backward_cuda(
     const Tensor& grad_,
     const Tensor& output_,
     const Tensor& mask_,
-    const std::optional<int64_t> dim_) {
+    const c10::optional<int64_t> dim_) {
   Tensor grad_input = at::empty_like(grad_, grad_.options());
   if (grad_.numel() == 0) {
     return grad_input;
@@ -1257,13 +1563,13 @@ Tensor masked_softmax_backward_cuda(
       [&] {
         using accscalar_t = acc_type<scalar_t, true>;
         dispatch_softmax_backward<scalar_t, scalar_t, accscalar_t, false, true /* masked_softmax */>(
-          grad_input.mutable_data_ptr<scalar_t>(),  // gI_ptr
-          grad.const_data_ptr<scalar_t>(),  // grad_ptr
-          output.const_data_ptr<scalar_t>(),  // output_ptr
+          grad_input.data_ptr<scalar_t>(),  // gI_ptr
+          grad.data_ptr<scalar_t>(),  // grad_ptr
+          output.data_ptr<scalar_t>(),  // output_ptr
           softmax_elements,  // softmax_elements
           softmax_elements,   // softmax_elements_stride
           batch_count,  // batch_count
-          mask.const_data_ptr<bool>()  /* not masked */
+          mask.data_ptr<bool>()  /* not masked */
         );
       });
   }

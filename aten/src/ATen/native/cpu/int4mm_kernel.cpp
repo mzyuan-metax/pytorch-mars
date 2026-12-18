@@ -30,7 +30,11 @@ inline bool is_block_start(int index, int BLOCK_SIZE) {
 // convert 16x int4 to int8, handle 64 bits at a time
 // used in avx2 and avx512
 inline __m128i conver_int4_to_int8(const uint8_t* data) {
+#if defined(USE_HPCC) && defined(__GNUC__) && __GNUC__ < 9
+  __m128i tmp = _mm_loadl_epi64((const __m128i*)data);
+#else
   __m128i tmp = _mm_loadu_si64((const __m128i*)data);
+#endif
   __m128i bytes = _mm_cvtepu8_epi16(tmp);
   const __m128i lowMask = _mm_set1_epi8(0xF);
   __m128i high = _mm_andnot_si128(lowMask, bytes);
@@ -122,7 +126,6 @@ inline void tinygemm_kernel(
     vc[i] = _mm512_setzero_ps();
   };
   c10::ForcedUnroll<ROWS * COLS>{}(loadc);
-
   auto compute = [&, COLS](auto i, int k) {
     constexpr  int row = i / COLS;
     constexpr  int col = i % COLS;
@@ -195,6 +198,7 @@ inline void tinygemm_kernel(
     }
   };
   c10::ForcedUnroll<ROWS * COLS>{}(storec);
+
 }
 
 #elif defined(CPU_CAPABILITY_AVX2) && !defined(_MSC_VER)
@@ -265,10 +269,10 @@ inline void tinygemm_kernel(
   c10::ForcedUnroll<ROWS * COLS>{}(loadc);
 
   auto compute = [&, COLS](auto i, int k) {
-    constexpr int row = i / COLS;
-    constexpr int col = i % COLS;
+    int row = i / COLS;
+    int col = i % COLS;
 
-    if constexpr (col == 0) {
+    if (col == 0) {
       float aa = static_cast<float>(A[row * lda + k]);
       if (k + PREFETCH_SIZE_K < K) {
         _mm_prefetch(A + row * lda + k + PREFETCH_SIZE_K, _MM_HINT_T0);
@@ -276,10 +280,10 @@ inline void tinygemm_kernel(
       va = _mm256_set1_ps(aa);
     }
 
-    if constexpr (row == 0) {
-      if constexpr (COLS == 4) {
+    if (row == 0) {
+      if (COLS == 4) {
         // when BLOCK_N = 32, handle each row at a time
-        if constexpr (col == 0) {
+        if (col == 0) {
           __m256i mask = _mm256_set1_epi32(0xF);
           __m128i b4 = _mm_loadu_si128((__m128i*)(B + k * ldb));
           if (k + PREFETCH_SIZE_K < K) {
@@ -299,7 +303,7 @@ inline void tinygemm_kernel(
           vb[3] = _mm256_fmadd_ps(vb[3], scale[3], zero[3]);
         }
       } else {
-        if constexpr (col % 2 == 0) {
+        if (col % 2 == 0) {
           // de-quantize per 64 bits (16x int4)
           __m128i b8 = conver_int4_to_int8(B + k * ldb + col * 4);
           __m128i b8_val0 = _mm_set1_epi64x(_mm_extract_epi64(b8, 0));
@@ -316,7 +320,7 @@ inline void tinygemm_kernel(
       }
     }
 
-    constexpr int idx = row * COLS + col;
+    int idx = row * COLS + col;
     vc[idx] = _mm256_fmadd_ps(va, vb[col], vc[idx]);
   };
   for (int k = 0, kb = 0; k < K; ++k) {
@@ -336,6 +340,7 @@ inline void tinygemm_kernel(
     }
   };
   c10::ForcedUnroll<ROWS * COLS>{}(storec);
+
 }
 
 #endif

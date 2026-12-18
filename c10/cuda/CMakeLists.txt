@@ -60,6 +60,10 @@ if(NOT BUILD_LIBTORCHLESS)
   # If building shared library, set dllimport/dllexport proper.
   target_compile_options(c10_cuda PRIVATE "-DC10_CUDA_BUILD_MAIN_LIB")
   # Enable hidden visibility if compiler supports it.
+  if(USE_HPCC)
+    target_compile_options(c10_cuda PRIVATE "-DUSE_HPCC")
+    target_compile_options(c10_cuda PRIVATE "-DNV_ARCH_A100")
+  endif()
   if(${COMPILER_SUPPORTS_HIDDEN_VISIBILITY})
     target_compile_options(c10_cuda PRIVATE "-fvisibility=hidden")
   endif()
@@ -69,7 +73,9 @@ if(NOT BUILD_LIBTORCHLESS)
 
   if(NOT WIN32)
   target_link_libraries(c10_cuda PRIVATE dl)
-  target_compile_options(c10_cuda PRIVATE "-DPYTORCH_C10_DRIVER_API_SUPPORTED")
+  #if(NOT USE_HPCC)
+    target_compile_options(c10_cuda PRIVATE "-DPYTORCH_C10_DRIVER_API_SUPPORTED")
+  #endif()
   endif()
 
   target_include_directories(

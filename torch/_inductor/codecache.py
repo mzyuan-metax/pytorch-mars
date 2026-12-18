@@ -120,6 +120,7 @@ from torch._subclasses.fake_tensor import (
     TensorMetadata,
 )
 from torch.fx.experimental.symbolic_shapes import has_hint, hint_int, ShapeEnv
+from torch._utils_internal import USE_HPCC
 
 
 if TYPE_CHECKING:
