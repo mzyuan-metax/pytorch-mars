@@ -260,7 +260,11 @@ Tensor& add_out_dense_sparse_compressed_cuda(
 
               cudaStream_t stream = at::cuda::getCurrentCUDAStream();
               at::cuda::ThrustAllocator allocator;
+              #ifdef USE_HPCC
+              auto policy = thrust::hc::par(allocator).on(stream);
+              #else
               auto policy = thrust::cuda::par(allocator).on(stream);
+              #endif
 
               // Note that this could be wildly imbalanced if the sparsity
               // pattern varies a lot between slices along the compressed

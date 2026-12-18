@@ -752,12 +752,37 @@ std::optional<c10::ScalarType> out_dtype) {
   bool use_fast_path = scaled_mm_arch_allowed(/*sm90_only=*/true, /*sm100_only=*/true) && a_b_and_out_are_bf16;
   const auto out_dtype_ = _resolve_grouped_mm_out_dtype(mat_a, mat_b, out_dtype);
   Tensor out = create_grouped_gemm_output_tensor(mat_a, mat_b, offs, out_dtype_);
+#ifdef USE_HPCC
+  // USE_HPCC: GroupMM.cu stays excluded (its NVIDIA fast path needs the
+  // cutlass 4.x collective API, whose functional.h carries red.gpu "l" PTX
+  // that htcc rejects). A Mars hctlass fast path was investigated and found
+  // infeasible on SDK 3.10.2.6 (triple-verified against
+  // hctlass/frontend_op/hctlass_contiguous_grouped_gemm.h):
+  //   - is_gemm_supported (:254) accepts only GEMM_I8 / GEMM_WQUANT8_ABF16;
+  //   - operator() (:618) dispatches only bf16x{int8,uint8} (w8a16) and
+  //     int8xint8 (w8a8), everything else -> kErrorInvalidDataType;
+  //   - the kernel enum (:75) has only I8 TN and W8A16 TT variants, no BF16.
+  // So hctlassContiguousGroupedGemm (the only offset-based grouped API, whose
+  // seg_indptr maps 1:1 to torch offs) cannot do bf16 x bf16. hctlassMoeGemm
+  // does have a BF16 kernel (GEMM_BF16_TN_128X128X64_N4) but is a token-routing
+  // MoE paradigm; emulating offset-based grouping across it would span five
+  // semantic mismatches (token gather, per-expert padding, B [G,K,N] vs [G,N,K]
+  // layout, padded-order output scatter, unverified cu-bridge macro compatibility)
+  // and was rejected as out of scope. User decision 2026-12-17: accept the
+  // documented gap; keep the generic fallback.
+  // Fallback status: correct (bf16 per-group mm already runs on hctlass);
+  // slow due to the offs.cpu() D2H sync plus per-group dispatch overhead.
+  // The _grouped_mm schema stays registered (CA-2.1).
+  (void)use_fast_path;
+  _grouped_mm_fallback(mat_a, mat_b, offs, bias, out_dtype, out);
+#else
   if (use_fast_path) {
     // fast path, no d2h sync needed
     at::cuda::detail::bf16bf16_grouped_mm(mat_a, mat_b, offs, bias, out);
   } else {
     _grouped_mm_fallback(mat_a, mat_b, offs, bias, out_dtype, out);
   }
+#endif
 #else
   // On ROCm fast path routes to group_gemm_ck and slow path to _grouped_mm_fallback.
   // Keep use_fast_path as false till ck kernel perf is optimal.

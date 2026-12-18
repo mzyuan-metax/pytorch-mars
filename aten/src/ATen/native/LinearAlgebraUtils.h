@@ -499,7 +499,7 @@ inline std::vector<int64_t> create_reverse_permutation(std::vector<int64_t> perm
 // See https://github.com/Reference-LAPACK/lapack/blob/122506cd8b6ce050a200920c3d4c0b153b150fd8/SRC/cgesdd.f#L186
 inline int64_t computeLRWorkDim(const char jobz, int64_t m, int64_t n) {
   auto mn = std::min(m, n);
-  auto mx = std::max(m, n);
+  auto ht = std::max(m, n);
   if (jobz == 'N') {
 #ifdef __APPLE__
     // According to `vecLib.framework/Headers/clapack.h` Accelerate.framework is based on LAPACK 3.2.1
@@ -509,10 +509,10 @@ inline int64_t computeLRWorkDim(const char jobz, int64_t m, int64_t n) {
     return 5 * mn;
 #endif
   }
-  if (mx > 10 * mn) {
+  if (ht > 10 * mn) {
     return 5 * mn * mn + 5 * mn;
   }
-  return std::max(5 * mn * mn + 5 * mn, 2 * mx * mn + 2 * mn * mn + mn);
+  return std::max(5 * mn * mn + 5 * mn, 2 * ht * mn + 2 * mn * mn + mn);
 }
 
 // This function checks whether the uplo argument input is valid

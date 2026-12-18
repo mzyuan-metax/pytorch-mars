@@ -1,5 +1,9 @@
 if(USE_CUDA)
   add_library(c10d_cuda_test CUDATest.cu)
+  if(USE_HPCC)
+    target_compile_definitions(c10d_cuda_test PRIVATE USE_HPCC)
+    target_compile_definitions(c10d_cuda_test PRIVATE NV_ARCH_A100)
+  endif()
   target_include_directories(c10d_cuda_test PRIVATE $<BUILD_INTERFACE:${TORCH_SRC_DIR}/csrc/distributed>)
   target_link_libraries(c10d_cuda_test torch_cuda)
   add_dependencies(c10d_cuda_test torch_cuda)
@@ -23,6 +27,10 @@ function(c10d_add_test test_src)
 
   get_filename_component(test_name ${test_src} NAME_WE)
   add_executable(${test_name} "${test_src}")
+  if(USE_HPCC)
+    target_compile_definitions(${test_name} PRIVATE USE_HPCC)
+    target_compile_definitions(${test_name} PRIVATE NV_ARCH_A100)
+  endif()
   target_include_directories(${test_name} PRIVATE
       $<BUILD_INTERFACE:${TORCH_SRC_DIR}/test/cpp/c10d/hip>
       $<BUILD_INTERFACE:${TORCH_SRC_DIR}/csrc/distributed>
@@ -147,6 +155,10 @@ endif()
 
 if(LINUX AND USE_GLOO AND USE_C10D_GLOO)
   add_executable(example_allreduce example/allreduce.cpp)
+  if(USE_HPCC)
+    target_compile_options(example_allreduce PRIVATE "-DUSE_HPCC")
+    target_compile_options(example_allreduce PRIVATE "-DNV_ARCH_A100")
+  endif()
   target_include_directories(example_allreduce PRIVATE $<BUILD_INTERFACE:${TORCH_SRC_DIR}/csrc/distributed>)
   target_link_libraries(example_allreduce torch_cpu)
   if(USE_CUDA)

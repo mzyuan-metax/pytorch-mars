@@ -415,3 +415,11 @@ def get_torch_source_version() -> str:
     import torch.version as torch_version
 
     return getattr(torch_version, "git_version", "")
+
+USE_HPCC = (
+    True if os.getenv("HPCC_PATH") else False
+)  # here use HPCC_PATH as use htcc label
+
+PYTORCH_SKIP_NVML_COUNT = (
+    True if os.getenv('PYTORCH_SKIP_NVML_COUNT') else False
+) # here use PYTORCH_SKIP_NVML_COUNT to skip htSmlExHpccDeviceGetCount api

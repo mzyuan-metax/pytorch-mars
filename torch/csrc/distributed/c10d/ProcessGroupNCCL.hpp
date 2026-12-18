@@ -566,7 +566,20 @@ class TORCH_API ProcessGroupNCCL : public Backend {
     // must be within the numerical range of C++ int. Otherwise, Python will
     // raise a RuntimeError saying type is incompatible. See also
     // `_process_group_color` in `distributed_c10d.py`.
+// USE_HPCC
+// TODO:HPCC
+/* raw code for torch2.13
+int split_color{NCCL_SPLIT_NOCOLOR - 1};
+*/
+
+#ifdef NCCL_HAS_COMM_SPLIT
     int split_color{NCCL_SPLIT_NOCOLOR - 1};
+#else
+    // [Note 3]: for older NCCL versions, NCCL_SPLIT_NOCOLOR is not defined. But
+    // `split_color` is pybinded to Python, so we need to define it. So we use
+    // the int value of `NCCL_SPLIT_NOCOLOR` (-1) instead.
+    int split_color{-2};
+#endif
 
     // nccl2 only: create the communicator on the first operation instead of
     // when the device is bound. Such a group can't be split from until its
@@ -881,10 +894,23 @@ class TORCH_API ProcessGroupNCCL : public Backend {
       std::vector<at::Tensor>& tensors,
       const AllreduceOptions& opts = AllreduceOptions()) override;
 
+#ifdef USE_HPCC
+  c10::intrusive_ptr<Work> allreduce_sdma(
+      std::vector<at::Tensor>& tensors,
+      const AllreduceOptions& opts = AllreduceOptions()) override;
+#endif
+
   c10::intrusive_ptr<Work> allreduce_coalesced(
       std::vector<at::Tensor>& tensors,
       const AllreduceCoalescedOptions& opts =
           AllreduceCoalescedOptions()) override;
+
+#ifdef USE_HPCC
+  c10::intrusive_ptr<Work> allreduce_coalesced_sdma(
+      std::vector<at::Tensor>& tensors,
+      const AllreduceCoalescedOptions& opts =
+          AllreduceCoalescedOptions()) override;
+#endif
 
   c10::intrusive_ptr<Work> reduce(
       std::vector<at::Tensor>& tensors,
@@ -905,6 +931,13 @@ class TORCH_API ProcessGroupNCCL : public Backend {
       at::Tensor& inputbuffer,
       const AllgatherOptions& opts = AllgatherOptions()) override;
 
+#ifdef USE_HPCC
+  c10::intrusive_ptr<Work> _allgather_base_sdma(
+      at::Tensor& outputbuffer,
+      at::Tensor& inputbuffer,
+      const AllgatherOptions& opts = AllgatherOptions()) override;
+#endif
+
   c10::intrusive_ptr<Work> allgather_coalesced(
       std::vector<std::vector<at::Tensor>>& outputTensorLists,
       std::vector<at::Tensor>& inputTensors,
@@ -914,6 +947,13 @@ class TORCH_API ProcessGroupNCCL : public Backend {
       std::vector<at::Tensor>& outputs,
       std::vector<at::Tensor>& inputs,
       const AllgatherOptions& opts = AllgatherOptions()) override;
+
+#ifdef USE_HPCC
+  c10::intrusive_ptr<Work> allgather_into_tensor_coalesced_sdma(
+      std::vector<at::Tensor>& outputs,
+      std::vector<at::Tensor>& inputs,
+      const AllgatherOptions& opts = AllgatherOptions()) override;
+#endif
 
   c10::intrusive_ptr<Work> reduce_scatter(
       std::vector<at::Tensor>& outputTensors,
@@ -930,6 +970,13 @@ class TORCH_API ProcessGroupNCCL : public Backend {
       std::vector<at::Tensor>& inputs,
       const ReduceScatterOptions& opts = ReduceScatterOptions()) override;
 
+#ifdef USE_HPCC
+  c10::intrusive_ptr<Work> reduce_scatter_tensor_coalesced_sdma(
+      std::vector<at::Tensor>& outputs,
+      std::vector<at::Tensor>& inputs,
+      const ReduceScatterOptions& opts = ReduceScatterOptions()) override;
+#endif
+
   c10::intrusive_ptr<Work> barrier(
       const BarrierOptions& opts = BarrierOptions()) override;
 
@@ -939,6 +986,15 @@ class TORCH_API ProcessGroupNCCL : public Backend {
       std::vector<int64_t>& outputSplitSizes,
       std::vector<int64_t>& inputSplitSizes,
       const AllToAllOptions& opts = AllToAllOptions()) override;
+
+#ifdef USE_HPCC
+  c10::intrusive_ptr<Work> alltoall_base_sdma(
+      at::Tensor& outputTensor,
+      at::Tensor& inputTensor,
+      std::vector<int64_t>& outputSplitSizes,
+      std::vector<int64_t>& inputSplitSizes,
+      const AllToAllOptions& opts = AllToAllOptions()) override;
+#endif
 
   c10::intrusive_ptr<Work> alltoall(
       std::vector<at::Tensor>& outputTensors,
@@ -954,6 +1010,18 @@ class TORCH_API ProcessGroupNCCL : public Backend {
       std::vector<at::Tensor>& tensors,
       int srcRank,
       int tag) override;
+
+#ifdef USE_HPCC
+  c10::intrusive_ptr<Work> send_ext(
+      std::vector<at::Tensor>& tensors,
+      int dstRank,
+      int tag) override;
+
+  c10::intrusive_ptr<Work> recv_ext(
+      std::vector<at::Tensor>& tensors,
+      int srcRank,
+      int tag) override;
+#endif
 
   int64_t getCommPtr();
 
@@ -1229,6 +1297,13 @@ class TORCH_API ProcessGroupNCCL : public Backend {
       at::Tensor& tensor,
       const char* profilingTitle = "nccl:all_reduce",
       const AllreduceOptions& opts = AllreduceOptions());
+
+#ifdef USE_HPCC
+  c10::intrusive_ptr<Work> allreduce_impl_sdma(
+      at::Tensor& tensor,
+      const char* profilingTitle = "nccl:all_reduce_sdma",
+      const AllreduceOptions& opts = AllreduceOptions());
+#endif
 
   // Checks for NCCL errors on each of the communicators and returns an
   // appropriate exception_ptr (nullptr if no errors).

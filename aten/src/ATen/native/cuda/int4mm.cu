@@ -1,3 +1,240 @@
+// Mars hctlass adaptation: int4 weight-only matmul via hctlassGemmScale
+// WQUANT4 (GEMM_W4A16_GROUPWISE_TN_16x64x128, non-MoE HpccMmaMultistage).
+// The NVIDIA path below carries mma.sync PTX that htcc rejects; under
+// USE_HPCC both yaml-registered CUDA kernels (_convert_weight_to_int4pack_cuda
+// / _weight_int4pack_mm_cuda, native_functions.yaml:4126-4134) are implemented
+// on the Mars hctlass stack instead. MetaX never shipped a working hpcc int4mm
+// (their official wheel hits the "not available for build" fallback below),
+// so this is a net-new adaptation; numerics are validated against the CPU
+// reference (int4mm_kernel.cpp), which matches the NVIDIA GPU semantics.
+//
+// Format contract (all verified against kernel sources):
+//  - PyTorch canonical packing: uint8 [n, k/2], unsigned-biased nibbles
+//    (u = value + 8 in [0, 15]), low nibble = even k; dequant (NVIDIA tinygemm
+//    magic-num 0x4300/-136 and CPU LUT are identical):
+//      Bdeq[n, k] = (u - 8) * scale[g, n] + zero[g, n],  g = k / qGroupSize
+//    with qScaleAndZeros [k/qGroupSize, n, 2] bf16 ([.., 0] = scale, [.., 1]
+//    = zero).
+//  - hctlass w4a16 kernel: B uint8 [N, K/2] row-major, low nibble first along
+//    K (same order as above), nibbles sign-extended to two's-complement int4
+//    [-8, 7] (sbfe), dequant = int4_value * scale only -- NO zero point;
+//    scale bf16 [N, K/qGroupSize] row-major.
+//  - Bridge: nibble bias flip (u ^ 8 == u - 8 mod 16) converts the encoding
+//    without changing order -> _convert = byte-wise XOR 0x88 (one-time, on the
+//    cached weight). The missing zero term is added back exactly in fp32:
+//      out[m, n] = [A @ bf16(int4 * scale)]  (main GEMM, fp32 accumulate)
+//                + sum_g zero[g, n] * (sum_{k in g} A[m, k])  (correction)
+//    which is more accurate than the NVIDIA path (bf16 hfma2 dequant rounds
+//    scale*val+zero together).
+//  - GEMM output D is bf16 (the element type MetaX exercises this kernel with)
+//    and is passed through ptr_C: the hctlass kernel hands params.ptr_C to the
+//    epilogue, which stores the result there (ptr_D is unused by the kernel),
+//    assuming a contiguous [M, N] D with row stride N (ldd is ignored).
+//  - Hardware shape limits verified on X201 (g2 iteration): K must be a
+//    multiple of 128 (a partial trailing 128-K stage corrupts results) and
+//    trailing N tiles must be full (a partial N tile traps with a memory
+//    violation); M may be arbitrary (rows are predicated). K/N are therefore
+//    padded to 128/64 on the host when needed (zero fill; aligned inputs pay
+//    nothing). The zero correction is added in fp32 before the final bf16
+//    cast.
+#ifdef USE_HPCC
+#include <c10/macros/Macros.h>
+
+// hctlass headers carry cutlass-style warnings; match RowwiseScaledMM.cu
+C10_DIAGNOSTIC_PUSH_AND_IGNORED_IF_DEFINED("-Wset-but-not-used")
+C10_DIAGNOSTIC_PUSH_AND_IGNORED_IF_DEFINED("-Wunused-but-set-parameter")
+C10_DIAGNOSTIC_PUSH_AND_IGNORED_IF_DEFINED("-Wmissing-field-initializers")
+C10_DIAGNOSTIC_PUSH_AND_IGNORED_IF_DEFINED("-Wunused-but-set-variable")
+#include <hctlass/frontend_op/hctlass_gemm_scale.h>
+#include <hctlass/bfloat16.h>
+#include <hctlass/layout/matrix.h>
+#include <hctlass/arch/arch.h>
+C10_DIAGNOSTIC_POP()
+C10_DIAGNOSTIC_POP()
+C10_DIAGNOSTIC_POP()
+C10_DIAGNOSTIC_POP()
+
+#include <ATen/ATen.h>
+#include <ATen/core/Tensor.h>
+#include <ATen/cuda/CUDAContext.h>
+#include <ATen/DeviceGuard.h>
+#include <c10/cuda/CUDAGuard.h>
+#include <c10/cuda/CUDAException.h>
+
+namespace at::native {
+namespace {
+
+__global__ void int4pack_flip_bias_bit_kernel(
+    const uint8_t* __restrict__ in,
+    uint8_t* __restrict__ out,
+    int64_t n) {
+  int64_t idx = (int64_t)blockIdx.x * blockDim.x + threadIdx.x;
+  if (idx < n) {
+    out[idx] = in[idx] ^ 0x88;
+  }
+}
+
+}  // namespace
+
+at::Tensor _convert_weight_to_int4pack_cuda(
+    const at::Tensor& in,
+    int64_t innerKTiles) {
+  c10::cuda::CUDAGuard g(in.device());
+
+  TORCH_CHECK(in.dim() == 2);
+  TORCH_CHECK(in.dtype() == at::kByte);
+  TORCH_CHECK(in.is_contiguous());
+  // innerKTiles only selects the NVIDIA tensor-core repack width; the hctlass
+  // w4a16 kernel consumes the plain uint8-packed format, so the argument is
+  // validated for API compatibility but does not affect the output.
+  TORCH_CHECK(innerKTiles == 2 || innerKTiles == 4 || innerKTiles == 8);
+
+  auto in_c = in.contiguous();
+  auto out = at::empty_like(in_c);
+  const int64_t n = in_c.numel();
+  if (n > 0) {
+    const int threads = 256;
+    const int64_t blocks = (n + threads - 1) / threads;
+    auto stream = at::cuda::getCurrentCUDAStream();
+    int4pack_flip_bias_bit_kernel<<<blocks, threads, 0, stream.stream()>>>(
+        in_c.data_ptr<uint8_t>(), out.data_ptr<uint8_t>(), n);
+    C10_CUDA_KERNEL_LAUNCH_CHECK();
+  }
+  return out;
+}
+
+at::Tensor _weight_int4pack_mm_cuda(
+    const at::Tensor& A,
+    const at::Tensor& B,
+    int64_t qGroupSize,
+    const at::Tensor& qScaleAndZeros) {
+  c10::cuda::CUDAGuard g(A.device());
+
+  TORCH_CHECK(
+      A.device() == B.device() && A.device() == qScaleAndZeros.device());
+
+  // A is standard row-major bf16 [m, k]
+  TORCH_CHECK(A.dtype() == at::kBFloat16);
+  TORCH_CHECK(A.is_contiguous());
+  TORCH_CHECK(A.dim() == 2);
+  const int64_t m = A.size(0);
+  const int64_t k = A.size(1);
+
+  // B is uint8-packed int4 [n, k / 2] as produced by
+  // _convert_weight_to_int4pack_cuda under USE_HPCC (two's-complement signed
+  // nibbles, low nibble = even k), which is exactly the layout the hctlass
+  // w4a16 kernel reads.
+  TORCH_CHECK(B.dtype() == at::kByte);
+  TORCH_CHECK(B.is_contiguous());
+  TORCH_CHECK(B.dim() == 2);
+  const int64_t n = B.size(0);
+  TORCH_CHECK(B.size(1) == k / 2);
+
+  // hctlass w4a16 groupwise kernel support limits
+  TORCH_CHECK(k % 2 == 0,
+      "K must be even on the hpcc int4mm path (int4 packs two values per "
+      "byte), got ", k);
+  TORCH_CHECK(
+      qGroupSize == 32 || qGroupSize == 64 || qGroupSize == 128,
+      "qGroupSize must be 32, 64 or 128 on the hpcc int4mm path (hctlass "
+      "w4a16 groupwise limit; 256 is not supported), got ", qGroupSize);
+  TORCH_CHECK(k % qGroupSize == 0,
+      "K must be divisible by qGroupSize on the hpcc int4mm path, got K=", k,
+      " qGroupSize=", qGroupSize);
+
+  // qScaleAndZeros: [k / qGroupSize, n, 2] bf16 contiguous
+  TORCH_CHECK(qScaleAndZeros.dim() == 3);
+  TORCH_CHECK(qScaleAndZeros.size(0) == k / qGroupSize);
+  TORCH_CHECK(qScaleAndZeros.size(1) == n);
+  TORCH_CHECK(qScaleAndZeros.size(2) == 2);
+  TORCH_CHECK(qScaleAndZeros.dtype() == at::kBFloat16);
+  TORCH_CHECK(qScaleAndZeros.is_contiguous());
+
+  if (m == 0 || n == 0) {
+    return at::empty({m, n}, A.options());
+  }
+
+  // Pad K to a multiple of 128 and N to a multiple of 64 (see header
+  // comment). Aligned inputs (the common case) skip all copies.
+  const int64_t k_pad = ((k + 127) / 128) * 128;
+  const int64_t n_pad = ((n + 63) / 64) * 64;
+  const bool need_pad = (k_pad != k) || (n_pad != n);
+
+  // hctlass wants scale as bf16 [n, k / qGroupSize] row-major; qScaleAndZeros
+  // stores scale/zero interleaved as [k / qGroupSize, n, 2].
+  auto scale_b = qScaleAndZeros.select(2, 0).t().contiguous();  // [n, G]
+  auto zero_f = qScaleAndZeros.select(2, 1).to(at::kFloat);     // [G, n] fp32
+
+  at::Tensor A_gemm = A;
+  at::Tensor B_gemm = B;
+  at::Tensor scale_gemm = scale_b;
+  at::Tensor zero_gemm = zero_f;
+  if (need_pad) {
+    const int64_t qGroups = k / qGroupSize;
+    const int64_t qGroups_pad = k_pad / qGroupSize;
+    A_gemm = at::constant_pad_nd(A, {0, k_pad - k});  // [m, k_pad] bf16
+    B_gemm = at::zeros({n_pad, k_pad / 2}, B.options());
+    B_gemm.narrow(0, 0, n).narrow(1, 0, k / 2).copy_(B);
+    scale_gemm = at::zeros({n_pad, qGroups_pad}, scale_b.options());
+    scale_gemm.narrow(0, 0, n).narrow(1, 0, qGroups).copy_(scale_b);
+    zero_gemm = at::zeros({qGroups_pad, n_pad}, zero_f.options());
+    zero_gemm.narrow(0, 0, qGroups).narrow(1, 0, n).copy_(zero_f);
+  }
+
+  auto D = at::empty({m, n_pad}, A.options());
+
+  using Gemm = hctlassGemmScale<
+      hpcc_bfloat16, hctlass::layout::RowMajor,
+      uint8_t, hctlass::layout::ColumnMajor,
+      hpcc_bfloat16, hctlass::layout::RowMajor,
+      float, hctlass::arch::Sm80>;
+  typename Gemm::Arguments args;
+  args.mode = hctlass::gemm::GemmUniversalMode::kGemm;
+  args.problem_size = hctlass::gemm::GemmCoord(
+      static_cast<int>(m), static_cast<int>(n_pad), static_cast<int>(k_pad));
+  args.batch_count = 1;
+  args.epilogue_params = typename Gemm::epilogueParams();
+  args.scale_params.pack_factor = 2;  // int4: two values per byte
+  args.scale_params.group_size = static_cast<int>(qGroupSize);
+  // scale_b_quant is consumed as raw bf16 by the kernel (QuantScaleParams
+  // carries it as void*); ElementOutput is bf16, matching the scale data.
+  args.scale_params.scale_b_quant =
+      reinterpret_cast<const hpcc_bfloat16*>(scale_gemm.data_ptr());
+  args.ptr_A = A_gemm.data_ptr();
+  args.ptr_B = B_gemm.data_ptr();
+  // The epilogue stores the result through ptr_C (see header comment); ptr_D
+  // is set identically for consistency with MetaX's own callers.
+  args.ptr_C = D.data_ptr();
+  args.ptr_D = D.data_ptr();
+  args.batch_stride_A = 0;
+  args.batch_stride_B = 0;
+  args.batch_stride_C = 0;
+  args.batch_stride_D = 0;
+  args.lda = static_cast<int>(k_pad);
+  args.ldb = static_cast<int>(k_pad / 2);
+  args.ldc = 0;
+  args.ldd = static_cast<int>(n_pad);
+
+  Gemm gemm;
+  auto stream = at::cuda::getCurrentCUDAStream();
+  const auto status = gemm(args, nullptr, stream.stream());
+  TORCH_CHECK(status == hctlass::Status::kSuccess,
+      "hctlass w4a16 gemm failed (status ", static_cast<int>(status), ")");
+
+  // Zero-point correction (exact, fp32): S[m, g] = sum of A[m] over group g.
+  // Padded K groups contribute zero (A and zero are zero-filled there).
+  const int64_t qGroups_pad = k_pad / qGroupSize;
+  auto S = A_gemm.view({m, qGroups_pad, qGroupSize}).sum({-1}, false, at::kFloat);
+  auto correction = at::matmul(S, zero_gemm);  // [m, n_pad] fp32
+  auto out = (D.to(at::kFloat) + correction).to(at::kBFloat16);
+  if (n_pad != n) {
+    out = out.narrow(1, 0, n).contiguous();
+  }
+  return out;
+}
+
+}  // namespace at::native
+#else
 #if defined(USE_ROCM) || (defined(CUDA_VERSION) && (!defined(__CUDA_ARCH__) || (__CUDA_ARCH__ >= 800)))
 #include <cuda_bf16.h>
 #include <cuda_fp16.h>
@@ -1372,3 +1609,4 @@ at::Tensor _convert_weight_to_int4pack_cuda(
 
 
 } // namespace at::native
+#endif  // USE_HPCC

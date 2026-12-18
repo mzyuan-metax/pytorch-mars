@@ -8,8 +8,8 @@
 /// 8 exponent bits
 /// no mantissa bits
 ///
-/// This is the E8M0 dtype from the OCP MX format spec
-/// (https://www.opencompute.org/documents/ocp-microscaling-formats-mx-v1-0-spec-final-pdf,
+/// This is the E8M0 dtype from the OCP HT format spec
+/// (https://www.opencompute.org/documents/ocp-microscaling-formats-ht-v1-0-spec-final-pdf,
 /// Section 5.4.1)
 
 #include <torch/headeronly/macros/Macros.h>

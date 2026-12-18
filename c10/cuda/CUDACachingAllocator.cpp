@@ -78,6 +78,13 @@ C10_DEFINE_REGISTRY(FreeCudaMemoryCallbacksRegistry, FreeMemoryCallback)
 namespace cuda::CUDACachingAllocator {
 
 using namespace c10::CachingAllocator;
+#ifdef USE_HPCC
+bool get_hpcc_graph_mem_policy_default() {
+  static char const* temp = std::getenv("PYTORCH_GRAPH_MEM_POLICY_DEFAULT");
+  return temp != nullptr;
+}
+#endif // USE_HPCC
+
 using namespace c10::CachingDeviceAllocator;
 
 namespace {
@@ -1445,7 +1452,8 @@ using c10::RingBuffer;
 } // namespace Native
 
 static std::string reportProcessMemoryInfo(const cudaDeviceProp& prop) {
-#ifdef PYTORCH_C10_DRIVER_API_SUPPORTED
+// #ifdef PYTORCH_C10_DRIVER_API_SUPPORTED
+#if defined(PYTORCH_C10_DRIVER_API_SUPPORTED) && !defined(USE_HPCC) // TODO(): USE_HPCC
   void* nvml_handle = DriverAPI::get_nvml_handle();
   if (!nvml_handle) {
     return "";
@@ -5481,6 +5489,39 @@ void local_raw_delete(void* ptr) {
 }
 
 } // namespace Native
+
+// Size pretty-printer
+std::string format_size(uint64_t size) {
+  std::ostringstream os;
+  os.precision(2);
+  os << std::fixed;
+  if (size <= 1024) {
+    os << size << " bytes";
+  } else if (size <= 1048576) {
+    os << (static_cast<double>(size) / 1024.0);
+    os << " KiB";
+  } else if (size <= 1073741824ULL) {
+    os << static_cast<double>(size) / 1048576.0;
+    os << " MiB";
+  } else {
+    os << static_cast<double>(size) / 1073741824.0;
+    os << " GiB";
+  }
+  return os.str();
+}
+
+#ifdef USE_HPCC
+// The reduce_async_memcpy_src_size is set to 256 for reduce.
+constexpr int small_memcpy_size = 256;
+constexpr int reduceAsyncMemcpySrc[small_memcpy_size] = {0};
+int getSmallMemcpyByteSize() {
+  return small_memcpy_size * sizeof(int);
+}
+
+const int* getReduceAsyncMemcpySrc() {
+  return reduceAsyncMemcpySrc;
+}
+#endif
 
 namespace CudaMallocAsync {
 // If this is put in its own header file, it gets incorrectly renamed in HIPify.

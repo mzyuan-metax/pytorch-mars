@@ -22,6 +22,14 @@
 #include <rocprim/block/block_scan.hpp>
 #endif
 
+#ifdef USE_HPCC
+#include <ATen/native/cuda/hpcc_kernels/TensorTopK.cuh>
+#else
+static_assert(0);
+#endif
+
+#include <c10/macros/Macros.h>
+
 using namespace at::native;
 
 namespace at::native {
@@ -61,7 +69,11 @@ __global__ void gatherTopK(at::cuda::detail::TensorInfo<const T, IndexType> inpu
   // Type must be IndexType to safely handle sliceSize > INT_MAX.
   // In radix selection, counts can exceed INT_MAX when billions of
   // elements fall into a single radix bin.
-  __shared__ IndexType smem[32];
+#if defined(USE_ROCM) || defined(USE_HPCC)
+  __shared__ IndexType smem[64];
+#else
+  __shared__ IndexType smem[32]; // one per each warp, up to warp limit
+#endif
   IndexType slice = getLinearBlockId<IndexType>();
   if (slice >= numInputSlices) {
     return;
@@ -414,6 +426,24 @@ void launch(
     TORCH_INTERNAL_ASSERT(getGridFromTiles(numInputSlices, grid), "Too many slices for topk");
     int warp_size = at::cuda::warp_size();
     dim3 block(std::min(at::ceil_div((int64_t)inputSliceSize, (int64_t)warp_size) * (int64_t)warp_size, (int64_t)1024));
+#ifdef USE_HPCC
+    auto disable_opt = at::hpcc::get_hpcc_disable_gatherTopK_opt();
+    if (largest && !disable_opt) {
+      gatherTopK_opt<T, IndexType, Dim /* WithKthValues= false*/><<<grid, block, 0, c10::cuda::getCurrentCUDAStream()>>>(
+        input,
+        inputSliceSize,
+        outputSliceSize,
+        numInputSlices,
+        inputWithinSliceStride,
+        topK,
+        topKWithinSliceStride,
+        indices,
+        indicesWithinSliceStride,
+        nullptr);
+    } else {
+#else
+static_assert(0);
+#endif
     gatherTopK<T, IndexType, Dim, /* WithKthValues= */false><<<grid, block, 0, c10::cuda::getCurrentCUDAStream()>>>(
         input,
         inputSliceSize,
@@ -426,6 +456,11 @@ void launch(
         indices,
         indicesWithinSliceStride,
         nullptr);
+#ifdef USE_HPCC
+    }
+#else
+static_assert(0);
+#endif
     C10_CUDA_KERNEL_LAUNCH_CHECK();
 }
 } // namespace sbtopk
@@ -1275,8 +1310,13 @@ int get_items_per_thread(uint64_t num_slices, uint64_t slice_size) {
 
   cudaDeviceProp* prop = at::cuda::getCurrentDeviceProperties();
   int mpc = prop->multiProcessorCount;
+#ifdef USE_HPCC
+  int regs_per_mp = prop->regsPerBlock;
+  int max_blocks_per_mp = 32;
+#else
   int regs_per_mp = prop->regsPerMultiprocessor;
   int max_blocks_per_mp = prop->maxBlocksPerMultiProcessor;
+#endif
   int blocks_per_mp = std::min(regs_per_mp / REGS_PER_BLOCK, max_blocks_per_mp);
 
   // Calculate items_per_thread to maximize GPU utilization

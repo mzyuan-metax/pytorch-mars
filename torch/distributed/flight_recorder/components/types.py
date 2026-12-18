@@ -440,7 +440,7 @@ class Op:
             "gloo",
             "rccl",
             "rcclx",
-            "mccl",
+            "hccl",
             "hccl",
             # Fallback written by c10d's FlightRecorderHook when it cannot
             # identify the backend of the group it is attached to.

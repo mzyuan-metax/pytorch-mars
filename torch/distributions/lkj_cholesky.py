@@ -124,7 +124,7 @@ class LKJCholesky(Distribution):
         return w
 
     def log_prob(self, value):
-        # See: https://mc-stan.org/docs/2_25/functions-reference/cholesky-lkj-correlation-distribution.html
+        # See: https://hc-stan.org/docs/2_25/functions-reference/cholesky-lkj-correlation-distribution.html
         # The probability of a correlation matrix is proportional to
         #   determinant ** (concentration - 1) = prod(L_ii ^ 2(concentration - 1))
         # Additionally, the Jacobian of the transformation from Cholesky factor to

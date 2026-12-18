@@ -314,10 +314,22 @@ inline bool isEventSync(CUpti_ActivitySynchronizationType type) {
       type == CUPTI_ACTIVITY_SYNCHRONIZATION_TYPE_STREAM_WAIT_EVENT);
 }
 
+#ifdef USE_HPCC
+// hcpti's synchronization activity struct lacks the CUPTI 12.x cudaEventId
+// field; substitute a placeholder so profiling metadata degrades gracefully.
+#define HPCC_SYNC_CUDA_EVENT_ID(sync_expr) (0u)
+#else
+#define HPCC_SYNC_CUDA_EVENT_ID(sync_expr) ((sync_expr).cudaEventId)
+#endif
+
 inline int32_t streamIdForTrace(uint32_t streamId) {
   // CUPTI uses all bits set when no stream applies. Preserve the legacy trace
   // representation where that sentinel appears as -1 instead of 4294967295.
+#ifdef USE_HPCC
+  if (streamId == static_cast<uint32_t>(HCPTI_SYNCHRONIZATION_INVALID_VALUE)) {
+#else
   if (streamId == static_cast<uint32_t>(CUPTI_SYNCHRONIZATION_INVALID_VALUE)) {
+#endif
     return -1;
   }
   return static_cast<int32_t>(streamId);
@@ -359,7 +371,7 @@ inline void CudaSyncActivity::visitTypedMetadata(
         static_cast<int64_t>(srcCorrId_));
     visitor.visit(
         CudaMetadataFields::kWaitOnCudaEventId,
-        static_cast<uint64_t>(sync.cudaEventId));
+        static_cast<uint64_t>(HPCC_SYNC_CUDA_EVENT_ID(sync)));
   }
   visitor.visit(
       CudaMetadataFields::kStream,
@@ -482,7 +494,9 @@ inline std::string limitingFactorsToString(unsigned int factors) {
       {OCC_LIMIT_REGISTERS, "REGS"},
       {OCC_LIMIT_SHARED_MEMORY, "SMEM"},
       {OCC_LIMIT_BLOCKS, "BLOCKS"},
-      {OCC_LIMIT_BARRIERS, "BARRIERS"},
+#ifndef USE_HPCC
+      {OCC_LIMIT_BARRIERS, "BARRIERS"}, // hcpti lacks OCC_LIMIT_BARRIERS
+#endif
   };
   std::string result;
   for (const auto& [mask, name] : kFactors) {
@@ -560,9 +574,11 @@ inline void GpuActivity<CUpti_ActivityKernelType>::visitTypedMetadata(
     d.visit(
         CudaMetadataFields::kBlockLimitBlocks,
         static_cast<int64_t>(occMetrics.result.blockLimitBlocks));
+#ifndef USE_HPCC
     d.visit(
         CudaMetadataFields::kBlockLimitBarriers,
         static_cast<int64_t>(occMetrics.result.blockLimitBarriers));
+#endif
     d.visit(
         CudaMetadataFields::kAllocatedRegistersPerBlock,
         static_cast<int64_t>(occMetrics.result.allocatedRegistersPerBlock));

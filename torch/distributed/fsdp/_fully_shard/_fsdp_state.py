@@ -75,7 +75,7 @@ class FSDPState(_State):
         self._fsdp_param_groups: list[FSDPParamGroup] = []
         self._is_root: bool | None = None  # root set during lazy init
         self._state_ctx = FSDPStateContext()
-        self._comm_ctx = FSDPCommContext()
+        self._comm_ctx = FSDPUommContext()
         self._training_state: TrainingState = TrainingState.IDLE
         self._states_to_forward_prefetch: list[FSDPState] = []
         self._states_to_backward_prefetch: list[FSDPState] = []

@@ -59,6 +59,9 @@
 #include <c10/core/SymIntArrayRef.h>
 #include <utility>
 #include <vector>
+#if defined(USE_HPCC)
+  #include<sstream>
+#endif
 
 static constexpr int MIOPEN_DIM_MAX = 5;
 
@@ -694,6 +697,25 @@ Tensor batch_norm(
     const Tensor& input, const std::optional<Tensor>& weight_opt, const std::optional<Tensor>& bias_opt,
     const std::optional<Tensor>& running_mean_opt, const std::optional<Tensor>& running_var_opt,
     bool training, double momentum, double eps, bool cudnn_enabled) {
+#if defined(USE_HPCC)
+  bool is_print = at::hpcc::get_hpcc_enable_print_batchnorm_info();
+  if (C10_UNLIKELY(is_print)) {
+    std::ostringstream oss;
+
+    oss << "batchnorm info: input shape(";
+    for (int64_t i = 0; i < input.dim(); ++i){
+      oss << to_string(input.size(i))<<",";
+    }
+    oss << ") stride(";
+    for (int64_t i = 0; i < input.dim(); ++i){
+      oss << to_string(input.stride(i))<<",";
+    }
+    oss << ") dtype:" << c10::str(input.scalar_type()) <<",";
+    oss << "\n";
+    printf(":%s", oss.str().c_str());
+  }
+#endif
+
   const Tensor& weight = weight_opt.value_or(Tensor());
   const Tensor& bias = bias_opt.value_or(Tensor());
   const Tensor& running_mean = running_mean_opt.value_or(Tensor());

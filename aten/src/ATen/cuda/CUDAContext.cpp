@@ -58,6 +58,14 @@ cudaDeviceProp* getDeviceProperties(c10::DeviceIndex device) {
   return &device_properties[device];
 }
 
+#ifdef USE_HPCC
+int getHpccCurrentDeviceAbility() {
+  cudaDeviceProp* props = getCurrentDeviceProperties();
+  int arch = props->major * 10 + props->minor;
+  return arch;
+}
+#endif
+
 bool canDeviceAccessPeer(
     c10::DeviceIndex device,
     c10::DeviceIndex peer_device) {

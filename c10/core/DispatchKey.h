@@ -169,6 +169,11 @@ enum class DispatchKey : uint16_t {
   // See [Note: Per-Backend Functionality Dispatch Keys]
   Dense,
 
+#ifdef USE_HPCC
+  // this key is for hpcc, it should next to 'Dense' key
+  HpccOpt,
+#endif // USE_HPCC
+
   // Below are non-extensible backends.
   // These are backends that currently don't have their own overrides for
   // Autograd/Sparse/Quantized kernels,
@@ -393,8 +398,9 @@ enum class DispatchKey : uint16_t {
   // to operate on this type id.  See
   // aten/src/ATen/core/dispatch/backend_fallback_test.cpp
   // for a usage example
+#ifndef USE_HPCC
   TESTING_ONLY_GenericMode,
-
+#endif // USE_HPCC
   // This key is used for pre-dispatch tracing in make_fx.
   // It has lower priority than the PythonDispatcher key
   // because we use the PythonDispatcher to intercept the key from python,
@@ -633,8 +639,9 @@ constexpr BackendComponent toBackendComponent(DispatchKey k) {
       k >= DispatchKey::StartOfAutogradFunctionalityBackends &&
       k <= DispatchKey::EndOfAutogradFunctionalityBackends) {
     return static_cast<BackendComponent>(
-        static_cast<uint8_t>(k) -
-        static_cast<uint8_t>(
+        // USE_HPCC
+        static_cast<uint32_t>(k) -
+        static_cast<uint32_t>(
             DispatchKey::StartOfAutogradFunctionalityBackends));
   } else {
     return BackendComponent::InvalidBit;

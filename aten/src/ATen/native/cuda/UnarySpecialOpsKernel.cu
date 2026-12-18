@@ -94,7 +94,13 @@ void i1_kernel_cuda(TensorIteratorBase& iter) {
                         /*arity=*/ 1>(iter, i1_string);
     });
   #else
+    // here would have compile error as chebyshev_coefficients_i1e_A only defined for double & float
+    // so it is not only for hpcc, it's would also be fail if not AT_USE_JITERATOR in cuda ACL-12239
+#ifdef USE_HPCC
+    AT_DISPATCH_FLOATING_TYPES(iter.common_dtype(), "i1_cuda", [&]() {
+#else
     AT_DISPATCH_FLOATING_TYPES_AND2(ScalarType::Half, ScalarType::BFloat16, iter.common_dtype(), "i1_cuda", [&]() {
+#endif // USE_HPCC
       gpu_kernel(iter, []GPU_LAMBDA(scalar_t a) -> scalar_t {
         using opmath_t = at::opmath_type<scalar_t>;
         // implicit conversion of a to opmath_t will happen here,
@@ -115,7 +121,11 @@ void i1e_kernel_cuda(TensorIteratorBase& iter) {
                         /*arity=*/ 1>(iter, i1e_string);
     });
   #else
+#ifdef USE_HPCC
+    AT_DISPATCH_FLOATING_TYPES(iter.common_dtype(), "i1e_cuda", [&]() {
+#else
     AT_DISPATCH_FLOATING_TYPES_AND2(ScalarType::Half, ScalarType::BFloat16, iter.common_dtype(), "i1e_cuda", [&]() {
+#endif // USE_HPCC
       gpu_kernel(iter, []GPU_LAMBDA(scalar_t a) -> scalar_t {
         using opmath_t = at::opmath_type<scalar_t>;
         return calc_i1e<opmath_t>(a);
@@ -145,7 +155,7 @@ void sigmoid_kernel_cuda(TensorIteratorBase& iter) {
       });
     #else
       AT_DISPATCH_COMPLEX_TYPES_AND(kComplexHalf, common_dtype, "sigmoid_cuda", [&]() {
-        gpu_kernel(iter, []GPU_LAMBDA(scalar_t a) -> scalar_t {
+        gpu_kernel_hpcc_arity1(iter, []GPU_LAMBDA(scalar_t a) -> scalar_t {
           using opmath_t = at::opmath_type<scalar_t>;
           const auto one = opmath_t{1};
           return static_cast<scalar_t>(one / (one + std::exp(-opmath_t{a})));
@@ -154,7 +164,7 @@ void sigmoid_kernel_cuda(TensorIteratorBase& iter) {
     #endif
   } else {
     AT_DISPATCH_FLOATING_TYPES_AND2(at::ScalarType::Half, at::ScalarType::BFloat16, common_dtype, "sigmoid_cuda", [&]() {
-      gpu_kernel(iter, []GPU_LAMBDA(scalar_t a) -> scalar_t {
+      gpu_kernel_hpcc_arity1(iter, []GPU_LAMBDA(scalar_t a) -> scalar_t {
         using opmath_t = at::opmath_type<scalar_t>;
         const auto one = opmath_t{1};
         return static_cast<scalar_t>(one/(one + std::exp(-opmath_t{a})));

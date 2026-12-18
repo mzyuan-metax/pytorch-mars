@@ -119,10 +119,15 @@ bool compareConstantMap(
 
 void test_aoti(const std::string& device, bool use_runtime_constant_folding) {
   torch::NoGradGuard no_grad;
-
+#if defined(USE_HPCC) && ((defined(__GNUC__) && __GNUC__ < 9) ||  defined(__aarch64__))
+  std::string data_path =
+      (std::experimental::filesystem::path(STRINGIZE(CMAKE_CURRENT_BINARY_DIR)) / "data.pt")
+           .string();
+#else
   std::string data_path =
       (std::filesystem::path(STRINGIZE(CMAKE_CURRENT_BINARY_DIR)) / "data.pt")
            .string();
+#endif
   torch::jit::script::Module data_loader = torch::jit::load(data_path);
   std::string suffix = use_runtime_constant_folding
       ? device + "_use_runtime_constant_folding"
@@ -155,16 +160,30 @@ void test_aoti_script(const std::string& device) {
   torch::NoGradGuard no_grad;
 
   std::string script_model = "script_model_" + device + ".pt";
+#if defined(USE_HPCC) && ((defined(__GNUC__) && __GNUC__ < 9) ||  defined(__aarch64__))
+  std::string model_path =
+      (std::experimental::filesystem::path(
+           STRINGIZE(CMAKE_CURRENT_BINARY_DIR)) / script_model.c_str())
+           .string();
+#else
   std::string model_path =
       (std::filesystem::path(
            STRINGIZE(CMAKE_CURRENT_BINARY_DIR)) / script_model.c_str())
            .string();
+#endif
   torch::jit::script::Module model = torch::jit::load(model_path);
 
+#if defined(USE_HPCC) && ((defined(__GNUC__) && __GNUC__ < 9) ||  defined(__aarch64__))
+  std::string sample_data_path =
+      (std::experimental::filesystem::path(
+           STRINGIZE(CMAKE_CURRENT_BINARY_DIR)) / "script_data.pt")
+           .string();
+#else
   std::string sample_data_path =
       (std::filesystem::path(
            STRINGIZE(CMAKE_CURRENT_BINARY_DIR)) / "script_data.pt")
            .string();
+#endif
   torch::jit::script::Module sample_data = torch::jit::load(sample_data_path);
   std::string inputs_attr = "inputs_" + device;
   std::string outputs_attr = "outputs_" + device;
@@ -182,10 +201,15 @@ void test_aoti_package_loader(
     const std::string& device,
     bool use_runtime_constant_folding) {
   torch::NoGradGuard no_grad;
-
+#if defined(USE_HPCC) && ((defined(__GNUC__) && __GNUC__ < 9) ||  defined(__aarch64__))
+  std::string data_path =
+      (std::experimental::filesystem::path(STRINGIZE(CMAKE_CURRENT_BINARY_DIR)) / "data.pt")
+           .string();
+#else
   std::string data_path =
       (std::filesystem::path(STRINGIZE(CMAKE_CURRENT_BINARY_DIR)) / "data.pt")
            .string();
+#endif
   torch::jit::script::Module data_loader = torch::jit::load(data_path);
   std::string suffix = use_runtime_constant_folding
       ? device + "_use_runtime_constant_folding"
@@ -211,9 +235,15 @@ void test_aoti_package_loader_multi_gpu(
   // Ensure that this test will reset the default CUDA device on exit.
   torch::DeviceGuard device_guard(c10::Device("cuda"));
 
+#if defined(USE_HPCC) && ((defined(__GNUC__) && __GNUC__ < 9) ||  defined(__aarch64__))
+  std::string data_path =
+      (std::experimental::filesystem::path(STRINGIZE(CMAKE_CURRENT_BINARY_DIR)) / "data.pt")
+           .string();
+#else
   std::string data_path =
       (std::filesystem::path(STRINGIZE(CMAKE_CURRENT_BINARY_DIR)) / "data.pt")
            .string();
+#endif
   torch::jit::script::Module data_loader = torch::jit::load(data_path);
   std::string suffix = use_runtime_constant_folding
       ? device + "_use_runtime_constant_folding"
@@ -249,11 +279,15 @@ void test_aoti_constants_update(
     const std::string& device,
     bool use_runtime_constant_folding) {
   torch::NoGradGuard no_grad;
-
+#if defined(USE_HPCC) && ((defined(__GNUC__) && __GNUC__ < 9) ||  defined(__aarch64__))
+  std::string data_path =
+      (std::experimental::filesystem::path(STRINGIZE(CMAKE_CURRENT_BINARY_DIR)) / "data.pt")
+           .string();
+#else
   std::string data_path =
       (std::filesystem::path(STRINGIZE(CMAKE_CURRENT_BINARY_DIR)) / "data.pt")
            .string();
-
+#endif
   torch::jit::script::Module data_loader = torch::jit::load(data_path);
   std::string suffix = use_runtime_constant_folding
       ? device + "_use_runtime_constant_folding"
@@ -344,11 +378,15 @@ void test_aoti_constants_update(
 
 void test_aoti_extract_constants_map(const std::string& device) {
   torch::NoGradGuard no_grad;
-
+#if defined(USE_HPCC) && ((defined(__GNUC__) && __GNUC__ < 9) ||  defined(__aarch64__))
+  std::string data_path =
+      (std::experimental::filesystem::path(STRINGIZE(CMAKE_CURRENT_BINARY_DIR)) / "data.pt")
+           .string();
+#else
   std::string data_path =
       (std::filesystem::path(STRINGIZE(CMAKE_CURRENT_BINARY_DIR)) / "data.pt")
            .string();
-
+#endif
   torch::jit::script::Module data_loader = torch::jit::load(data_path);
   std::string path_attr = "model_so_path_" + device;
   std::string inputs_attr = "inputs_" + device;
@@ -430,11 +468,15 @@ void test_aoti_double_buffering(
     const std::string& device,
     bool use_runtime_constant_folding) {
   torch::NoGradGuard no_grad;
-
+#if defined(USE_HPCC) && ((defined(__GNUC__) && __GNUC__ < 9) ||  defined(__aarch64__))
+  std::string data_path =
+      (std::experimental::filesystem::path(STRINGIZE(CMAKE_CURRENT_BINARY_DIR)) / "data.pt")
+           .string();
+#else
   std::string data_path =
       (std::filesystem::path(STRINGIZE(CMAKE_CURRENT_BINARY_DIR)) / "data.pt")
            .string();
-
+#endif
   torch::jit::script::Module data_loader = torch::jit::load(data_path);
   std::string suffix = use_runtime_constant_folding
       ? device + "_use_runtime_constant_folding"
@@ -520,12 +562,17 @@ void test_aoti_double_buffering(
 #if defined(USE_CUDA) || defined(USE_ROCM)
 void test_aoti_double_buffering_with_tensor_constants() {
   torch::NoGradGuard no_grad;
-
+#if defined(USE_HPCC) && ((defined(__GNUC__) && __GNUC__ < 9) ||  defined(__aarch64__))
+  std::string data_path = (std::experimental::filesystem::path(
+                               STRINGIZE(CMAKE_CURRENT_BINARY_DIR)) /
+                               "data_with_tensor_constants.pt")
+                               .string();
+#else
   std::string data_path = (std::filesystem::path(
                                STRINGIZE(CMAKE_CURRENT_BINARY_DIR)) /
                                "data_with_tensor_constants.pt")
                                .string();
-
+#endif
   torch::jit::script::Module data_loader = torch::jit::load(data_path);
   std::string path_attr = "model_so_path";
   std::string inputs_attr = "inputs";
@@ -563,12 +610,17 @@ void test_aoti_double_buffering_with_tensor_constants() {
 
 void test_aoti_user_managed_buffer() {
   torch::NoGradGuard no_grad;
-
+#if defined(USE_HPCC) && ((defined(__GNUC__) && __GNUC__ < 9) ||  defined(__aarch64__))
+  std::string data_path =
+      (std::experimental::filesystem::path(
+           STRINGIZE(CMAKE_CURRENT_BINARY_DIR)) / "large_data.pt")
+           .string();
+#else
   std::string data_path =
       (std::filesystem::path(
            STRINGIZE(CMAKE_CURRENT_BINARY_DIR)) / "large_data.pt")
            .string();
-
+#endif
   // Memory information variable
   size_t DATASIZE = 128 * 1024 * 1024; // We have 128MB of weight data.
 
@@ -738,12 +790,17 @@ void test_aoti_user_managed_buffer() {
 
 void test_aoti_free_buffer(bool use_runtime_constant_folding) {
   torch::NoGradGuard no_grad;
-
+#if defined(USE_HPCC) && ((defined(__GNUC__) && __GNUC__ < 9) ||  defined(__aarch64__))
+  std::string data_path =
+      (std::experimental::filesystem::path(
+           STRINGIZE(CMAKE_CURRENT_BINARY_DIR)) / "large_data.pt")
+           .string();
+#else
   std::string data_path =
       (std::filesystem::path(
            STRINGIZE(CMAKE_CURRENT_BINARY_DIR)) / "large_data.pt")
            .string();
-
+#endif
   // Memory information variable
   size_t DATASIZE = 128 * 1024 * 1024; // We have 128MB of weight data.
   size_t FOLDEDDATASIZE = use_runtime_constant_folding
@@ -1062,9 +1119,15 @@ class ThreadPool {
 
 void test_multi_cuda_streams(const std::string& device) {
   c10::InferenceMode mode;
+#if defined(USE_HPCC) && ((defined(__GNUC__) && __GNUC__ < 9) ||  defined(__aarch64__))
+  std::string data_path =
+      (std::experimental::filesystem::path(STRINGIZE(CMAKE_CURRENT_BINARY_DIR)) / "data.pt")
+           .string();
+#else
   std::string data_path =
       (std::filesystem::path(STRINGIZE(CMAKE_CURRENT_BINARY_DIR)) / "data.pt")
            .string();
+#endif
   torch::jit::script::Module data_loader = torch::jit::load(data_path);
   std::string path_attr = "pt2_package_path_" + device;
   std::string inputs_attr = "inputs_" + device;

@@ -206,6 +206,11 @@ list(APPEND KINETO_DEFINITIONS "ENABLE_IPC_FABRIC")
 if(KINETO_ENABLE_CUPTI_PM_SAMPLING)
   list(APPEND KINETO_DEFINITIONS "HAS_CUPTI_PM_SAMPLING")
 endif()
+# USE_HPCC is a cache option set by the parent (PyTorch) build; propagate it so
+# kineto sources can gate CUPTI-12.x-only APIs that hcpti (CUPTI ~11.6) lacks.
+if(USE_HPCC)
+  list(APPEND KINETO_DEFINITIONS "USE_HPCC")
+endif()
 set(KINETO_COMPILE_OPTIONS)
 if(MSVC)
   list(APPEND KINETO_COMPILE_OPTIONS "/utf-8")

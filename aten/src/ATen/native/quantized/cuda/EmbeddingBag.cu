@@ -27,10 +27,11 @@ namespace at::native {
 // (val >> pos) & ((1u << len) - 1u), and return it as a float.
 __device__ __forceinline__ float bfe(uint32_t val, uint32_t pos, uint32_t len) {
   uint32_t ret;
-#ifdef USE_ROCM
+#if defined(USE_ROCM) || defined(USE_HPCC)
   // Bitwise-AND (`&`), not logical-AND (`&&`): the logical form yields a bool,
   // which the previous implementation reinterpret_cast to float* and
-  // dereferenced, faulting on ROCm.
+  // dereferenced, faulting on ROCm. hpcc takes the same portable path because
+  // the bfe.u32 PTX asm below is not available there.
   ret = (val >> pos) & ((1u << len) - 1u);
 #else
   asm("bfe.u32 %0, %1, %2, %3;" : "=r"(ret) : "r"(val), "r"(pos), "r"(len));

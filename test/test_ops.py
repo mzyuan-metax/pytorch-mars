@@ -2833,15 +2833,8 @@ fake_autocast_device_skips = defaultdict(dict)
 
 # TODO: investigate/fix
 fake_autocast_device_skips["cpu"] = {"linalg.pinv"}
-fake_autocast_device_skips["cuda"] = {"linalg.pinv", "pinverse"}
-fake_autocast_device_skips["xpu"] = {"linalg.pinv", "pinverse"}
-fake_autocast_device_skips["mps"] = {"linalg.pinv", "pinverse"}
-
-fake_mps_xfails = {
-    xfail("_native_batch_norm_legit", device_type="mps"),
-    # sample inputs call linalg.ldl_factor_ex, which is not implemented on MPS
-    xfail("linalg.ldl_solve", device_type="mps"),
-}
+# USE_HPCC: sdpa cannot be symbolized, skip fake tensor mode test
+fake_autocast_device_skips["cuda"] = {"linalg.pinv", "pinverse", "nn.functional.scaled_dot_product_attention"}
 
 
 dynamic_output_op_tests = (

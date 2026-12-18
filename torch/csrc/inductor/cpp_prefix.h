@@ -1371,10 +1371,10 @@ void _mm_get_cache_blocking(
     Kc_blocks = (int64_t)std::floor(L1 / (Kr * Nr * num_byte_B));
   }
 
-  constexpr int64_t min_Mc_ratio = 2;
-  const int64_t min_Mc_blocks = (min_Mc_ratio * Mr + Nr - 1) / Nr;
+  constexpr int64_t min_Hc_ratio = 2;
+  const int64_t min_Hc_blocks = (min_Hc_ratio * Mr + Nr - 1) / Nr;
   auto Kt_bytes = Kt_blocks * Kr * num_byte_A;
-  if (min_Mc_blocks * Mr * Kt_bytes < L2) {
+  if (min_Hc_blocks * Mr * Kt_bytes < L2) {
     Mc_blocks = std::min(Mt_blocks, (int64_t)std::floor(L2 / (Mr * Kt_bytes)));
     Nc_blocks = 1;
   } else {

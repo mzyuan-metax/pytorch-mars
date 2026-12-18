@@ -35,9 +35,16 @@ bool has_aligned_varlen_layout(const Tensor& tensor) {
 
 } // namespace at::native
 
-#if defined(USE_ROCM) || !AT_CUDNN_ENABLED() || !defined(CUDNN_VERSION) || \
-    (defined(CUDNN_VERSION) && CUDNN_VERSION < 8900) ||                    \
-    !defined(CUDNN_FRONTEND_VERSION) ||                                    \
+// USE_HPCC: the hpcc stack presents cudnn 8.4 via cu-bridge (hcdnn mapping);
+// cudnn_frontend 1.x requires the cudnn 9 backend API and cannot parse there.
+// Route to the stub path below (clean TORCH_CHECK errors; SDPA falls back to
+// flash/mem-eff/math paths). CUDNN_VERSION is only defined transitively via
+// cudnn_frontend.h, so the stub guard cannot rely on it under hpcc either --
+// hence the explicit USE_HPCC clause. Non-hpcc builds are unchanged.
+#if defined(USE_ROCM) || !AT_CUDNN_ENABLED() || defined(USE_HPCC) || \
+    !defined(CUDNN_VERSION) ||                                        \
+    (defined(CUDNN_VERSION) && CUDNN_VERSION < 8900) ||               \
+    !defined(CUDNN_FRONTEND_VERSION) ||                               \
     (defined(CUDNN_FRONTEND_VERSION) && CUDNN_FRONTEND_VERSION < 10100)
 namespace at {
 namespace native {

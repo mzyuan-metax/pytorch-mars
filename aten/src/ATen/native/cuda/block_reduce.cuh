@@ -66,6 +66,33 @@ struct Block2D {
     }
 };
 
+#ifdef USE_HPCC
+template <typename T>
+__inline__ __device__ T BlockXReduceSum(T val, T* shared) {
+  const int tid = threadIdx.x;
+  const int yid = threadIdx.y;
+  const int lid = tid % C10_WARP_SIZE;
+  const int wid = tid / C10_WARP_SIZE;
+  const int x_warps = blockDim.x / C10_WARP_SIZE;
+
+  const int sid = yid * x_warps + wid;
+  val = WarpReduceSum(val);
+  __syncthreads(); // prevent races when BlockReduces are called in a row.
+  if (lid == 0) {
+    shared[sid] = val;
+  }
+  __syncthreads();
+  const int srid = yid * x_warps + lid;
+  val = (tid < x_warps) ? shared[srid] : T(0);
+  if (wid == 0) {
+    val = WarpReduceSum(val);
+  }
+  return val;
+}
+#else
+static_assert(0);
+#endif
+
 // Sums `val` across all threads in a block.
 //
 // Warning: the return value is only valid for thread 0.
@@ -125,6 +152,16 @@ __inline__ __device__ T WarpReduce(T val, const ReduceOp& op) {
   return val;
 }
 
+#ifdef USE_HPCC
+template <typename T, class ReduceOp>
+__inline__ __device__ T WarpXReduce(T val, const ReduceOp& op) {
+  for (int offset = (blockDim.x >> 1); offset > 0; offset >>= 1) {
+    val = op.combine(val, op.warp_shfl_down(val, offset));
+  }
+  return val;
+}
+#endif
+
 template <typename T, class ReduceOp, typename B = Block1D>
 __inline__ __device__ T
 BlockReduce(T val, const ReduceOp& op, const T& identity_element, T* shared) {
@@ -144,4 +181,26 @@ BlockReduce(T val, const ReduceOp& op, const T& identity_element, T* shared) {
   return val;
 }
 
+#ifdef USE_HPCC
+template <typename T, class ReduceOp>
+__inline__ __device__ T
+BlockXReduce(T val, const ReduceOp& op, const T& identity_element, T* shared) {
+  const int tid = threadIdx.x;
+  const int lid = tid % C10_WARP_SIZE;
+  const int wid = tid / C10_WARP_SIZE;
+  const int tyid = threadIdx.y;
+  const int wsize = blockDim.x / C10_WARP_SIZE;
+  val = WarpReduce(val, op);
+  __syncthreads(); // prevent races when BlockReduces are called in a row.
+  if (lid == 0) {
+    shared[tyid * wsize + wid] = val;
+  }
+  __syncthreads();
+  val = (tid < wsize) ? shared[tyid * wsize + lid] : identity_element;
+  if (wid == 0) {
+    val = WarpReduce(val, op);
+  }
+  return val;
+}
+#endif
 } // namespace at::native::cuda_utils

@@ -819,6 +819,49 @@ Tensor cudnn_convolution_add_relu(
   return output_t;
 }
 
+#if defined(USE_HPCC)
+Tensor cudnn_convolution_bias_fused(
+    const Tensor& input_t, const Tensor& weight_t, const Tensor& bias_t,
+    IntArrayRef padding, IntArrayRef stride, IntArrayRef dilation,
+    int64_t groups, bool benchmark, bool deterministic, bool allow_tf32){
+  TensorArg input  { input_t,  "input",  1 },
+            weight { weight_t, "weight", 2 },
+            bias   { bias_t, "bias", 3 };
+
+  CheckedFrom c = "cudnn_convolution_bias_fused";
+
+  checkAllSameType(c, {input, weight, bias});
+  checkAllSameGPU(c, {input, weight, bias});
+
+  auto memory_format = cudnn_conv_suggest_memory_format(*input, *weight);
+  Tensor output_t = at::detail::empty_cuda(
+      conv_output_size(input->sizes(), weight->sizes(),
+                       padding, stride, dilation),
+      input->options().memory_format(memory_format));
+  if (output_t.numel() == 0) {
+    return output_t;
+  }
+
+  Tensor z = at::detail::empty_cuda(
+         output_t.sizes(), input->options().memory_format(memory_format));
+
+  // Avoid ambiguity of "output" when this is being used as backwards
+  TensorArg output{ output_t, "result", 0 };
+  convolution_shape_check(c, input, weight, output, padding, stride, dilation, groups);
+
+  Tensor weight_contig = weight->contiguous(memory_format);
+  Tensor input_contig = input->contiguous(memory_format);
+
+  raw_cudnn_convolution_bias_fused_out(
+      *output, input_contig, weight_contig, z, bias_t,
+      padding, stride, dilation, groups, benchmark, deterministic, allow_tf32);
+
+  return *output;
+}
+#else
+  static_assert(0);
+#endif  //USE_HPCC
+
 REGISTER_CUDA_DISPATCH(
     cudnn_convolution_backward_stub,
     &cudnn_convolution_backward)

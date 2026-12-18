@@ -617,7 +617,9 @@ if(USE_CUDA)
   else()
     set(DELAY_LOAD_FLAGS "")
   endif()
-
+  if(USE_HPCC)
+    target_compile_definitions(caffe2_nvrtc PRIVATE USE_HPCC NV_ARCH_A100)
+  endif()
   target_link_libraries(caffe2_nvrtc PRIVATE caffe2::nvrtc ${DELAY_LOAD_FLAGS})
   install(TARGETS caffe2_nvrtc DESTINATION "${TORCH_INSTALL_LIB_DIR}")
   if(USE_NCCL)
@@ -654,6 +656,35 @@ if(USE_CUDA)
     if(CUDA_NVCC_FLAGS MATCHES ".*compute_90.*")
       set_property(SOURCE ${ASYNC_MM_FILE} APPEND PROPERTY COMPILE_OPTIONS "-gencode=arch=compute_90a,code=sm_90a")
     endif()
+    if(USE_HPCC)
+      # USE_HPCC: AsyncMM.cu needs the tree's cutlass 4.4.2 (collective_builder
+      # et al., absent from cu-bridge's older cutlass). Scope the include to
+      # this file ONLY: cu-bridge's include/cutlass shadows the tree cutlass
+      # for every torch_cuda TU at target level, mixing tree cute 4.4.2 with
+      # cu-bridge's hctlass-mapped fast_math (missing value_div_type etc.)
+      # and breaking int4mm/GroupMM/Loss/StepKernel, which compile cleanly
+      # against the coherent MetaX stack (SDK cute + cu-bridge cutlass).
+      # File-level -I (regular, ahead of -isystem) gives AsyncMM the tree's
+      # self-consistent cutlass pair without disturbing other TUs.
+      set_source_files_properties(${ASYNC_MM_FILE} PROPERTIES
+        COMPILE_OPTIONS "-I${PROJECT_SOURCE_DIR}/third_party/cutlass/include")
+    endif()
+  endif()
+  if(USE_HPCC)
+    # USE_HPCC: GroupMM/ScaledGroupMM need the tree's cutlass 4.4.2 -- in
+    # particular cutlass/util/packed_stride.hpp, which lives in cutlass's
+    # SECOND include root (tools/util/include) and itself pulls in cute +
+    # cutlass/conv headers; cu-bridge's older cutlass has neither util/ nor
+    # conv/. Note aten/src/ATen/CMakeLists.txt gates the tree-cutlass
+    # ATen_CUDA_INCLUDE addition on NOT USE_HPCC, so these TUs get nothing
+    # by default. File-level -I (regular, ahead of the -isystem cu-bridge
+    # includes) gives them the tree's self-consistent cutlass pair (both
+    # roots) without disturbing other TUs (coherent MetaX stack).
+    set_source_files_properties(
+      ${TORCH_ROOT}/aten/src/ATen/native/cuda/GroupMM.cu
+      ${TORCH_ROOT}/aten/src/ATen/native/cuda/ScaledGroupMM.cu
+      PROPERTIES COMPILE_OPTIONS
+        "-I${PROJECT_SOURCE_DIR}/third_party/cutlass/include;-I${PROJECT_SOURCE_DIR}/third_party/cutlass/tools/util/include")
   endif()
   set_source_files_properties(
     ${TORCH_ROOT}/aten/src/ATen/cuda/detail/LazyNVRTC.cpp
@@ -1043,7 +1074,23 @@ elseif(USE_CUDA)
   endif()
   torch_compile_options(torch_cuda)  # see cmake/public/utils.cmake
   target_compile_definitions(torch_cuda PRIVATE USE_CUDA)
+  if(USE_HPCC)
+    foreach(tmp ${Caffe2_GPU_CU_SRCS})
+      if ("${tmp}" MATCHES ".*cuda/Shape.cu")
+        message(${tmp})
+        # [hpcc-3.10.2.6 适配] 该选项会让 htcc 在 Shape.cu 上触发 LLVM 选项解析缺陷：
+        # 编译静默退出 0 但不产出 .o，直到链接 libtorch_cuda.so 才报 no such file。
+        # 上一轮(r4)为该 TU 单独去选项后 44 秒编译成功，此处改为源码级关闭。
+        # set_property(SOURCE ${tmp} APPEND PROPERTY COMPILE_OPTIONS -mllvm -htgpu-hoist-else-arrive=true)
+      endif()
+    endforeach()
 
+    target_compile_definitions(torch_cuda PRIVATE USE_HPCC NV_ARCH_A100)
+    target_link_libraries(torch_cuda PRIVATE $ENV{HPCC_PATH}/lib/libhcblasLt.so)
+    target_link_libraries(torch_cuda PRIVATE $ENV{HPCC_PATH}/lib/libhcsparse.so)
+    target_link_libraries(torch_cuda PRIVATE $ENV{HPCC_PATH}/lib/libhcFlashAttn.so)
+    target_link_options(torch_cuda PRIVATE "-T${CMAKE_SOURCE_DIR}/caffe2/torch_cuda_link.lds")
+  endif()
   # native-AOT: embed the AOT-exported DSL kernels into torch_cuda. ONE include and no
   # logic here: tools/native_aot/gen_aot_lib.py decides everything and emits this file.
   # OPTIONAL, so a tree that embeds nothing does nothing.
@@ -1162,6 +1209,9 @@ elseif(USE_CUDA)
   if(BUILD_LAZY_CUDA_LINALG)
     add_library(torch_cuda_linalg ${ATen_CUDA_LINALG_SRCS})
     target_compile_definitions(torch_cuda_linalg PRIVATE USE_CUDA BUILD_LAZY_CUDA_LINALG)
+    if(USE_HPCC)
+      target_compile_definitions(torch_cuda_linalg PRIVATE USE_HPCC NV_ARCH_A100 BUILD_LAZY_CUDA_LINALG)
+    endif()
     # Library order is important during static linking
     # `torch::magma` should be mentioned before other CUDA
     # to transitively include all symbols present in torch_cuda/torch_cpu
@@ -1757,6 +1807,17 @@ target_link_libraries(torch_cpu PUBLIC c10)
 target_link_libraries(torch_cpu PUBLIC ${Caffe2_PUBLIC_DEPENDENCY_LIBS})
 target_link_libraries(torch_cpu PRIVATE ${Caffe2_DEPENDENCY_LIBS})
 target_link_libraries(torch_cpu PRIVATE ${Caffe2_DEPENDENCY_WHOLE_LINK_LIBS})
+if(USE_HPCC)
+  # USE_HPCC: kineto's CUDA-activity objects reference wcuda* (cu-bridge maps
+  # cuda* -> wcuda* at header level); libtorch_cpu links libkineto.a (18 wcuda
+  # refs), so these must resolve. cu-bridge's libcuda (CUDA::cuda_driver =
+  # CUDA_DIR/lib64/libcuda.so) exports all wcuda* symbols. torch_cuda already
+  # links the same library -- shared object, no symbol conflict. RW libtorch_cpu
+  # NEEDED has no cu-bridge libs (MetaX kineto resolves wcuda* differently --
+  # inquiry item); this is a link-line detail, kineto is an internal profiler
+  # and not part of the CA-2.1/2.2 comparison surface.
+  target_link_libraries(torch_cpu PRIVATE CUDA::cuda_driver)
+endif()
 if(USE_MPI)
   target_link_libraries(torch_cpu PRIVATE MPI::MPI_CXX)
 endif()
@@ -1765,6 +1826,10 @@ target_include_directories(torch_cpu PRIVATE ${Caffe2_CPU_INCLUDE})
 target_include_directories(torch_cpu SYSTEM PRIVATE "${Caffe2_DEPENDENCY_INCLUDE}")
 
 target_compile_definitions(torch_cpu PRIVATE CAFFE2_BUILD_MAIN_LIB)
+if(USE_HPCC)
+  target_compile_definitions(torch_cpu PRIVATE USE_HPCC)
+  target_compile_definitions(torch_cpu PRIVATE NV_ARCH_A100)
+endif()
 if(USE_CUDA)
   target_compile_definitions(torch_cuda PRIVATE TORCH_CUDA_BUILD_MAIN_LIB)
 endif()
@@ -2101,6 +2166,10 @@ if(BUILD_TEST)
         if(NOT MSVC)
               target_compile_options(${test_name}_${CPU_CAPABILITY} PRIVATE -Wno-ignored-qualifiers)
         endif(NOT MSVC)
+        if(USE_HPCC)
+          target_compile_definitions(${test_name}_${CPU_CAPABILITY} PRIVATE USE_HPCC)
+          target_compile_definitions(${test_name}_${CPU_CAPABILITY} PRIVATE NV_ARCH_A100)
+        endif()
         add_test(NAME ${test_name}_${CPU_CAPABILITY} COMMAND $<TARGET_FILE:${test_name}_${CPU_CAPABILITY}>)
     endforeach()
   endforeach()
@@ -2111,6 +2180,10 @@ if(BUILD_TEST)
     target_link_libraries(${test_name} torch_library gtest_main gtest gmock)
     if(NOT MSVC)
       target_link_libraries(${test_name} stdc++)
+    endif()
+    if(USE_HPCC)
+      target_compile_definitions(${test_name} PRIVATE USE_HPCC)
+      target_compile_definitions(${test_name} PRIVATE NV_ARCH_A100)
     endif()
     target_include_directories(${test_name} PRIVATE $<INSTALL_INTERFACE:include>)
     target_include_directories(${test_name} PRIVATE $<BUILD_INTERFACE:${CMAKE_BINARY_DIR}/include>)
@@ -2159,6 +2232,10 @@ if(BUILD_TEST)
       target_include_directories(${test_name} PRIVATE $<INSTALL_INTERFACE:include>)
       target_include_directories(${test_name} PRIVATE ${Caffe2_CPU_INCLUDE})
       add_test(NAME ${test_name} COMMAND $<TARGET_FILE:${test_name}>)
+      if(USE_HPCC)
+        target_compile_definitions(${test_name} PRIVATE USE_HPCC)
+        target_compile_definitions(${test_name} PRIVATE NV_ARCH_A100)
+      endif()
       if(INSTALL_TEST)
         set_target_properties(${test_name} PROPERTIES INSTALL_RPATH "${CMAKE_INSTALL_RPATH}:${_rpath_portable_origin}/../lib")
         install(TARGETS ${test_name} DESTINATION test)

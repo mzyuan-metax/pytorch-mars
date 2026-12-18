@@ -148,6 +148,11 @@ struct TORCH_API DispatchKeyExtractor final {
       DispatchKeySet key_mask = DispatchKeySet(DispatchKeySet::FULL)) const {
     // Callers that already collected the raw tensor keyset still need the
     // operator-specific fallthrough and TLS logic below.
+#ifdef USE_HPCC
+    if (C10_UNLIKELY(supportHpccOpt_ && ks.has_backend(BackendComponent::CUDABit))) {
+      ks = ks.add(DispatchKey::HpccOpt);
+    }
+#endif // USE_HPCC
     c10::impl::LocalDispatchKeySet tls =
         c10::impl::tls_local_dispatch_key_set();
     auto dispatch_keys = (ks | tls.included_) - tls.excluded_;
@@ -204,6 +209,11 @@ struct TORCH_API DispatchKeyExtractor final {
 
   std::string dumpState() const;
   void checkInvariants(const FunctionSchema& schema) const;
+
+#ifdef USE_HPCC
+  void setSupportHpccOpt(const bool supportHpccOPt) {supportHpccOpt_ = supportHpccOPt;}
+  bool getSupportHpccOpt() {return supportHpccOpt_;}
+#endif // USE_HPCC
 
  private:
   static bool isDispatchType(const Type& type) {
@@ -275,6 +285,11 @@ struct TORCH_API DispatchKeyExtractor final {
   // path), or if we need to fall back to the slower path and check
   // nonFallthroughKeysPerBackend_
   bool requiresBitsetPerBackend_{false};
+
+#ifdef USE_HPCC
+  // Flag to tell us whether kernel is registered to HpccOpt key or not
+  bool supportHpccOpt_{false};
+#endif // USE_HPCC
 };
 
 } // namespace c10

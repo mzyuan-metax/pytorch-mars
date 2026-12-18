@@ -104,6 +104,12 @@ from .triton_compat import (
     triton,
 )
 from .triton_helpers import get_constexprs
+# import torch._inductor.config as cfg
+from ..hpcc.triton_heuristics import (
+    hpcc_persistent,
+    hpcc_reduction,
+    hpcc_pointwise,
+)
 
 
 class BenchmarkFailureReason(enum.Enum):
@@ -293,6 +299,11 @@ def autotune_hints_to_configs(
                     (1, 1, block_size // 4),
                 )
             warp_size = device_props.warp_size_or_default
+
+            # USE_HPCC
+            if USE_HPCC:
+                warp_size = 64
+
             configs.extend(
                 triton_config(
                     size_hints,
@@ -1242,7 +1253,9 @@ class CachingAutotuner(KernelInterface):
         # this code cannot run in compile workers, because it imports from torch
         from torch._dynamo.device_interface import get_interface_for_device
 
-        return get_interface_for_device(self.device_props.type.replace("hip", "cuda"))
+        return get_interface_for_device(
+            self.device_props.type.replace("hip", "cuda").replace("hpcc", "cuda")
+        )
 
     def _create_compile_meta(self, cfg: Config) -> dict[str, Any]:
         """
@@ -2237,7 +2250,8 @@ class CachingAutotuner(KernelInterface):
 
         from torch._inductor.codecache import CudaKernelParamCache
 
-        bin_type = {"hip": "hsaco", "xpu": XPU_KERNEL_FORMAT}.get(
+        # USE_HPCC
+        bin_type = {"hip": "hsaco", "xpu": XPU_KERNEL_FORMAT, "hpcc": "hcfatbin"}.get(
             self.device_props.type, "cubin"
         )
         kernel_binary = binary.asm[bin_type]
@@ -3924,6 +3938,9 @@ def _check_max_grid_x(size_hints, x, num_warps, *, warp_size: int = 32):
     max_block_x = TRITON_MAX_BLOCK["X"]
     num_blocks = (size_hints["x"] + x - 1) // x
 
+    if USE_HPCC:
+        warp_size = 64
+
     if torch.version.hip:
         # HIP has a 2^31-1 limit on total threads (num_blocks * num_warps * warp_size)
         while (
@@ -3932,6 +3949,10 @@ def _check_max_grid_x(size_hints, x, num_warps, *, warp_size: int = 32):
             and x < max_block_x
         ):
             x *= 2
+            num_blocks = num_blocks // 2
+    elif torch.version.hpcc: # USE_HPCC
+        while (num_blocks * num_warps * warp_size) > max_grid_x and x < size_hints["x"]:
+            x *= 2  # Scale up XBLOCK if grid exceeds limits
             num_blocks = num_blocks // 2
     else:
         # NVIDIA has a 2^31-1 limit on number of blocks in grid (not total threads)
@@ -4611,6 +4632,7 @@ def _maybe_filter_configs_for_tma_restrictions(
     return configs
 
 
+@hpcc_pointwise # USE_HPCC
 def pointwise(
     size_hints,
     triton_meta: TritonMeta,
@@ -4985,6 +5007,7 @@ def cooperative_reduction(
     )
 
 
+@hpcc_persistent # USE_HPCC
 def _persistent_reduction_configs(
     size_hints,
     reduction_hint=False,

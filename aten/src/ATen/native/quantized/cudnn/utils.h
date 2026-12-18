@@ -6,7 +6,7 @@ This file contains some of the auxiliary functions used by both Conv.cpp & Linea
 #ifdef USE_CUDA
 #include <ATen/cuda/CUDAConfig.h>  // for the definition of AT_CUDNN_ENABLED
 
-#if AT_CUDNN_ENABLED()
+#if AT_CUDNN_ENABLED() && !defined(USE_HPCC)
 
 #include <ATen/cudnn/Types.h>
 #include <ATen/Tensor.h>
@@ -15,9 +15,16 @@ This file contains some of the auxiliary functions used by both Conv.cpp & Linea
 #include <c10/util/ArrayRef.h>
 #include <c10/util/Exception.h>
 
+// cudnn_frontend 1.x requires the cudnn 9 backend API (absent from the
+// cu-bridge cudnn 8.4 headers). The frontend-dependent helpers below are
+// gated likewise; the non-frontend helpers (getRequantMultiplierTensor,
+// getAlignment) and the packed-weight structs stay available to
+// ConvPrepack/ConvUnpackImpl.
+#if defined(CUDNN_VERSION) && CUDNN_VERSION >= 90000
 C10_DIAGNOSTIC_PUSH_AND_IGNORED_IF_DEFINED("-Wsuggest-override")
 #include <cudnn_frontend.h>
 C10_DIAGNOSTIC_POP()
+#endif  // cudnn_frontend >= 9.0 include
 
 #ifndef AT_PER_OPERATOR_HEADERS
 #include <ATen/Functions.h>
@@ -216,6 +223,10 @@ inline uint8_t getAlignment(const at::Tensor &t) {
   return alignment;
 }
 
+#if defined(CUDNN_VERSION) && CUDNN_VERSION >= 90000
+// frontend-dependent helpers (cudnn 9 backend API); gated with the
+#include above. Callers (quantized/cudnn/{Conv,Linear,BinaryOps}.cpp)
+// are gated under the same condition.
 // For the two getTensorDescriptor functions, there is a is_virtual parameter. This parameter is used to set the cudnn
 // tensor as virtual or not. Setting the tensor as virtual is expected to have some performance benefits as the cudnn
 // backend cudnn will no longer directly save to the tensor, allowing us to omit this tensor from the variant pack.
@@ -308,6 +319,7 @@ inline void filterEngineConfigs(
   };
   cudnn_frontend::filter(from, to, filter);
 }
+#endif  // cudnn_frontend >= 9.0 helpers
 
 } // cudnn_utils
 

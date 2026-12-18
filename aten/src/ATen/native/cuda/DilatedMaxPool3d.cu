@@ -91,11 +91,19 @@ __global__ static void max_pool3d_with_indices_single_out_frame(
     }
 
     scalar_t max = at::numeric_limits<scalar_t>::lower_bound(); // -Infinity
-
+#ifdef USE_HPCC
+    #pragma unroll 1
+#endif
     for (int t = tStart; t < tEnd; t += dilationT)
     {
+#ifdef USE_HPCC
+    #pragma unroll 1
+#endif
       for (int h = hStart; h < hEnd; h += dilationH)
       {
+#ifdef USE_HPCC
+    #pragma unroll 1
+#endif
         for (int w = wStart; w < wEnd; w += dilationW)
         {
           scalar_t val;
@@ -469,10 +477,19 @@ void max_pool3d_with_indices_backward_out_cuda_template(
     "Expected 4D or 5D gradOutput tensor, but got ", gradOutput.sizes());
 
   // Resize and initialize result tensor.
+#ifdef USE_HPCC
+  auto input_ = input.contiguous();
+  auto gradOutput_ = gradOutput.contiguous();
+  bool channels_last = input_.ndimension() == 5 && input_.suggest_memory_format() == at::MemoryFormat::ChannelsLast3d;
+  Tensor _input = input_;
+  if (input_.ndimension() == 4) {
+    Tensor input_channels_last_check = input_.unsqueeze(0);
+#else
   bool channels_last = input.ndimension() == 5 && input.suggest_memory_format() == at::MemoryFormat::ChannelsLast3d;
   Tensor _input = input;
   if (input.ndimension() == 4) {
     Tensor input_channels_last_check = input.unsqueeze(0);
+#endif
     // work around buggy behavior of suggest_memory_format here where
     // suggested format of unsqueezed tensor is contiguous while it is
     // really only contiguous in ChannelsLast3d
@@ -483,26 +500,44 @@ void max_pool3d_with_indices_backward_out_cuda_template(
     }
   }
   if (!channels_last) {
+#ifdef USE_HPCC
+    gradInput.resize_as_(input_, at::MemoryFormat::Contiguous);
+#else
     gradInput.resize_as_(input);
+#endif
   } else {
     gradInput.resize_as_(_input, at::MemoryFormat::ChannelsLast3d);
   }
   gradInput.zero_();
 
+#ifdef USE_HPCC
+  const int64_t nbatch = input_.ndimension() == 5 ? input_.size(-5) : 1;
+  const int64_t nslices = input_.size(-4);
+
+  const int64_t otime = gradOutput_.size(-3);
+  const int64_t oheight = gradOutput_.size(-2);
+  const int64_t owidth = gradOutput_.size(-1);
+#else
   const int64_t nbatch = input.ndimension() == 5 ? input.size(-5) : 1;
   const int64_t nslices = input.size(-4);
 
   const int64_t otime = gradOutput.size(-3);
   const int64_t oheight = gradOutput.size(-2);
   const int64_t owidth = gradOutput.size(-1);
+#endif
 
   const int64_t itime = gradInput.size(-3);
   const int64_t iheight = gradInput.size(-2);
   const int64_t iwidth = gradInput.size(-1);
 
   pool3d_backward_shape_check(
+#ifdef USE_HPCC
+    input_,
+    gradOutput_,
+#else
     input,
     gradOutput,
+#endif
     indices,
     nslices,
     kT, kH, kW,
@@ -513,7 +548,11 @@ void max_pool3d_with_indices_backward_out_cuda_template(
     otime, oheight, owidth,
     "max_pool3d_with_indices_backward_out_cuda_template()");
 
+#ifdef USE_HPCC
+  if (gradOutput_.numel() == 0) {
+#else
   if (gradOutput.numel() == 0) {
+#endif
     return;
   }
 
@@ -521,7 +560,11 @@ void max_pool3d_with_indices_backward_out_cuda_template(
   Tensor work_grad_output;
   Tensor work_indices;
   if (!channels_last) {
+#ifdef USE_HPCC
+    work_grad_output = gradOutput_.contiguous();
+#else
     work_grad_output = gradOutput.contiguous();
+#endif
     work_indices = indices.contiguous();
   } else {
     if (input.ndimension() == 4) {

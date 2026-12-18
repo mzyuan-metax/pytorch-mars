@@ -209,7 +209,11 @@ __device__ void countRadixUsingMask(
 #pragma unroll
     for (uint32_t j = 0; j < RadixSize; ++j) {
       bool vote = hasVal && (digitInRadix == j);
+#if defined(USE_HPCC)
+      counts[j] += __popcll(WARP_BALLOT(vote));
+#else
       counts[j] += __popc(WARP_BALLOT(vote, mask));
+#endif
     }
     i += blockDim.x;
     mask = WARP_BALLOT(i < sliceSize, mask);

@@ -55,6 +55,7 @@ def setup_torchbench_cwd():
 
     os.environ["KALDI_ROOT"] = tempfile.gettempdir()  # avoids some spam
     for torchbench_dir in (
+        "../../../pytorch_benchmark/",  # USE_HPCC: set local model path
         "./torchbenchmark",
         "../torchbenchmark",
         "../torchbench",

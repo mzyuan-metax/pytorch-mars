@@ -45,10 +45,10 @@ namespace at::cuda::jit {
 // Copied from aten/src/ATen/cuda/llvm_basic.cpp, then modified as above.
 // If not compiling for ROCm, return the original get_traits_string().
 std::string get_traits_string_but_hiprtc_safe() {
-#if defined(USE_ROCM) && HIP_VERSION_MAJOR < 7
+#if defined(USE_ROCM) && HIP_VERSION_MAJOR < 7 || defined(USE_HPCC)
     return R"ESCAPE(
 namespace std {
-
+#ifndef __HPCCCC_RTC__
 template <class _Tp>
 _Tp&& __declval(int);
 template <class _Tp>
@@ -67,14 +67,16 @@ template <class _Tp> using remove_volatile_t = typename remove_volatile<_Tp>::ty
 template <class _Tp> struct remove_cv
 {typedef typename remove_volatile<typename remove_const<_Tp>::type>::type type;};
 template <class _Tp> using remove_cv_t = typename remove_cv<_Tp>::type;
+#endif
 
 template <class _Tp> struct __libcpp_is_floating_point              : public false_type {};
 template <>          struct __libcpp_is_floating_point<float>       : public true_type {};
 template <>          struct __libcpp_is_floating_point<double>      : public true_type {};
 template <>          struct __libcpp_is_floating_point<long double> : public true_type {};
-
+#ifndef __HPCCCC_RTC__
 template <class _Tp>
 inline constexpr bool is_arithmetic_v = is_arithmetic<_Tp>::value;
+#endif
 
 template <class _Tp>
 struct __numeric_type
@@ -154,8 +156,11 @@ class __promote : public __promote_imp<_A1, _A2, _A3> {};
 #endif
 }
 
-#ifdef USE_ROCM
+#if defined(USE_ROCM) || defined(USE_HPCC)
 const std::string jit_preamble = R"ESCAPE(
+#include <mcr/hc_runtime.h>
+#include <hpcc_bfloat16.h>
+#include <hpcc_fp16.h>
 #pragma clang force_cuda_host_device begin
 )ESCAPE";
 const std::string jit_epilogue = R"ESCAPE(
@@ -167,7 +172,7 @@ const std::string jit_epilogue;
 #endif
 
 const std::string jit_common_types = R"ESCAPE(
-  #ifdef __HIPCC__
+  #if defined(__HIPCC__) || defined(__HPCCCC_RTC__)
   #define ERROR_UNSUPPORTED_CAST ;
   // corresponds to aten/src/ATen/native/cuda/thread_constants.h
   #define CUDA_OR_ROCM_NUM_THREADS 256
@@ -185,7 +190,7 @@ const std::string jit_common_types = R"ESCAPE(
   #define INFINITY POS_INFINITY
   #define NEG_INFINITY __int_as_float(0xff800000)
   #define NAN __int_as_float(0x7fffffff)
-
+  #ifndef __HPCCCC_RTC__
   typedef long long int int64_t;
   typedef unsigned int uint32_t;
   typedef signed char int8_t;
@@ -193,6 +198,7 @@ const std::string jit_common_types = R"ESCAPE(
   typedef short int16_t;
   typedef unsigned short uint16_t;
   typedef unsigned long long uint64_t;
+  #endif
   static_assert(sizeof(int64_t) == 8, "expected size does not match");
   static_assert(sizeof(uint32_t) == 4, "expected size does not match");
   static_assert(sizeof(int8_t) == 1, "expected size does not match");
@@ -211,7 +217,7 @@ const std::string jit_common_types = R"ESCAPE(
   _(int8_t, Char) /* 1 */                                \
   _(int16_t, Short) /* 2 */                              \
   _(int, Int) /* 3 */                                    \
-  _(int64_t, Long) /* 4 */                               \
+  _(int64_t_, Long) /* 4 */                               \
   _(at::Half, Half) /* 5 */                                  \
   _(float, Float) /* 6 */                                \
   _(double, Double) /* 7 */                              \
@@ -243,7 +249,7 @@ const std::string jit_common_types = R"ESCAPE(
   _(int8_t, Char)                                                  \
   _(int16_t, Short)                                                \
   _(int, Int)                                                      \
-  _(int64_t, Long)                                                 \
+  _(int64_t_, Long)                                                 \
   _(at::Half, Half)                                                \
   _(float, Float)                                                  \
   _(double, Double)                                                \
@@ -303,14 +309,14 @@ struct alignas(2) Half {
 
   Half() = default;
   inline __host__ __device__ Half(float value){
-#ifdef __HIPCC__
+#if defined(__HIPCC__) || defined(__HPCCCC_RTC__)
     x = __half_as_short(__float2half(value));
 #else
     asm("{  cvt.rn.f16.f32 %0, %1;}\n" : "=h"(x) : "f"(value));
 #endif
   }
   inline __host__ __device__ operator float() const{
-#ifdef __HIPCC__
+#if defined(__HIPCC__) || defined(__HPCCCC_RTC__)
       return __half2float(*reinterpret_cast<const __half*>(&x));
 #else
       float val;
@@ -349,7 +355,7 @@ struct alignas(2) BFloat16 {
 
   BFloat16() = default;
   inline __host__ __device__ BFloat16(float value){
-  #if __CUDA_ARCH__ >= 800
+  #if __CUDA_ARCH__ >= 800 && !defined(__HPCCCC_RTC__)
   asm("{  cvt.rn.bf16.f32 %0, %1;}\n" : "=h"(x) : "f"(value));
   )ESCAPE"
   R"ESCAPE(
@@ -365,7 +371,7 @@ struct alignas(2) BFloat16 {
   }
 
   inline __host__ __device__ operator float() const{
-#ifdef __HIPCC__
+#if defined(__HIPCC__) || defined(__HPCCCC_RTC__)
     union
     {
         uint32_t int32;
@@ -459,7 +465,7 @@ const std::string dynamic_cast_support_literal = R"ESCAPE(
         src_t src) {
       constexpr bool real = needs_real<uint8_t, src_t>::value;
       return static_cast<uint8_t>(
-          static_cast<int64_t>(maybe_real<real, src_t>::apply(src)));
+          static_cast<int64_t_>(maybe_real<real, src_t>::apply(src)));
     }
   };
 
@@ -884,7 +890,7 @@ void codegenOutputQuery(
     int& nvrtc_major,
     int& nvrtc_minor,
     bool& compile_to_sass) {
-#ifdef USE_ROCM
+#if defined(USE_ROCM) || defined(USE_HPCC)
   AT_CUDA_NVRTC_CHECK(nvrtc().nvrtcVersion(&nvrtc_major, &nvrtc_minor));
   cuda_major = prop->major;
   cuda_minor = prop->minor;
@@ -1156,7 +1162,7 @@ std::string generate_code(
     env.s("traits_string", get_traits_string_but_hiprtc_safe());
     env.s("complex_body_string", get_complex_body_string());
     env.s("complex_math_string", get_complex_math_string());
-#ifdef USE_ROCM
+#if defined(USE_ROCM) || defined(USE_HPCC)
     // unhipify math functions, but only if std::complex is used.
     func = unhipify_math_functions(func);
     env.s("functor", func);
@@ -1429,7 +1435,7 @@ std::string generate_reduction_code(
         env.s("complex_body_string", get_complex_body_string());
         env.s("complex_math_string", get_complex_math_string());
         env.s("complex", std::to_string(1));
-#ifdef USE_ROCM
+#if defined(USE_ROCM) || defined(USE_HPCC)
         // unhipify math functions, but only if std::complex is used.
         func = unhipify_math_functions(func);
 #endif
@@ -1561,7 +1567,7 @@ NvrtcFunction jit_pwise_function(
     std::stringstream ss;
     ss << *cache_dir << '/';
     ss << kernel_name;
-#ifdef USE_ROCM
+#if defined(USE_ROCM)
     ss << "_arch" << prop->gcnArchName;
 #else
     ss << "_arch" << cuda_major << '.' << cuda_minor;
@@ -1613,6 +1619,8 @@ NvrtcFunction jit_pwise_function(
 
 #ifdef USE_ROCM
   std::vector<const char*> args = {"--std=c++20"};
+#elif defined(USE_HPCC)
+  std::vector<const char*> args = {"--std=c++17"};
 #else
   // Constructs nvrtc build arguments
   // CUDA 11.1 allows going directly to SASS (sm_) instead of PTX (compute_)
@@ -1740,3 +1748,4 @@ void launch_jitted_pwise_function(
 }
 
 } // at::cuda::jit
+

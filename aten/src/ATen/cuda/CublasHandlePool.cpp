@@ -322,6 +322,10 @@ size_t parseChosenWorkspaceSize() {
   /* 32MiB default, 128MiB for gfx942/gfx950/gfx1250 */
   const bool gfx942_950_1250 = at::detail::getCUDAHooks().isGPUArch({"gfx942", "gfx950", "gfx1250"});
   const size_t default_size = gfx942_950_1250 ? 1024 * 128 * 1024 : 1024 * 32 * 1024;
+#elif defined(USE_HPCC)
+  const bool disable_default_32m = at::hpcc::get_hpcc_disable_blas_workspace_default_32m();
+  const bool force_32m = at::hpcc::get_hpcc_force_blas_workspace_32m();
+  const size_t default_size = (force_32m) ? 4096 * 8 * 1024 : ((!disable_default_32m) ? 4096 * 16 * 1024 : 4096 * 1024 * 2 + 16 * 1024 * 8);
 #else
   /* :4096:2:16:8 default, 32MiB for Hopper and Blackwell */
   cudaDeviceProp* properties = at::cuda::getCurrentDeviceProperties();
@@ -390,6 +394,8 @@ size_t parseCUDABlasLtWorkspaceSize() {
   // 80 MiB covers the fp8 shapes that fail at 76 MiB on ROCm 7.14.
   // https://rocm.docs.amd.com/projects/hipBLASLt/en/docs-7.14.1/conceptual/hipblaslt-clients.html
   size_t workspace_size = 80*1024; /* Use 80 MiB for hipBLASLt */
+#elif defined(USE_HPCC)
+  size_t workspace_size = 64*1024; /* Use 64 MB for hcBLASLt */
 #else
   size_t workspace_size = 1024; /* default size in KiB according to #73328 */
 #endif

@@ -10,6 +10,7 @@ from torch._inductor.select_algorithm import realize_inputs, SymbolicGridFn
 from torch._inductor.utils import get_current_backend, is_bf16x9_matmul, sympy_product
 from torch._inductor.virtualized import V
 from torch.fx.experimental.symbolic_shapes import has_free_unbacked_symbols
+from torch._utils_internal import USE_HPCC
 
 from .. import config
 from ..codegen.triton_utils import use_block_ptr_enabled

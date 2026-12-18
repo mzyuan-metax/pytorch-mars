@@ -161,14 +161,14 @@ size_t CUDASymmetricMemory::get_buffer_size() {
 }
 
 bool CUDASymmetricMemory::has_multicast_support() {
-  return pai_->mc_addr_ != nullptr;
+  return pai_->hc_addr_ != nullptr;
 }
 
 void* CUDASymmetricMemory::get_multicast_ptr() {
   if (!has_multicast_support()) {
     return nullptr;
   }
-  return static_cast<char*>(pai_->mc_addr_) + offset_;
+  return static_cast<char*>(pai_->hc_addr_) + offset_;
 }
 
 size_t CUDASymmetricMemory::get_offset() {
@@ -847,11 +847,17 @@ c10::intrusive_ptr<CUDAPeerAllocInfo> make_peer_alloc_info(
     const std::string& group_name) {
 #if defined(USE_ROCM)
   using BlockHandleType = int;
+#elif defined(USE_HPCC)
+  using BlockHandleType = cudaIpcMemHandle_t;
 #else
   using BlockHandleType =
       std::conditional_t<use_fabric_handle, CUmemFabricHandle, int>;
 #endif
+#if defined(USE_HPCC)
+  BlockHandleType& block_handle = block->alloc_ref->handle;
+#else
   BlockHandleType block_handle;
+#endif
   c10::cuda::CUDAGuard guard(block->device_idx);
   if constexpr (!use_fabric_handle) {
     LOG(INFO) << "using posix fd to import symmetric memory handles.";
@@ -872,6 +878,7 @@ c10::intrusive_ptr<CUDAPeerAllocInfo> make_peer_alloc_info(
   using IpcChannelType = std::conditional_t<use_fabric_handle, int, IpcChannel>;
   IpcChannelType ipc_channel;
 
+#ifndef USE_HPCC
 #if !defined(USE_ROCM) && defined(PYTORCH_C10_DRIVER_API_SUPPORTED)
   auto driver_api = c10::cuda::DriverAPI::get();
   // using the CUDA Driver API to export a GPU memory block as a
@@ -892,6 +899,7 @@ c10::intrusive_ptr<CUDAPeerAllocInfo> make_peer_alloc_info(
   TORCH_CHECK(
       false, "CUDASymmetricMemory requires PYTORCH_C10_DRIVER_API_SUPPORTED");
 #endif
+#endif // USE_HPCC
 
   auto local_req = RendezvousRequest{
       .device_idx = block->device_idx,
@@ -921,6 +929,7 @@ c10::intrusive_ptr<CUDAPeerAllocInfo> make_peer_alloc_info(
   }
 
   std::vector<BlockHandleType> imported_handles;
+#ifndef USE_HPCC
   if constexpr (!use_fabric_handle) {
     imported_handles = ipc_channel.all_gather_fds(rank, pids, block_handle);
   } else {
@@ -928,7 +937,14 @@ c10::intrusive_ptr<CUDAPeerAllocInfo> make_peer_alloc_info(
         ? pg_all_gather(group, block->device_idx, block_handle)
         : storeExchange.all_gather(store, rank, world_size, block_handle);
   }
+#else
+    imported_handles =
+        storeExchange.all_gather(store, rank, world_size, block_handle);
+#endif
 
+#ifdef USE_HPCC
+  std::vector<HandleType> handles = std::move(imported_handles);
+#else
   std::vector<HandleType> handles(world_size);
   // signal_pads[r] is peer r's mapped base (the signal pad lives at the base,
   // and it is the address AllocationRef unmaps); buffers[r] is the data buffer
@@ -948,6 +964,7 @@ c10::intrusive_ptr<CUDAPeerAllocInfo> make_peer_alloc_info(
     }
     // This api imports a GPU memory allocation that was previously exported as
     // a file descriptor or fabric handle and it returns a memory handle.
+#ifndef USE_HPCC
 #if !defined(USE_ROCM) && defined(PYTORCH_C10_DRIVER_API_SUPPORTED)
     // note how in one case it's directly imported_handles[r] and in another
     // &(imported_handles[r]) so can't do with just type definitions
@@ -987,6 +1004,7 @@ c10::intrusive_ptr<CUDAPeerAllocInfo> make_peer_alloc_info(
     if constexpr (!use_fabric_handle) {
       close(imported_handles[r]);
     }
+#endif
   }
   if (use_pg) {
     pg_barrier(group, block->device_idx);
@@ -996,7 +1014,7 @@ c10::intrusive_ptr<CUDAPeerAllocInfo> make_peer_alloc_info(
   if constexpr (!use_fabric_handle) {
     close(block_handle);
   }
-
+#endif
   HandleType mc_handle{};
   void* mc_addr = nullptr;
   bool group_has_multicast_support = check_group_multicast_support(reqs);

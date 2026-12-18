@@ -179,9 +179,9 @@ file(GLOB native_quantized_h CONFIGURE_DEPENDS "native/quantized/*.h" "native/qu
 file(GLOB native_cpu_h CONFIGURE_DEPENDS "native/cpu/*.h")
 file(GLOB native_utils_h CONFIGURE_DEPENDS "native/utils/*.h")
 
-file(GLOB native_cuda_cu CONFIGURE_DEPENDS "native/cuda/*.cu")
+file(GLOB native_cuda_cu CONFIGURE_DEPENDS "native/cuda/*.cu"  "native/cuda/hpcc_kernels/*.cu")
 file(GLOB native_cuda_cpp CONFIGURE_DEPENDS "native/cuda/*.cpp")
-file(GLOB native_cuda_h CONFIGURE_DEPENDS "native/cuda/*.h" "native/cuda/*.cuh")
+file(GLOB native_cuda_h CONFIGURE_DEPENDS "native/cuda/*.h" "native/cuda/*.cuh" "native/cuda/hpcc_kernels/*.h" "native/cuda/hpcc_kernels/*.cuh")
 file(GLOB native_cuda_linalg_cpp CONFIGURE_DEPENDS "native/cuda/linalg/*.cpp")
 file(GLOB native_cuda_linalg_cu CONFIGURE_DEPENDS "native/cuda/linalg/*.cu")
 file(GLOB native_hip_h CONFIGURE_DEPENDS "native/hip/*.h" "native/hip/*.cuh" "native/hip/bgemm_kernels/*.h")
@@ -857,7 +857,7 @@ if(NOT EMSCRIPTEN AND NOT INTERN_BUILD_MOBILE)
   endif()
 endif()
 
-if(USE_CUDA AND NOT USE_ROCM)
+if(USE_CUDA AND NOT USE_ROCM AND NOT USE_HPCC)
   add_compile_definitions(
     CUTLASS_ENABLE_TENSOR_CORE_MMA=1
     CUTLASS_ENABLE_SM90_EXTENDED_MMA_SHAPES=1

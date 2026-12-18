@@ -85,6 +85,26 @@ C10_HOST_DEVICE inline dest_t fetch_and_cast(
   return dest_t(0); // just to avoid compiler warning
 }
 
+#ifdef USE_HPCC
+// The HPCC scalar-type macro passes unqualified enum names; 2.15's standard
+// case macros expect pre-qualified names, so qualify them here.
+#define FETCH_AND_CAST_CASE_HPCC(type, scalartype) \
+  case ScalarType::scalartype:                     \
+    return c10::convert<dest_t>(c10::load<type>(ptr));
+
+  template <typename dest_t>
+  C10_HOST_DEVICE inline dest_t fetch_and_cast_hpcc(
+      const ScalarType src_type,
+      const void* ptr) {
+    switch (src_type) {
+      AT_FORALL_SCALAR_TYPES_WITH_COMPLEX_HPCC(FETCH_AND_CAST_CASE_HPCC)
+      default:
+        ERROR_UNSUPPORTED_CAST
+    }
+    return dest_t(0); // just to avoid compiler warning
+  }
+#endif
+
 // Cast a value with static type src_t into dynamic dest_type, and store it to
 // ptr.
 #define CAST_AND_STORE_CASE(type, scalartype) \
@@ -109,6 +129,75 @@ C10_HOST_DEVICE inline void cast_and_store(
   C10_DIAGNOSTIC_POP()
   ERROR_UNSUPPORTED_CAST
 }
+
+#ifdef USE_HPCC
+#define CAST_AND_STORE_CASE_HPCC(type, scalartype) \
+  case ScalarType::scalartype:                     \
+    *(type*)ptr = c10::convert<type>(value);       \
+    return;
+
+  template <typename src_t>
+  C10_HOST_DEVICE inline void cast_and_store_hpcc(
+      const ScalarType dest_type,
+      void* ptr,
+      src_t value) {
+    switch (dest_type) {
+      AT_FORALL_SCALAR_TYPES_WITH_COMPLEX_HPCC(CAST_AND_STORE_CASE_HPCC)
+      default:;
+    }
+    ERROR_UNSUPPORTED_CAST
+  }
+#endif
+
+#ifdef USE_HPCC
+#define FETCH_AND_CAST_CASE_NULL(type, scalartype) \
+  case ScalarType::scalartype:                \
+    break;
+
+// 2.15's FETCH_AND_CAST_CASE / CAST_AND_STORE_CASE expect pre-qualified enum
+// names (V2 dispatch passes them qualified); the scalar-type X-macros below
+// pass bare names, so qualify them here for the without_assert variants.
+#define FETCH_AND_CAST_CASE_NA(type, scalartype) \
+  case ScalarType::scalartype:                   \
+    return c10::convert<dest_t>(c10::load<type>(ptr));
+
+#define CAST_AND_STORE_CASE_NA(type, scalartype) \
+  case ScalarType::scalartype:                   \
+    *(type*)ptr = c10::convert<type>(value);     \
+    return;
+
+inline void fetch_and_cast_check(const ScalarType src_type) {
+  switch (src_type) {
+    AT_FORALL_SCALAR_TYPES_WITH_COMPLEX(FETCH_AND_CAST_CASE_NULL)
+    default:
+      TORCH_CHECK(false, "Unexpected scalar type");
+  }
+}
+
+template <typename dest_t>
+C10_HOST_DEVICE inline dest_t fetch_and_cast_without_assert(
+    const ScalarType src_type,
+    const void* ptr) {
+  switch (src_type) {
+    AT_FORALL_SCALAR_TYPES_WITH_COMPLEX(FETCH_AND_CAST_CASE_NA)
+    // default:
+    //   ERROR_UNSUPPORTED_CAST
+  }
+  return dest_t(0); // just to avoid compiler warning
+}
+
+template <typename src_t>
+C10_HOST_DEVICE inline void cast_and_store_without_assert(
+    const ScalarType dest_type,
+    void* ptr,
+    src_t value) {
+  switch (dest_type) {
+    AT_FORALL_SCALAR_TYPES_WITH_COMPLEX(CAST_AND_STORE_CASE_NA)
+    default:;
+  }
+  // ERROR_UNSUPPORTED_CAST
+}
+#endif // USE_HPCC
 
 #define DEFINE_UNCASTABLE(T, scalartype_)                     \
   template <>                                                 \

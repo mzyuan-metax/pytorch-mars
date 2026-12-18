@@ -1,3 +1,9 @@
+// USE_HPCC transitional exclusion (documented feature gap, NOT final release):
+// GroupMM.cu needs tree cutlass 4.4.2 whose functional.h red.gpu 'l' asm is
+// rejected by htcc. Pending MetaX cutlass htcc adaptation source. The sole
+// external reference (bf16bf16_grouped_mm, GroupedBlas.cpp) is rerouted to the
+// generic fallback at its call site under USE_HPCC.
+#ifndef USE_HPCC
 #define TORCH_ASSERT_ONLY_METHOD_OPERATORS
 #include <ATen/Dispatch.h>
 #include <ATen/core/Tensor.h>
@@ -437,3 +443,4 @@ void bf16bf16_grouped_mm(
 C10_DIAGNOSTIC_POP()
 C10_DIAGNOSTIC_POP()
 C10_DIAGNOSTIC_POP()
+#endif  // USE_HPCC

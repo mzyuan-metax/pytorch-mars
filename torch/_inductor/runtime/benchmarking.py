@@ -265,6 +265,9 @@ class Benchmarker:
         """
         inferred_device: torch.device | None = None
         if device is not None:
+            # USE_HPCC
+            if isinstance(device, str) and device == "hpcc":
+                device = "cuda"
             inferred_device = (
                 torch.device(device) if isinstance(device, str) else device
             )

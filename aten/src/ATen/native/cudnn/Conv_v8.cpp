@@ -3,11 +3,22 @@
 #include <ATen/cuda/CUDAConfig.h> // for the definition of AT_CUDNN_ENABLED
 
 #if AT_CUDNN_ENABLED()
+// USE_HPCC: the hpcc stack presents cudnn 8.4 via cu-bridge (hcdnn mapping);
+// cudnn_frontend 1.x requires the cudnn 9 backend API and cannot parse there.
+// Gate the frontend path (includes + helpers below) on cudnn >= 9; the v7
+// fallback (raw_*_v7 in Conv_v7.cpp, mapped to hcdnn by cu-bridge) remains
+// the conv path under cu-bridge. The raw_cudnn_convolution_*_out entry points
+// and their callers (ConvShared.cpp) are unaffected -- no link cascade.
+#if defined(CUDNN_VERSION) && CUDNN_VERSION >= 90000
+#define AT_CUDNN_V8_FRONTEND_ENABLED
+#endif
 
 #include <c10/macros/Macros.h>
 
 C10_DIAGNOSTIC_PUSH_AND_IGNORED_IF_DEFINED("-Wsuggest-override")
+#ifdef AT_CUDNN_V8_FRONTEND_ENABLED
 #include <cudnn_frontend.h>
+#endif
 C10_DIAGNOSTIC_POP()
 
 #include <ATen/core/Tensor.h>
@@ -16,8 +27,10 @@ C10_DIAGNOSTIC_POP()
 #include <ATen/native/ConvUtils.h>
 #include <ATen/native/cudnn/ConvShared.h>
 #include <ATen/native/utils/ParamsHash.h>
+#ifdef AT_CUDNN_V8_FRONTEND_ENABLED
 #include <cudnn_frontend_find_plan.h>
 #include <cudnn_frontend_get_plan.h>
+#endif
 
 #include <c10/cuda/CUDACachingAllocator.h>
 #include <c10/cuda/CUDAException.h>
@@ -38,6 +51,11 @@ C10_DIAGNOSTIC_POP()
 
 namespace at::native {
 
+// Helpers block gate: everything from the anonymous namespace through the
+// last frontend helper (run_fused_conv) is cudnn_frontend-dependent; the
+// raw_* entry points below stay available (v7 path). Balanced: the anonymous
+// namespace opens and closes inside this gate.
+#ifdef AT_CUDNN_V8_FRONTEND_ENABLED
 namespace {
 
 // TODO: remove duplicate code in Conv_v7.cpp
@@ -1461,6 +1479,8 @@ void run_fused_conv(
   }
 }
 
+#endif  // AT_CUDNN_V8_FRONTEND_ENABLED (helpers block)
+
 void raw_cudnn_convolution_forward_out(
     const Tensor& output,
     const Tensor& input,
@@ -1478,6 +1498,7 @@ void raw_cudnn_convolution_forward_out(
   for (long it : dilation) {
     TORCH_CHECK_VALUE(it > 0, "Expected positive dilation in convolution.");
   }
+#ifdef AT_CUDNN_V8_FRONTEND_ENABLED
   if (at::native::cudnnv8_enabled_check_debug()) {
     run_single_conv(
         CUDNN_BACKEND_OPERATION_CONVOLUTION_FORWARD_DESCRIPTOR,
@@ -1491,7 +1512,9 @@ void raw_cudnn_convolution_forward_out(
         benchmark,
         deterministic,
         allow_tf32);
-  } else {
+  } else
+#endif  // AT_CUDNN_V8_FRONTEND_ENABLED
+  {
     raw_cudnn_convolution_forward_out_v7(
         output,
         input,
@@ -1520,6 +1543,7 @@ void raw_cudnn_convolution_backward_input_out(
   if (grad_input.numel() == 0) {
     return;
   }
+#ifdef AT_CUDNN_V8_FRONTEND_ENABLED
   if (at::native::cudnnv8_enabled_check_debug()) {
     run_single_conv(
         CUDNN_BACKEND_OPERATION_CONVOLUTION_BACKWARD_DATA_DESCRIPTOR,
@@ -1533,7 +1557,9 @@ void raw_cudnn_convolution_backward_input_out(
         benchmark,
         deterministic,
         allow_tf32);
-  } else {
+  } else
+#endif  // AT_CUDNN_V8_FRONTEND_ENABLED
+  {
     raw_cudnn_convolution_backward_input_out_v7(
         grad_input,
         grad_output,
@@ -1562,6 +1588,7 @@ void raw_cudnn_convolution_backward_weight_out(
   if (grad_weight.numel() == 0) {
     return;
   }
+#ifdef AT_CUDNN_V8_FRONTEND_ENABLED
   if (at::native::cudnnv8_enabled_check_debug()) {
     run_single_conv(
         CUDNN_BACKEND_OPERATION_CONVOLUTION_BACKWARD_FILTER_DESCRIPTOR,
@@ -1575,7 +1602,9 @@ void raw_cudnn_convolution_backward_weight_out(
         benchmark,
         deterministic,
         allow_tf32);
-  } else {
+  } else
+#endif  // AT_CUDNN_V8_FRONTEND_ENABLED
+  {
     raw_cudnn_convolution_backward_weight_out_v7(
         grad_weight,
         grad_output,
@@ -1607,6 +1636,7 @@ void raw_cudnn_convolution_add_relu_out(
   if (output.numel() == 0) {
     return;
   }
+#ifdef AT_CUDNN_V8_FRONTEND_ENABLED
   if (at::native::cudnnv8_enabled_check_debug()) {
     auto bias_ = input.ndimension() == 4
         ? bias.view({1, bias.numel(), 1, 1})
@@ -1625,7 +1655,9 @@ void raw_cudnn_convolution_add_relu_out(
         benchmark,
         deterministic,
         allow_tf32);
-  } else {
+  } else
+#endif  // AT_CUDNN_V8_FRONTEND_ENABLED
+  {
     raw_cudnn_convolution_add_relu_out_v7(
         output,
         input,
@@ -1642,6 +1674,19 @@ void raw_cudnn_convolution_add_relu_out(
         allow_tf32);
   }
 }
+
+#if defined(USE_HPCC)
+void raw_cudnn_convolution_bias_fused_out(
+    const Tensor& output, const Tensor& input, const Tensor& weight, const Tensor& z, const Tensor& bias,
+    IntArrayRef padding, IntArrayRef stride, IntArrayRef dilation, int64_t groups,
+    bool benchmark, bool deterministic, bool allow_tf32) {
+  raw_cudnn_convolution_bias_fused_out_v7(
+    output, input, weight, z, bias, padding, stride, dilation, groups, benchmark, deterministic, allow_tf32);
+}
+#else
+  static_assert(0);
+#endif  //USE_HPCC
+
 
 } // namespace at::native
 
