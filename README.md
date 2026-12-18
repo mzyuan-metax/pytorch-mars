@@ -1,88 +1,54 @@
-PyTorch 是一款流行的开源机器学习库，被广泛用于深度学习、自然语言处理、计算机视觉等任务，并已成为许多研究人员和开发人员在人工智能和机器学习领域的首选工具之一。
+# PyTorch 2.8.0 for Mars HTHPCC
 
-本工程在 PyTorch 2.8.0 的基础上增加了对Mars (Mars，https://www.mars-tech.com/) GPU 的支持。
+PyTorch 2.8.0 的 Mars HTHPCC 支持版本：面向 **Mars X201 GPU / HPCC 3.10.2.6 / Python 3.12（cp312）/ Linux x86_64** 从源码构建。基线为官方 PyTorch v2.8.0，注入 Mars 适配层（命名空间迁移 + hpcc 工具链适配）。
 
-## 1 获取构建和运行镜像
+产物：`torch-2.8.0+mars3.10.2.6-cp312-cp312-linux_x86_64.whl`
 
-构建和运行需要首先完成 Mars 软件栈的环境准备，包括驱动，编译器和算子库，推荐直接前往[Mars 开发者社区]下载 pytorch 镜像（例如 hpcc-pytorch:3.8.0.11-torch2.8-py312-ubuntu24.04-amd64），镜像中已经集成了 Mars 软件栈基础环境。
+## 编译过程
 
-加载镜像时请额外指定 "--device=/dev/dri --device=/dev/htcd --group-add video" 选项，否则在容器内无法使用Mars GPU。
+### 前置条件
 
-## 2 基本环境检查
+- Mars 软件栈已安装：HPCC SDK（如 `/opt/hpcc`，含 htcc 编译器、cu-bridge、hccl/hcdnn/hcblas 等库）
+- Python 3.12 及构建依赖（pyyaml、numpy、sympy、networkx、jinja2、filelock、typing-extensions 等；cmake/ninja 可选）
+- 每次构建使用独立 cu-bridge farm，避免并行构建竞态：`export CUBRIDGE_HOME=<独立目录>`
 
-运行前需要设置环境变量（镜像环境中已设置）：
+### 环境变量
 
 ```shell
 export HPCC_PATH=/opt/hpcc
-export LD_LIBRARY_PATH=${HPCC_PATH}/lib:${HPCC_PATH}/htgpu_llvm/lib:${HPCC_PATH}/ompi/lib:${LD_LIBRARY_PATH}
+export PATH=$HPCC_PATH/htgpu_llvm/bin:$HPCC_PATH/tools/cu-bridge/tools:$HPCC_PATH/bin:$PATH
+export LD_LIBRARY_PATH=$HPCC_PATH/lib:$HPCC_PATH/htgpu_llvm/lib:$HPCC_PATH/ompi/lib:$LD_LIBRARY_PATH
+# 宿主 g++ 编译的 TU 需要 SDK 头文件全子目录（htcc 有内置路径兜底，g++ 没有）
+export CPLUS_INCLUDE_PATH=$HPCC_PATH/include:$(ls -d $HPCC_PATH/include/*/ | grep -vE '/(thrust|hctlass)/$' | tr '\n' ':' | sed 's/:$//')
+export C_INCLUDE_PATH=$CPLUS_INCLUDE_PATH
+export CUCC_CMAKE_ENTRY=2 CUCC_USE_GOPENMP=1 CUCC_TARGETS=htcore1000
+export TORCH_CUDA_ARCH_LIST=8.0 BUILD_TEST=0 USE_NINJA=0 MAX_JOBS=<核数>
 ```
 
-然后执行：
+### 构建
 
 ```shell
-python -c "import torch; print(torch.ones(2).cuda())"
+cd <源码树>
+bash hpcc_tools/build_and_run.sh --hpcc_path /opt/hpcc --py_setup_cmd bdist_wheel --max_jobs 64
+# 或直接：python setup.py bdist_wheel
 ```
 
-会得到如下打印输出：
+构建成功后 wheel 位于 `dist/`。安装与验证：
 
 ```shell
-tensor([1., 1.], device='cuda:0')
+pip install --no-index --no-deps dist/torch-2.8.0+mars3.10.2.6-cp312-cp312-linux_x86_64.whl
+python -c "import torch; print(torch.__version__); print(torch.ones(2).cuda())"
 ```
 
-表明基本环境检查通过。
+## 支持项
 
-## 3 源码编译
+- `torch.cuda` API 命名空间（CUDA 兼容语义；cu-bridge 呈现 CUDA 11.6 接口、cudnn 8.4）
+- 基础训练/推理：matmul、conv2d、softmax、layer_norm 等常用算子（fp32/fp16/bf16）、autocast、checkpoint 保存/加载
+- 分布式：hccl 后端（all_reduce/all_gather/broadcast 等，torchrun 多卡）
+- 设备管理、流/事件等运行时特性（hc_runtime）
 
-### 3.1 代码准备
+## 不支持项
 
-拉取 hcPytorch 代码后需要先同步 submodule。
-```shell
-git submodule sync
-git submodule update --init --recursive
-```
-
-### 3.2 编译环境
-
-本工程借助 [cuBridge ](https://gitee.com/p4ul/cu-bridge)项目以最小成本完成 Mars Pytorch 的构建，开始构建前用户需要参考 cuBridge 文档准备好 cuBridge 使用环境（镜像环境中已配置）。
-
-推荐使用 Python3.10 + Ubuntu20.04及以上版本环境构建。执行构建脚本时会通过 pip 源拉取安装相关依赖 python 包，请确保网络可用。
-
-#### 3.2.1 镜像环境（推荐）
-
-获取镜像进入容器后：
-
-- 检查  hpcc sdk 环境
-
-  进入容器后，确保 hc_runtime.h/libhcruntime.so、hcdnn.h/libhcdnn.so、hccl.h/libhccl.so 存在。这几个文件分别对应 hpcc sdk 中运行时库、数学库和通信库。
-
-- 检查 cu-bridge 基础环境
-
-  cu-bridge 是 hcPytorch 源码构建中的重要组件，镜像中已经预装了 cu-bridge 基础环境，请确保 /opt/hpcc/tools/ 下 cu-bridge 目录的存在。
-
-- python环境检测
-
-  镜像内自带 python 环境，可以通过一下命令获得版本号信息，确认 python 可用。
-
-    ``` shell
-  python --version
-    ```
-
-### 3.3 编译
-
-执行
-
-``` shell
-cd hcPytorch
-bash hpcc_tools/build_and_run.sh  \
-    --hpcc_path /opt/hpcc/             \  # 指定安装的 Mars 软件栈
-    --py_setup_cmd bdist_wheel            # 生成安装包，也可以使用 --py_set_cmd install 在构建成功后直接安装 PyTorch 到当前 Python 环境
-```
-
-更多选项可以参考：
-
-```shell
-bash hpcc_tools/build_and_run.sh --help
-```
-
-进行构建。构建成功结束后，可以在 hcPytorch/dist 目录下找到 wheel 包安装文件。
-
+- jiterator（NVRTC JIT 编译）在 hpcc 下关闭（`AT_USE_JITERATOR()=false`，自动走非 JIT 路径）
+- `torch.special.i1` / `torch.special.i1e` 的 Half/BFloat16 输入（干净报错；float/double 正常，`i0`/`i0e` 全 dtype 正常）
+- sm90 级特性（fp8×fp8 GEMM、AsyncMM 等）不适用于 Mars X201（与 2.10/2.13 基线一致）
