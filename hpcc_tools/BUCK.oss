@@ -1,0 +1,8 @@
+python_library(
+    name = "hpcc_tools",
+    srcs = glob(
+        ["**/*.py"],
+    ),
+    base_module = "hpcc_tools",
+    visibility = ["PUBLIC"],
+)
