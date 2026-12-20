@@ -255,15 +255,21 @@ Tensor _to_copy(
   options = self.options().merge_in(options).memory_format(std::nullopt);
   auto memory_format = optional_memory_format.value_or(MemoryFormat::Preserve);
 #ifdef USE_HPCC
-  auto default_nchw = at::hpcc::get_hpcc_default_nchw_memory_format();
+  // H2D layout fix: .to()/.cuda() must honor MemoryFormat::Preserve (upstream
+  // PyTorch semantics). The previous hcPyTorch default force-converted every
+  // contiguous 4-D CPU->CUDA transfer to ChannelsLast (NHWC) physical layout,
+  // silently violating the API contract: values stayed logically correct but
+  // the device buffer was physically permuted, so layout-assuming kernels read
+  // out of bounds and trapped (e.g. flashinfer decode/prefill on B=1 4-D
+  // inputs). NHWC-on-H2D is no longer implicit; callers that want it can pass
+  // memory_format=torch.channels_last explicitly. The opt-in 5-D (NDHWC) and
+  // 3-D (NLC) branches below keep their explicit environment gates.
   auto default_ndhwc = at::hpcc::get_hpcc_default_ndhwc_memory_format();
   auto default_nlc = at::hpcc::get_hpcc_default_nlc_memory_format();
   bool channels_last_1d = false;
   if ((options.layout() == c10::kStrided) && self.is_contiguous() && self.is_cpu() && options.device().is_cuda()
         && self.dim() >= 3 && self.size(1) > 1) {
-    if (!default_nchw && self.dim() == 4) {
-      memory_format = MemoryFormat::ChannelsLast;
-    } else if (default_ndhwc && self.dim() == 5) {
+    if (default_ndhwc && self.dim() == 5) {
       memory_format = MemoryFormat::ChannelsLast3d;
     } else if (default_nlc && self.dim() == 3) {
       channels_last_1d = true;

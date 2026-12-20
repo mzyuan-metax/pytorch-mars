@@ -854,10 +854,9 @@ Tensor view_nested(const Tensor& self, IntArrayRef proposed_shape) {
       static c10::once_flag once;
       c10::call_once(once, [] {
         printf("WARNING: view size is not compatible with input tensor's size and stride "
-        "(in hcPyTorch, for performance reasons, 4 dimensional tensor's memcpyH2D will generate a tensor with NHWC layout on device) "
-        "thus .view() is replaced with .contiguous().view().  "
-        " If needed, please use 'export PYTORCH_DEFAULT_NCHW=1' to align to PyTorch's official behavior, "
-        "and the replacement may be removed.\n");
+        "(hcPyTorch replaces such .view() with .contiguous().view() instead of raising an error; "
+        "this used to be a workaround for the NHWC-on-H2D default, which has been removed)  "
+        " If strict upstream PyTorch behavior is needed, use 'export PYTORCH_DEFAULT_NCHW=1'.\n");
       });
       return view_nested(self.contiguous(), proposed_shape);
     }

@@ -75,7 +75,9 @@ def get_torch_version(sha: str | None = None) -> str:
     # USE_HPCC
     if os.getenv("PYTORCH_HPCC_VERSION"):
         version = open(pytorch_root / "version.txt", "r").read().strip()
-        version += "+mars" + os.getenv("PYTORCH_HPCC_VERSION")
+        # mars version identifier: <framework><framework_version>-hpcc<SDK_version>
+        # (full framework version, e.g. torch2.13.1 -- disambiguates patch releases)
+        version += "+torch" + version + "-hpcc" + os.getenv("PYTORCH_HPCC_VERSION")
     elif os.getenv("PYTORCH_BUILD_VERSION"):
         if os.getenv("PYTORCH_BUILD_NUMBER") is None:
             raise AssertionError(
