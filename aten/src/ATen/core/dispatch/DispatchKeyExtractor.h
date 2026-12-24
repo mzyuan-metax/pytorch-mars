@@ -202,6 +202,7 @@ struct TORCH_API DispatchKeyExtractor final {
 
   const c10::utils::bitset& dispatchArgIndicesReverse() const {
     return dispatch_arg_indices_reverse_;
+  }
 
   void setOperatorHasFallthroughForKey(DispatchKey k, bool has_fallthrough);
 
