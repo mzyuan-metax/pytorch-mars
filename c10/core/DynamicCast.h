@@ -86,12 +86,19 @@ C10_HOST_DEVICE inline dest_t fetch_and_cast(
 }
 
 #ifdef USE_HPCC
+// Upstream 2.14 made the shared case macros unqualified (for the V2 macro
+// system); the HPCC forall passes bare enumerator names, so keep dedicated
+// qualified case macros here (2.13-era semantics: `case ScalarType::X:`).
+#define FETCH_AND_CAST_CASE_HPCC(type, scalartype) \
+  case ScalarType::scalartype:                     \
+    return c10::convert<dest_t>(c10::load<type>(ptr));
+
   template <typename dest_t>
   C10_HOST_DEVICE inline dest_t fetch_and_cast_hpcc(
       const ScalarType src_type,
       const void* ptr) {
     switch (src_type) {
-      AT_FORALL_SCALAR_TYPES_WITH_COMPLEX_HPCC(FETCH_AND_CAST_CASE)
+      AT_FORALL_SCALAR_TYPES_WITH_COMPLEX_HPCC(FETCH_AND_CAST_CASE_HPCC)
       default:
         ERROR_UNSUPPORTED_CAST
     }
@@ -125,13 +132,18 @@ C10_HOST_DEVICE inline void cast_and_store(
 }
 
 #ifdef USE_HPCC
+#define CAST_AND_STORE_CASE_HPCC(type, scalartype) \
+  case ScalarType::scalartype:                     \
+    *(type*)ptr = c10::convert<type>(value);       \
+    return;
+
   template <typename src_t>
   C10_HOST_DEVICE inline void cast_and_store_hpcc(
       const ScalarType dest_type,
       void* ptr,
       src_t value) {
     switch (dest_type) {
-      AT_FORALL_SCALAR_TYPES_WITH_COMPLEX_HPCC(CAST_AND_STORE_CASE)
+      AT_FORALL_SCALAR_TYPES_WITH_COMPLEX_HPCC(CAST_AND_STORE_CASE_HPCC)
       default:;
     }
     ERROR_UNSUPPORTED_CAST
