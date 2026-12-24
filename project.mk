@@ -36,7 +36,7 @@ hcPytorch: $(PROJECT_DEPS)
 	mkdir -p $(DEFAULT_INSTALL_DIR)/test/acl/bin/pytorch/
 	cp $(PRIVATE_MK_PATH)/build/bin/* $(DEFAULT_INSTALL_DIR)/test/acl/bin/pytorch/
 	cp -rf $(PRIVATE_MK_PATH)/hpcc_tests $(DEFAULT_INSTALL_DIR)/test/acl/bin/pytorch/
-	cp -rf $(PRIVATE_MK_PATH)/hpcc_samples $(DEFAULT_INSTALL_DIR)/test/acl/bin/pytorch/
+	cp -rf $(PRIVATE_MK_PATH)/mars/samples $(DEFAULT_INSTALL_DIR)/test/acl/bin/pytorch/
 	cp -rf $(PRIVATE_MK_PATH)/test $(DEFAULT_INSTALL_DIR)/test/acl/bin/pytorch/
 	cp -rf $(PRIVATE_MK_PATH)/tools $(DEFAULT_INSTALL_DIR)/test/acl/bin/pytorch/
 

@@ -1173,81 +1173,81 @@ if(BUILD_SHARED_LIBS)
       COMPONENT dev)
 
   install(FILES
-      ${PROJECT_SOURCE_DIR}/hpcc_samples/resnet50/resnet50_module.py
-      ${PROJECT_SOURCE_DIR}/hpcc_samples/resnet50/README.md
-      ${PROJECT_SOURCE_DIR}/hpcc_samples/resnet50/run_resnet50.py
-      ${PROJECT_SOURCE_DIR}/hpcc_samples/resnet50/run_resnet50_null_hardware.sh
-      ${PROJECT_SOURCE_DIR}/hpcc_samples/resnet50/run_resnet50.sh
+      ${PROJECT_SOURCE_DIR}/mars/samples/resnet50/resnet50_module.py
+      ${PROJECT_SOURCE_DIR}/mars/samples/resnet50/README.md
+      ${PROJECT_SOURCE_DIR}/mars/samples/resnet50/run_resnet50.py
+      ${PROJECT_SOURCE_DIR}/mars/samples/resnet50/run_resnet50_null_hardware.sh
+      ${PROJECT_SOURCE_DIR}/mars/samples/resnet50/run_resnet50.sh
       DESTINATION share/sample/resnet50
       COMPONENT dev)
   install(DIRECTORY
-      ${PROJECT_SOURCE_DIR}/hpcc_samples/resnet50/configs
+      ${PROJECT_SOURCE_DIR}/mars/samples/resnet50/configs
       DESTINATION share/sample/resnet50/
       COMPONENT dev)
   install(FILES
-      ${PROJECT_SOURCE_DIR}/hpcc_samples/bert/modeling.py
-      ${PROJECT_SOURCE_DIR}/hpcc_samples/bert/run_bert.py
-      ${PROJECT_SOURCE_DIR}/hpcc_samples/bert/util.py
-      ${PROJECT_SOURCE_DIR}/hpcc_samples/bert/config_util.py
-      ${PROJECT_SOURCE_DIR}/hpcc_samples/bert/run_bert.sh
-      ${PROJECT_SOURCE_DIR}/hpcc_samples/bert/run_bert_null_hardware.sh
-      ${PROJECT_SOURCE_DIR}/hpcc_samples/bert/requirements.txt
-      ${PROJECT_SOURCE_DIR}/hpcc_samples/bert/README.md
+      ${PROJECT_SOURCE_DIR}/mars/samples/bert/modeling.py
+      ${PROJECT_SOURCE_DIR}/mars/samples/bert/run_bert.py
+      ${PROJECT_SOURCE_DIR}/mars/samples/bert/util.py
+      ${PROJECT_SOURCE_DIR}/mars/samples/bert/config_util.py
+      ${PROJECT_SOURCE_DIR}/mars/samples/bert/run_bert.sh
+      ${PROJECT_SOURCE_DIR}/mars/samples/bert/run_bert_null_hardware.sh
+      ${PROJECT_SOURCE_DIR}/mars/samples/bert/requirements.txt
+      ${PROJECT_SOURCE_DIR}/mars/samples/bert/README.md
       DESTINATION share/sample/bert
       COMPONENT dev)
   install(DIRECTORY
-      ${PROJECT_SOURCE_DIR}/hpcc_samples/bert/configs
+      ${PROJECT_SOURCE_DIR}/mars/samples/bert/configs
       DESTINATION share/sample/bert/
       COMPONENT dev)
   install(DIRECTORY
-      ${PROJECT_SOURCE_DIR}/hpcc_samples/amp/
+      ${PROJECT_SOURCE_DIR}/mars/samples/amp/
       DESTINATION share/sample/amp
       COMPONENT dev)
   install(FILES
-      ${PROJECT_SOURCE_DIR}/hpcc_samples/dlrm/dlrm_data_generater.py
-      ${PROJECT_SOURCE_DIR}/hpcc_samples/dlrm/dlrm_module.py
-      ${PROJECT_SOURCE_DIR}/hpcc_samples/dlrm/README.md
-      ${PROJECT_SOURCE_DIR}/hpcc_samples/dlrm/run_dlrm.py
-      ${PROJECT_SOURCE_DIR}/hpcc_samples/dlrm/run_dlrm.sh
-      ${PROJECT_SOURCE_DIR}/hpcc_samples/dlrm/run_dlrm_null_hardware.sh
+      ${PROJECT_SOURCE_DIR}/mars/samples/dlrm/dlrm_data_generater.py
+      ${PROJECT_SOURCE_DIR}/mars/samples/dlrm/dlrm_module.py
+      ${PROJECT_SOURCE_DIR}/mars/samples/dlrm/README.md
+      ${PROJECT_SOURCE_DIR}/mars/samples/dlrm/run_dlrm.py
+      ${PROJECT_SOURCE_DIR}/mars/samples/dlrm/run_dlrm.sh
+      ${PROJECT_SOURCE_DIR}/mars/samples/dlrm/run_dlrm_null_hardware.sh
       DESTINATION share/sample/dlrm
       COMPONENT dev)
   install(DIRECTORY
-      ${PROJECT_SOURCE_DIR}/hpcc_samples/dlrm/configs
+      ${PROJECT_SOURCE_DIR}/mars/samples/dlrm/configs
       DESTINATION share/sample/dlrm/
       COMPONENT dev)
   install(FILES
-      ${PROJECT_SOURCE_DIR}/hpcc_samples/yolov5/train.py
-      ${PROJECT_SOURCE_DIR}/hpcc_samples/yolov5/run_yolov5.sh
-      ${PROJECT_SOURCE_DIR}/hpcc_samples/yolov5/run_yolov5_null_hardware.sh
-      ${PROJECT_SOURCE_DIR}/hpcc_samples/yolov5/README.md
-      ${PROJECT_SOURCE_DIR}/hpcc_samples/yolov5/requirements.txt
+      ${PROJECT_SOURCE_DIR}/mars/samples/yolov5/train.py
+      ${PROJECT_SOURCE_DIR}/mars/samples/yolov5/run_yolov5.sh
+      ${PROJECT_SOURCE_DIR}/mars/samples/yolov5/run_yolov5_null_hardware.sh
+      ${PROJECT_SOURCE_DIR}/mars/samples/yolov5/README.md
+      ${PROJECT_SOURCE_DIR}/mars/samples/yolov5/requirements.txt
       DESTINATION share/sample/yolov5
       COMPONENT dev)
   install(DIRECTORY
-      ${PROJECT_SOURCE_DIR}/hpcc_samples/yolov5/hyps
-      ${PROJECT_SOURCE_DIR}/hpcc_samples/yolov5/models
-      ${PROJECT_SOURCE_DIR}/hpcc_samples/yolov5/utils
+      ${PROJECT_SOURCE_DIR}/mars/samples/yolov5/hyps
+      ${PROJECT_SOURCE_DIR}/mars/samples/yolov5/models
+      ${PROJECT_SOURCE_DIR}/mars/samples/yolov5/utils
       DESTINATION share/sample/yolov5/
       COMPONENT dev)
   install(FILES
-      ${PROJECT_SOURCE_DIR}/hpcc_samples/bert_ddp/run_bert_ddp.py
-      ${PROJECT_SOURCE_DIR}/hpcc_samples/bert_ddp/run_bert_ddp.sh
-      ${PROJECT_SOURCE_DIR}/hpcc_samples/bert_ddp/run_bert_ddp_null_hardware.sh
-      ${PROJECT_SOURCE_DIR}/hpcc_samples/bert_ddp/requirements.txt
-      ${PROJECT_SOURCE_DIR}/hpcc_samples/bert_ddp/README.md
+      ${PROJECT_SOURCE_DIR}/mars/samples/bert_ddp/run_bert_ddp.py
+      ${PROJECT_SOURCE_DIR}/mars/samples/bert_ddp/run_bert_ddp.sh
+      ${PROJECT_SOURCE_DIR}/mars/samples/bert_ddp/run_bert_ddp_null_hardware.sh
+      ${PROJECT_SOURCE_DIR}/mars/samples/bert_ddp/requirements.txt
+      ${PROJECT_SOURCE_DIR}/mars/samples/bert_ddp/README.md
       DESTINATION share/sample/bert_ddp
       COMPONENT dev)
   install(DIRECTORY
-      ${PROJECT_SOURCE_DIR}/hpcc_samples/libtorch_demo
+      ${PROJECT_SOURCE_DIR}/mars/samples/libtorch_demo
       DESTINATION share/sample/
       COMPONENT dev)
   install(DIRECTORY
-      ${PROJECT_SOURCE_DIR}/hpcc_samples/cpp_extension_cuda_demo
+      ${PROJECT_SOURCE_DIR}/mars/samples/cpp_extension_cuda_demo
       DESTINATION share/sample/
       COMPONENT dev)
   install(DIRECTORY
-      ${PROJECT_SOURCE_DIR}/hpcc_samples/cpp_extension_cuda_demo/mypackage
+      ${PROJECT_SOURCE_DIR}/mars/samples/cpp_extension_cuda_demo/mypackage
       DESTINATION share/sample/cpp_extension_cuda_demo
       COMPONENT dev)
 else()
