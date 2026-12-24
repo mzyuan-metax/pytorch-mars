@@ -1013,7 +1013,7 @@ std::tuple<Tensor, Tensor, Tensor, Tensor, c10::SymInt, c10::SymInt, Tensor, Ten
 }
 
 // USE_HPCC: the quantized flash-attention SDPA is defined only in the non-HPCC
-// branch below, where it is itself an FA3-requires stub. MetaX's fa_hpcc_api in
+// branch below, where it is itself an FA3-requires stub. The fa_hpcc_api in
 // this tree has no quantized variant, so the USE_HPCC branch above defines only
 // the non-quantized hpcc kernel. The yaml registration
 // (_scaled_dot_product_flash_attention.quantized -> TORCH_FN) materializes this

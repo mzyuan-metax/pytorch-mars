@@ -3,7 +3,7 @@
 // The NVIDIA path below carries mma.sync PTX that htcc rejects; under
 // USE_HPCC both yaml-registered CUDA kernels (_convert_weight_to_int4pack_cuda
 // / _weight_int4pack_mm_cuda, native_functions.yaml:4126-4134) are implemented
-// on the Mars hctlass stack instead. MetaX never shipped a working hpcc int4mm
+// on the Mars hctlass stack instead. The reference build never shipped a working hpcc int4mm
 // (their official wheel hits the "not available for build" fallback below),
 // so this is a net-new adaptation; numerics are validated against the CPU
 // reference (int4mm_kernel.cpp), which matches the NVIDIA GPU semantics.
@@ -26,11 +26,11 @@
 //                + sum_g zero[g, n] * (sum_{k in g} A[m, k])  (correction)
 //    which is more accurate than the NVIDIA path (bf16 hfma2 dequant rounds
 //    scale*val+zero together).
-//  - GEMM output D is bf16 (the element type MetaX exercises this kernel with)
+//  - GEMM output D is bf16 (the element type the reference build exercises this kernel with)
 //    and is passed through ptr_C: the hctlass kernel hands params.ptr_C to the
 //    epilogue, which stores the result there (ptr_D is unused by the kernel),
 //    assuming a contiguous [M, N] D with row stride N (ldd is ignored).
-//  - Hardware shape limits verified on X201 (g2 iteration): K must be a
+//  - Hardware shape limits verified on Mars GPU hardware (g2 iteration): K must be a
 //    multiple of 128 (a partial trailing 128-K stage corrupts results) and
 //    trailing N tiles must be full (a partial N tile traps with a memory
 //    violation); M may be arbitrary (rows are predicated). K/N are therefore
@@ -203,7 +203,7 @@ at::Tensor _weight_int4pack_mm_cuda(
   args.ptr_A = A_gemm.data_ptr();
   args.ptr_B = B_gemm.data_ptr();
   // The epilogue stores the result through ptr_C (see header comment); ptr_D
-  // is set identically for consistency with MetaX's own callers.
+  // is set identically for consistency with the reference callers.
   args.ptr_C = D.data_ptr();
   args.ptr_D = D.data_ptr();
   args.batch_stride_A = 0;
