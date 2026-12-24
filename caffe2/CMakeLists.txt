@@ -588,7 +588,7 @@ if(USE_CUDA)
       # for every torch_cuda TU at target level, mixing tree cute 4.4.2 with
       # cu-bridge's hctlass-mapped fast_math (missing value_div_type etc.)
       # and breaking int4mm/GroupMM/Loss/StepKernel, which compile cleanly
-      # against the coherent MetaX stack (SDK cute + cu-bridge cutlass).
+      # against the coherent reference stack (SDK cute + cu-bridge cutlass).
       # File-level -I (regular, ahead of -isystem) gives AsyncMM the tree's
       # self-consistent cutlass pair without disturbing other TUs.
       set_source_files_properties(${ASYNC_MM_FILE} PROPERTIES
@@ -604,7 +604,7 @@ if(USE_CUDA)
     # ATen_CUDA_INCLUDE addition on NOT USE_HPCC, so these TUs get nothing
     # by default. File-level -I (regular, ahead of the -isystem cu-bridge
     # includes) gives them the tree's self-consistent cutlass pair (both
-    # roots) without disturbing other TUs (coherent MetaX stack).
+    # roots) without disturbing other TUs (coherent reference stack).
     set_source_files_properties(
       ${TORCH_ROOT}/aten/src/ATen/native/cuda/GroupMM.cu
       ${TORCH_ROOT}/aten/src/ATen/native/cuda/ScaledGroupMM.cu
@@ -1773,7 +1773,7 @@ if(USE_HPCC)
   # refs), so these must resolve. cu-bridge's libcuda (CUDA::cuda_driver =
   # CUDA_DIR/lib64/libcuda.so) exports all wcuda* symbols. torch_cuda already
   # links the same library -- shared object, no symbol conflict. RW libtorch_cpu
-  # NEEDED has no cu-bridge libs (MetaX kineto resolves wcuda* differently --
+  # NEEDED has no cu-bridge libs (the reference kineto resolves wcuda* differently --
   # inquiry item); this is a link-line detail, kineto is an internal profiler
   # and not part of the CA-2.1/2.2 comparison surface.
   target_link_libraries(torch_cpu PRIVATE CUDA::cuda_driver)

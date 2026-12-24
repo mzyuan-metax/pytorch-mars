@@ -59,7 +59,7 @@ enable_language(CUDA)
 # ceiling for an 11.x compiler is C++17. Upstream 2.13 raises host C++ to 20
 # and inherits it into the CUDA dialect, which CMake rejects at generate time.
 # Force the device dialect to C++17 (host stays C++20, gcc>=11), matching the
-# MetaX reference build environment.
+# Reference build environment.
 if(USE_HPCC)
   set(CMAKE_CUDA_STANDARD 17)
 elseif("X${CMAKE_CUDA_STANDARD}" STREQUAL "X" )
