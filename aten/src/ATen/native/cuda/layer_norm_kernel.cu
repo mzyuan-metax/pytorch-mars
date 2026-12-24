@@ -2052,7 +2052,13 @@ void LayerNormBackwardKernelImplInternal(
                   && ((gamma_data == nullptr) || 
                       (gamma_data != nullptr) && (reinterpret_cast<uint64_t>(gamma_data) % 4 == 0));
   bool disable_opt_layernorm_grad_input = at::hpcc::get_hpcc_disable_opt_layernorm_grad_input() || M == 0 || N == 0;
-  if (!rms_norm && hpcc_likely(!disable_opt_layernorm_grad_input) && can_vec) {
+  // Upstream 2.17 added a param_t template parameter (gamma/beta may differ
+  // from T); the hpcc opt kernels take gamma/beta as T, so the opt path is
+  // only compilable when param_t == T (compile-time guard). When it cannot
+  // apply, fall through to the standard kernel below.
+  bool hpcc_opt_taken = false;
+  if constexpr (std::is_same_v<param_t, T>) {
+    if (!rms_norm && hpcc_likely(!disable_opt_layernorm_grad_input) && can_vec) {
 
     const int max_num_threads = 512;
     int threads;
@@ -2114,7 +2120,10 @@ void LayerNormBackwardKernelImplInternal(
       X_data, mean_data, rstd_data, gamma_data, dX_data, N);
     }
     C10_CUDA_KERNEL_LAUNCH_CHECK();
-  } else {
+      hpcc_opt_taken = true;
+    }
+  }
+  if (!hpcc_opt_taken) {
 #endif
 
     const dim3 blocks(M);
