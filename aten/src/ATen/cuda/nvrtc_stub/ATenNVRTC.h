@@ -68,7 +68,7 @@ namespace at::cuda {
   _(cuDeviceGet)                        \
 
 
-#if defined(CUDA_VERSION)
+#if defined(CUDA_VERSION) && !defined(USE_HPCC)
 #define AT_FORALL_NVRTC_EXTENDED(_)              \
   AT_FORALL_NVRTC_BASE(_)                        \
   _(cuTensorMapEncodeTiled)

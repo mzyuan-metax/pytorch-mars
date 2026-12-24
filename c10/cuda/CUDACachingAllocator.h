@@ -98,6 +98,12 @@ struct CheckpointDelta {
   std::vector<at::DataPtr> dataptrs_allocd;
 };
 
+#ifdef USE_HPCC
+// Use for hpcc reduce
+C10_CUDA_API int getSmallMemcpyByteSize();
+C10_CUDA_API const int* getReduceAsyncMemcpySrc();
+#endif
+
 using OutOfMemoryObserver = std::function<void(
     int64_t device,
     size_t allocated,

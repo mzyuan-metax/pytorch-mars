@@ -35,6 +35,9 @@ void codegenOutputQuery(
 #ifdef USE_ROCM
   AT_CUDA_NVRTC_CHECK(nvrtc().nvrtcVersion(&major, &minor));
   compile_to_sass = false;
+#elif USE_HPCC
+  AT_CUDA_NVRTC_CHECK(nvrtc().nvrtcVersion(&major, &minor));
+  compile_to_sass = false;
 #else
   using CudaVersion = std::pair<int, int>;
   CudaVersion nvrtc_version;

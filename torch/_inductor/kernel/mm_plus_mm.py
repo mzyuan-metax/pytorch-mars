@@ -4,6 +4,7 @@ import logging
 from typing import TYPE_CHECKING
 
 import torch
+from torch._utils_internal import USE_HPCC
 
 from ..kernel_inputs import MMKernelInputs
 from ..lowering import lowerings

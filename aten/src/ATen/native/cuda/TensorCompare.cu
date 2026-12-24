@@ -15,6 +15,16 @@ namespace {
 
 void where_kernel_impl(TensorIterator &iter) {
   AT_DISPATCH_V2(opaqueScalarType(iter.dtype()), "where_cuda", [&] {
+      // Migration-regression fix (P0 torch.where): the where kernel uses an
+      // OPAQUE-type dispatch (opaqueScalarType maps fp32->kUInt32, so the
+      // functor's scalar_t is uint32 while the inputs are fp32). It must use
+      // the NOCAST launcher (gpu_kernel_opaque -> gpu_kernel_nocast ->
+      // gpu_kernel_impl_nocast), which loads operands as scalar_t bit-patterns
+      // WITHOUT conversion -- correct for a pure selector. The migration had
+      // substituted gpu_kernel_hpcc_arity3, whose dynamic casting converts the
+      // fp32 inputs to uint32 (float->unsigned = trunc-toward-zero + negative
+      // saturation = max(0,trunc(x))), corrupting every non-positive-integer
+      // value. Restored to the baseline (official PyTorch 2.13) launcher.
       gpu_kernel_opaque(
         iter,
         [=] GPU_LAMBDA (bool cond_val, scalar_t self_val, scalar_t other_val) -> scalar_t {

@@ -18,7 +18,7 @@
 
 // cuSparse Generic API spsm function was added in CUDA 11.3.1
 // hipSparse supports SpSM as well
-#if (defined(CUDART_VERSION) && defined(CUSPARSE_VERSION)) || defined(USE_ROCM)
+#if (defined(CUDART_VERSION) && defined(CUSPARSE_VERSION)) || defined(USE_ROCM) || defined(USE_HPCC)
 #define AT_USE_CUSPARSE_GENERIC_SPSM() 1
 #else
 #define AT_USE_CUSPARSE_GENERIC_SPSM() 0

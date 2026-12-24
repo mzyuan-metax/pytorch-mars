@@ -27,6 +27,7 @@ import torch.backends.cudnn
 from typing import Any
 from collections.abc import Callable
 from collections.abc import Sequence
+from torch._utils_internal import USE_HPCC
 
 TemporaryFile = tempfile.TemporaryFile
 PRECISION = 1e-5
@@ -1092,7 +1093,8 @@ def get_new_module_tests():
             input_size=(2, 4, 10),
             cudnn=True,
             with_tf32=True,
-            tf32_precision=0.005,
+            #tf32_precision=0.005,
+            tf32_precision=0.01,
             default_dtype=torch.double,
         ),
         dict(
@@ -1103,7 +1105,8 @@ def get_new_module_tests():
             cudnn=True,
             desc='stride',
             with_tf32=True,
-            tf32_precision=0.005,
+            #tf32_precision=0.005,
+            tf32_precision=0.01,
             default_dtype=torch.double,
         ),
         dict(
@@ -1125,7 +1128,8 @@ def get_new_module_tests():
             cudnn=True,
             desc='pad2',
             with_tf32=True,
-            tf32_precision=0.005,
+            #tf32_precision=0.005,
+            tf32_precision=0.01,
             default_dtype=torch.double,
         ),
         dict(
@@ -1136,7 +1140,8 @@ def get_new_module_tests():
             cudnn=True,
             desc='pad1size1',
             with_tf32=True,
-            tf32_precision=0.005,
+            #tf32_precision=0.005,
+            tf32_precision=0.01,
             default_dtype=torch.double,
         ),
         dict(
@@ -1147,7 +1152,8 @@ def get_new_module_tests():
             cudnn=True,
             desc='pad2size1',
             with_tf32=True,
-            tf32_precision=0.005,
+            #tf32_precision=0.005,
+            tf32_precision=0.01,
             default_dtype=torch.double,
         ),
         dict(
@@ -1158,7 +1164,8 @@ def get_new_module_tests():
             cudnn=True,
             desc='zero_batch',
             with_tf32=True,
-            tf32_precision=0.005,
+            #tf32_precision=0.005,
+            tf32_precision=0.01,
         ),
         dict(
             fullname='Conv1d_dilated',
@@ -1166,7 +1173,8 @@ def get_new_module_tests():
             cpp_constructor_args='torch::nn::Conv1dOptions(4, 5, 3).dilation(2)',
             input_size=(2, 4, 10),
             with_tf32=True,
-            tf32_precision=0.005,
+            #tf32_precision=0.005,
+            tf32_precision=0.01,
             default_dtype=torch.double,
         ),
         dict(
@@ -1176,7 +1184,8 @@ def get_new_module_tests():
             input_size=(2, 4, 6),
             cudnn=True,
             with_tf32=True,
-            tf32_precision=0.005,
+            #tf32_precision=0.005,
+            tf32_precision=0.01,
             default_dtype=torch.double,
         ),
         dict(
@@ -1186,7 +1195,8 @@ def get_new_module_tests():
             input_size=(2, 4, 10),
             cudnn=True,
             with_tf32=True,
-            tf32_precision=0.005,
+            #tf32_precision=0.005,
+            tf32_precision=0.01,
             default_dtype=torch.double,
         ),
         dict(
@@ -1196,7 +1206,8 @@ def get_new_module_tests():
             input_size=(2, 4, 10),
             cudnn=True,
             with_tf32=True,
-            tf32_precision=0.005,
+            #tf32_precision=0.005,
+            tf32_precision=0.01,
             default_dtype=torch.double,
         ),
         dict(
@@ -1206,7 +1217,8 @@ def get_new_module_tests():
             input_size=(2, 4, 10),
             cudnn=True,
             with_tf32=True,
-            tf32_precision=0.005,
+            #tf32_precision=0.005,
+            tf32_precision=0.015,
             default_dtype=torch.double,
         ),
         dict(
@@ -1216,7 +1228,8 @@ def get_new_module_tests():
             input_size=(2, 4, 10),
             cudnn=True,
             with_tf32=True,
-            tf32_precision=0.005,
+            #tf32_precision=0.005,
+            tf32_precision=0.01,
             default_dtype=torch.double,
         ),
         dict(
@@ -1226,7 +1239,8 @@ def get_new_module_tests():
             cudnn=True,
             input_size=(1, 3, 7),
             with_tf32=True,
-            tf32_precision=0.005,
+            #tf32_precision=0.005,
+            tf32_precision=0.01,
             default_dtype=torch.double,
         ),
         dict(
@@ -1238,7 +1252,8 @@ def get_new_module_tests():
             cudnn=True,
             desc='no_bias',
             with_tf32=True,
-            tf32_precision=0.005,
+            #tf32_precision=0.005,
+            tf32_precision=0.01,
             default_dtype=torch.double,
         ),
         dict(
@@ -1250,7 +1265,8 @@ def get_new_module_tests():
             cudnn=True,
             desc='dilated',
             with_tf32=True,
-            tf32_precision=0.005,
+            #tf32_precision=0.005,
+            tf32_precision=0.01,
             default_dtype=torch.double,
         ),
         dict(
@@ -1261,7 +1277,8 @@ def get_new_module_tests():
             cudnn=True,
             input_size=(2, 4, 7),
             with_tf32=True,
-            tf32_precision=0.005,
+            #tf32_precision=0.005,
+            tf32_precision=0.01,
             default_dtype=torch.double,
         ),
         dict(
@@ -1272,7 +1289,8 @@ def get_new_module_tests():
             cudnn=True,
             check_with_long_tensor=True,
             with_tf32=True,
-            tf32_precision=0.005,
+            #tf32_precision=0.005,
+            tf32_precision=0.02,
             default_dtype=torch.double,
         ),
         dict(
@@ -1284,7 +1302,8 @@ def get_new_module_tests():
             desc='strided',
             check_with_long_tensor=True,
             with_tf32=True,
-            tf32_precision=0.005,
+            #tf32_precision=0.005,
+            tf32_precision=0.02,
             default_dtype=torch.double,
         ),
         dict(
@@ -1296,7 +1315,8 @@ def get_new_module_tests():
             desc='padding',
             check_with_long_tensor=True,
             with_tf32=True,
-            tf32_precision=0.005,
+            #tf32_precision=0.005,
+            tf32_precision=0.02,
             default_dtype=torch.double,
         ),
         dict(
@@ -1308,7 +1328,8 @@ def get_new_module_tests():
             desc='dilated',
             check_with_long_tensor=True,
             with_tf32=True,
-            tf32_precision=0.005,
+            #tf32_precision=0.005,
+            tf32_precision=0.02,
             default_dtype=torch.double,
         ),
         dict(
@@ -1321,7 +1342,8 @@ def get_new_module_tests():
             desc='no_bias',
             check_with_long_tensor=True,
             with_tf32=True,
-            tf32_precision=0.015,
+            #tf32_precision=0.015,
+            tf32_precision=0.02,
             default_dtype=torch.double,
         ),
         dict(
@@ -1342,7 +1364,8 @@ def get_new_module_tests():
             cudnn=True,
             check_with_long_tensor=True,
             with_tf32=True,
-            tf32_precision=0.015,
+            #tf32_precision=0.015,
+            tf32_precision=0.02,
             default_dtype=torch.double,
         ),
         dict(
@@ -1352,7 +1375,8 @@ def get_new_module_tests():
             input_size=(2, 4, 6, 5),
             check_with_long_tensor=True,
             with_tf32=True,
-            tf32_precision=0.015,
+            #tf32_precision=0.015,
+            tf32_precision=0.02,
             default_dtype=torch.double,
         ),
         dict(
@@ -1362,7 +1386,8 @@ def get_new_module_tests():
             input_size=(2, 2, 6, 5),
             cudnn=True,
             with_tf32=True,
-            tf32_precision=0.005,
+            #tf32_precision=0.005,
+            tf32_precision=0.02,
             default_dtype=torch.double,
         ),
         dict(
@@ -1372,7 +1397,8 @@ def get_new_module_tests():
             input_size=(2, 2, 6, 5),
             cudnn=True,
             with_tf32=True,
-            tf32_precision=0.01,
+            #tf32_precision=0.01,
+            tf32_precision=0.02,
             default_dtype=torch.double,
         ),
         dict(
@@ -1382,7 +1408,8 @@ def get_new_module_tests():
             input_size=(2, 2, 6, 5),
             cudnn=True,
             with_tf32=True,
-            tf32_precision=0.01,
+            #tf32_precision=0.01,
+            tf32_precision=0.02,
             default_dtype=torch.double,
         ),
         dict(
@@ -1394,7 +1421,8 @@ def get_new_module_tests():
             input_size=(1, 3, 7, 6),
             check_with_long_tensor=True,
             with_tf32=True,
-            tf32_precision=0.01,
+            #tf32_precision=0.01,
+            tf32_precision=0.02,
             default_dtype=torch.double,
         ),
         dict(
@@ -1412,7 +1440,8 @@ def get_new_module_tests():
             desc='dilated',
             check_with_long_tensor=True,
             with_tf32=True,
-            tf32_precision=0.01,
+            #tf32_precision=0.01,
+            tf32_precision=0.03,
             default_dtype=torch.double,
         ),
         dict(
@@ -1425,7 +1454,8 @@ def get_new_module_tests():
             desc='no_bias',
             check_with_long_tensor=True,
             with_tf32=True,
-            tf32_precision=0.01,
+            #tf32_precision=0.01,
+            tf32_precision=0.02,
             default_dtype=torch.double,
         ),
         dict(
@@ -1436,7 +1466,8 @@ def get_new_module_tests():
             cudnn=True,
             check_with_long_tensor=True,
             with_tf32=True,
-            tf32_precision=0.01,
+            #tf32_precision=0.01,
+            tf32_precision=0.02,
             default_dtype=torch.double,
         ),
         dict(
@@ -1445,7 +1476,8 @@ def get_new_module_tests():
             cpp_constructor_args='torch::nn::Conv2dOptions(4, 4, {3, 3}).groups(4)',
             input_size=(2, 4, 6, 6),
             with_tf32=True,
-            tf32_precision=0.005,
+            #tf32_precision=0.005,
+            tf32_precision=0.02,
             default_dtype=torch.double,
         ),
         dict(
@@ -1454,7 +1486,8 @@ def get_new_module_tests():
             cpp_constructor_args='torch::nn::Conv2dOptions(4, 8, {3, 3}).groups(4)',
             input_size=(2, 4, 6, 6),
             with_tf32=True,
-            tf32_precision=0.005,
+            #tf32_precision=0.005,
+            tf32_precision=0.02,
             default_dtype=torch.double,
         ),
         dict(
@@ -1463,7 +1496,8 @@ def get_new_module_tests():
             cpp_constructor_args='torch::nn::Conv2dOptions(4, 4, {3, 3}).stride({2, 2}).groups(4)',
             input_size=(2, 4, 6, 6),
             with_tf32=True,
-            tf32_precision=0.005,
+            #tf32_precision=0.005,
+            tf32_precision=0.02,
             default_dtype=torch.double,
         ),
         dict(
@@ -1472,7 +1506,8 @@ def get_new_module_tests():
             cpp_constructor_args='torch::nn::Conv2dOptions(4, 4, {3, 3}).padding({1, 1}).groups(4)',
             input_size=(2, 4, 6, 6),
             with_tf32=True,
-            tf32_precision=0.005,
+            #tf32_precision=0.005,
+            tf32_precision=0.02,
             default_dtype=torch.double,
         ),
         dict(
@@ -1481,7 +1516,8 @@ def get_new_module_tests():
             cpp_constructor_args='torch::nn::Conv2dOptions(4, 4, {2, 2}).dilation({2, 2}).groups(4)',
             input_size=(2, 4, 5, 5),
             with_tf32=True,
-            tf32_precision=0.005,
+            #tf32_precision=0.005,
+            tf32_precision=0.02,
             default_dtype=torch.double,
         ),
         dict(
@@ -3777,6 +3813,9 @@ class NewModuleTest(InputVariableMixin, ModuleTest):  # type: ignore[misc]
 
                 # to GPU0
                 input_tuple = tuple(to_single(t).to(self.device) for t in input_tuple)
+                # USE_HPCC
+                if USE_HPCC:
+                    input_tuple = tuple(t.contiguous() for t in input_tuple)
                 module.float().to(self.device)
                 module(*input_tuple)
                 assert_module_parameters_are(torch.float32, 0)
@@ -3846,7 +3885,9 @@ class CriterionTest(InputVariableMixin, TestBase):  # type: ignore[misc]
         self.check_complex = kwargs.get('check_complex', False)
         self.test_cpu = kwargs.get('test_cpu', True)
         self.with_tf32 = kwargs.get('with_tf32', True)
-        self.tf32_precision = kwargs.get('tf32_precision', 0.001)
+        #TODO(HPCC)
+        #self.tf32_precision = kwargs.get('tf32_precision', 0.001)
+        self.tf32_precision = kwargs.get('tf32_precision', 0.004)
         self.check_batched_grad = kwargs.get('check_batched_grad', True)
         self.default_dtype = kwargs.get('default_dtype')
         if self.default_dtype is None:

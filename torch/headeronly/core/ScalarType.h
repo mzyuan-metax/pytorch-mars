@@ -101,6 +101,23 @@ struct dummy_int1_7_t {};
   _(c10::Float8_e8m0fnu, Float8_e8m0fnu)       \
   _(c10::Float8_e5m3fnu, Float8_e5m3fnu)
 
+#ifdef USE_HPCC
+#define AT_FORALL_SCALAR_TYPES_WITH_COMPLEX_HPCC(_) \
+  _(uint8_t, Byte)                             \
+  _(int8_t, Char)                              \
+  _(int16_t, Short)                            \
+  _(int, Int)                                  \
+  _(int64_t, Long)                             \
+  _(at::Half, Half)                            \
+  _(float, Float)                              \
+  _(double, Double)                            \
+  _(c10::complex<c10::Half>, ComplexHalf)      \
+  _(c10::complex<float>, ComplexFloat)         \
+  _(c10::complex<double>, ComplexDouble)       \
+  _(bool, Bool)                                \
+  _(at::BFloat16, BFloat16)
+#endif // USE_HPCC
+
 // NB: Order matters for this macro; it is relied upon in
 // _promoteTypesLookup and the serialization format.
 #define AT_FORALL_SCALAR_TYPES_WITH_COMPLEX_AND_QINTS(_) \

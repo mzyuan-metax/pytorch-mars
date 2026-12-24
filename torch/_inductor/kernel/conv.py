@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, TypedDict
 import torch
 from torch._dynamo.device_interface import get_interface_for_device
 from torch._inductor.codegen.rocm.ck_conv_template import CKGroupedConvFwdTemplate
+from torch._utils_internal import USE_HPCC
 
 from .. import config, ir
 from ..lowering import (

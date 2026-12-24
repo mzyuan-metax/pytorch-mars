@@ -19,6 +19,10 @@
 #include <ATen/ops/avg_pool2d_backward_native.h>
 #endif
 
+#ifdef USE_HPCC
+#include "hpcc_kernels/AveragePool2d_opt.cuh"
+#endif
+
 namespace at::native {
 namespace {
 
@@ -109,7 +113,13 @@ __global__ void avg_pool2d_out_cuda_frame_nhwc(const int nthreads,
 
     accscalar_t aveval = accscalar_t(0);
     const scalar_t* const bottom_slice = bottom_data + n * channels * height * width + c;
+#ifdef USE_HPCC
+    #pragma unroll 1
+#endif
     for (int h = hstart; h < hend; ++h) {
+#ifdef USE_HPCC
+    #pragma unroll 1
+#endif
       for (int w = wstart; w < wend; ++w) {
         aveval += bottom_slice[(h * width + w) * channels];
       }
@@ -430,7 +440,12 @@ TORCH_IMPL_FUNC(avg_pool2d_backward_out_cuda) (
   const int padW =
       padding.size() == 1 ? padH : c10::safe_conv<int>(padding[1], "int");
 
+#ifdef USE_HPCC
+  const auto memory_format = MemoryFormat::Contiguous;
+#else
   const auto memory_format = input_.suggest_memory_format();
+#endif
+
   const Tensor input = input_.contiguous(memory_format);
   const Tensor gradOutput = gradOutput_.contiguous(memory_format);
 
@@ -466,6 +481,13 @@ TORCH_IMPL_FUNC(avg_pool2d_backward_out_cuda) (
   const bool gesm10x = properties->major >= 10;
   // (don't exceed register usage limits on newer arches)
   const int max_threads = gesm10x ? 768 : 1024;
+
+#ifdef USE_HPCC
+  if(hpcc_unlikely(at::hpcc::get_hpcc_enable_avgpool_backward_info())){
+    printf("Avgpool Backward: Channels:%ld, Input H:%ld W:%ld, PooledOut H:%ld W:%ld, Kernel kH:%d kW:%d, Stride dH:%d dW:%d, Pad pH:%d pW:%d\n",
+          nInputPlane, inputHeight, inputWidth, outputHeight, outputWidth, kH, kW, dH, dW, padH, padW);
+  }
+#endif
 
   AT_DISPATCH_FLOATING_TYPES_AND2(kHalf, kBFloat16, input.scalar_type(),
     "avg_pool2d_backward_out_cuda_frame",
@@ -512,6 +534,28 @@ TORCH_IMPL_FUNC(avg_pool2d_backward_out_cuda) (
                   break;
                 }
                 case MemoryFormat::Contiguous: {
+#ifdef USE_HPCC
+                  gradInput.unsafeGetTensorImpl()->empty_tensor_restride(MemoryFormat::Contiguous);
+                  bool get_hpcc_disable_avgpool_backward_opt = at::hpcc::get_hpcc_disable_avgpool_backward_opt();
+                  if (hpcc_likely(!get_hpcc_disable_avgpool_backward_opt) &&
+                      (sizeof(scalar_t)==2 || sizeof(scalar_t)==4) &&
+                      kH == dH && kW == dW && padH == 0 && padW == 0 && inputHeight % kH == 0 && inputWidth % kW == 0 &&
+                      (reinterpret_cast<uintptr_t>(gradInput_data) % 4 == 0) &&
+                      (reinterpret_cast<uintptr_t>(gradOutput_data) % 4 == 0)) {
+                    avgpool::launch_avg_pool2d_backward_out_cuda_frame_opt<64, scalar_t, accscalar_t, index_t>(
+                      count,
+                      gradOutput_data,
+                      nInputPlane,
+                      inputHeight, inputWidth,
+                      outputHeight, outputWidth,
+                      kH, kW,
+                      dH, dW,
+                      padH, padW,
+                      gradInput_data,
+                      divisor_override_value,
+                      count_include_pad, use_divisor);
+                  } else
+#endif
                   if (nonoverlap) {
                     avg_pool2d_backward_nonoverlap_frame<scalar_t, accscalar_t, index_t>
                       <<<num_blocks, num_threads, 0, at::cuda::getCurrentCUDAStream()>>>(

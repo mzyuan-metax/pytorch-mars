@@ -1896,6 +1896,12 @@
     CUDA: cudnn_convolution_transpose
   autogen: cudnn_convolution_transpose.out
 
+# NB: USE_HPCC conv bias fused
+- func: cudnn_convolution_bias_fused(Tensor self, Tensor weight, Tensor bias, int[] padding, int[] stride, int[] dilation, int groups, bool benchmark, bool deterministic, bool allow_tf32) -> Tensor
+  dispatch:
+    CUDA: cudnn_convolution_bias_fused
+  autogen: cudnn_convolution_bias_fused.out
+
 - func: _mps_convolution_transpose(Tensor self, Tensor weight, SymInt[] padding, SymInt[] output_padding, SymInt[] stride, SymInt[] dilation, SymInt groups) -> Tensor
   dispatch:
     MPS: _mps_convolution_transpose

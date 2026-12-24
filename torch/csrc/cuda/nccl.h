@@ -13,6 +13,8 @@
 #define HAS_NCCL_BF16_DATATYPE (NCCL_MAJOR >= 2)
 #elif defined(USE_ROCM)
 #define HAS_NCCL_BF16_DATATYPE 1
+#elif defined(USE_HPCC)
+#define HAS_NCCL_BF16_DATATYPE 1
 #else
 #define HAS_NCCL_BF16_DATATYPE 0
 #endif
@@ -187,6 +189,15 @@ TORCH_CUDA_CPP_API void all2all_single_equal_split(
     ncclComm_t comm,
     at::cuda::CUDAStream& stream);
 
+#ifdef USE_HPCC
+TORCH_CUDA_CPP_API void all2all_single_equal_split_sdma(
+    at::Tensor& input,
+    at::Tensor& output,
+    int size,
+    ncclComm_t comm,
+    at::cuda::CUDAStream& stream);
+#endif
+
 TORCH_CUDA_CPP_API void all2all_single_unequal_split(
     void* sendbuff,
     const size_t* sendcounts,
@@ -198,6 +209,21 @@ TORCH_CUDA_CPP_API void all2all_single_unequal_split(
     c10::ScalarType type,
     ncclComm_t comm,
     at::cuda::CUDAStream& stream);
+
+
+#ifdef USE_HPCC
+TORCH_CUDA_CPP_API void all2all_single_unequal_split_sdma(
+    void* sendbuff,
+    const size_t* sendcounts,
+    const size_t* senddispls,
+    void* recvbuff,
+    const size_t* recvcounts,
+    const size_t* recvdispls,
+    size_t size,
+    c10::ScalarType type,
+    ncclComm_t comm,
+    at::cuda::CUDAStream& stream);
+#endif
 
 TORCH_CUDA_CPP_API void all2all(
     std::vector<at::Tensor>& outputTensors,
@@ -216,4 +242,19 @@ TORCH_CUDA_CPP_API void recv(
     ncclComm_t comm,
     at::cuda::CUDAStream stream,
     int src);
+
+#ifdef USE_HPCC
+TORCH_CUDA_CPP_API void send_ext(
+    const at::Tensor& input,
+    ncclComm_t comm,
+    at::cuda::CUDAStream stream,
+    int dst);
+
+TORCH_CUDA_CPP_API void recv_ext(
+    at::Tensor& output,
+    ncclComm_t comm,
+    at::cuda::CUDAStream stream,
+    int src);
+#endif
+
 } // namespace torch::cuda::nccl

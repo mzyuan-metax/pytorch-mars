@@ -49,6 +49,11 @@ from typing_extensions import (
 )
 
 
+# USE_HPCC to solve http://jira.mars-tech.com/browse/MC3-5094
+if not os.getenv("KMP_INIT_AT_FORK", None):
+    os.environ["KMP_INIT_AT_FORK"] = "0"
+
+
 # Re-executing this file (retrying a failed import, or `reload`) would corrupt the C++ global state the first run set up.
 if getattr(sys, "_torch_import_started", False):
     raise ImportError(
@@ -1495,6 +1500,36 @@ except ImportError:
 # The torch._C submodule is already loaded via `from torch._C import *` above
 # Make an explicit reference to the _C submodule to appease linters
 from torch import _C as _C
+
+# USE_HPCC
+def _set_hpcc_opt_mode_enabled(enabled: builtins.bool) -> None:
+    _C._set_hpcc_opt_mode_enabled(enabled)
+
+
+def _get_hpcc_opt_mode_enabled() -> builtins.bool:
+    return _C._get_hpcc_opt_mode_enabled()
+
+
+class HpccOptModeEnabled:
+    """Context manager to temporarily enable or disable HpccOpt dispatch.
+
+    Example::
+
+        with HpccOptModeEnabled(enabled=False):
+            # This block runs without HpccOpt optimization
+            out = torch.nn.functional.silu(x)
+    """
+
+    def __init__(self, enabled: builtins.bool = True):
+        self.enabled = enabled
+        self.prev = None
+
+    def __enter__(self):
+        self.prev = _get_hpcc_opt_mode_enabled()
+        _set_hpcc_opt_mode_enabled(self.enabled)
+
+    def __exit__(self, *args):
+        _set_hpcc_opt_mode_enabled(self.prev)
 
 
 __name, __obj = "", None
@@ -3690,3 +3725,20 @@ _logging._init_logs()
 
 # Register all registered custom / override ops in torch/_native
 import torch._native
+
+# USE_HPCC
+#  default we call flash-attn api in python level, you can use below method to enable cpp level flash_attn.
+#  Please note python level always has higher priority, you also need to disable python api at same time.
+# >> export PYTORCH_ENABLE_FA_CPP_INTERFACE=1
+# >> export DISABLE_PYTORCH_USE_FLASHATTN=1
+
+disable_flash_attn = builtins.int(os.getenv("DISABLE_PYTORCH_USE_FLASHATTN", '0'))
+disable_amp_flash_attn = builtins.int(os.getenv("DISABLE_AMP_FLASHATTN", '0'))
+if not disable_flash_attn:
+    try:
+        import os
+        import flash_attn
+    except ImportError:
+        import warnings
+        warnings.warn(f"Could not find flash_attn package installed. Please try to install flash_attn whl pacakge using pip command and make sure it can be imported properly", stacklevel=2)
+        disable_flash_attn = True

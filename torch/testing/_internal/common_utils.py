@@ -97,6 +97,7 @@ from torch.utils._import_utils import _check_module_exists
 import torch.utils._pytree as pytree
 from torch.utils import cpp_extension
 from torch._utils import _is_privateuse1_backend_available
+from torch._utils_internal import USE_HPCC
 try:
     import pytest  # type: ignore[import-not-found]
     has_pytest = True
@@ -3333,6 +3334,9 @@ def to_gpu(obj, type_map=None):
         device_type = torch.accelerator.current_accelerator(check_available=True).type
         with torch.no_grad():
             res = obj.to(dtype=t, device=device_type, copy=True)
+            # USE_HPCC
+            if USE_HPCC:
+                res = res.contiguous()
             res.requires_grad = obj.requires_grad
         return res
     elif torch.is_storage(obj):

@@ -16,6 +16,10 @@
 #include <unordered_map>
 #include <unordered_set>
 
+#ifdef USE_HPCC
+C10_CUDA_API size_t getGranularitySize();
+#endif
+
 namespace c10::cuda::CUDACachingAllocator {
 
 enum class Expandable_Segments_Handle_Type : int {

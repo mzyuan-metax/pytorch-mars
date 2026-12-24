@@ -103,6 +103,7 @@ from .schemas import (
     ViewAndMutationMeta,
 )
 from .utils import resolve_compiled_graph_wrapper
+from torch._utils_internal import USE_HPCC # USE_HPCC
 
 
 _CanonicalSetMetadata = collections.namedtuple(
@@ -1093,7 +1094,7 @@ def _check_triton_cache_version() -> None:
     # the graph with the autograd engine.
     import triton
 
-    if triton.__version__ < "3.2.0":
+    if triton.__version__ < "3.2.0" and not USE_HPCC:
         raise BypassAOTAutogradCache("AOTAutogradCache requires triton 3.2.0")
 
 

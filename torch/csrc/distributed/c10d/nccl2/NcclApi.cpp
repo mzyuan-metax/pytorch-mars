@@ -240,7 +240,7 @@ ncclResult_t DefaultNcclApi::commGetUniqueId(
     ncclComm_t comm,
     ncclUniqueId* uniqueId) {
   std::lock_guard<std::mutex> lock(api_mutex_);
-#if NCCL_VERSION_CODE >= NCCL_VERSION(2, 29, 0)
+#if NCCL_VERSION_CODE >= NCCL_VERSION(2, 29, 0) && !defined(USE_HPCC)
   return ncclCommGetUniqueId(comm, uniqueId);
 #else
   std::ignore = std::tie(comm, uniqueId);
@@ -258,7 +258,7 @@ ncclResult_t DefaultNcclApi::commGrow(
     ncclComm_t* newcomm,
     ncclConfig_t* config) {
   std::lock_guard<std::mutex> lock(api_mutex_);
-#if NCCL_VERSION_CODE >= NCCL_VERSION(2, 29, 0)
+#if NCCL_VERSION_CODE >= NCCL_VERSION(2, 29, 0) && !defined(USE_HPCC)
   return ncclCommGrow(comm, nRanks, uniqueId, rank, newcomm, config);
 #else
   std::ignore = std::tie(comm, nRanks, uniqueId, rank, newcomm, config);
@@ -504,6 +504,15 @@ ncclResult_t DefaultNcclApi::allToAll(
     const MaterializedCollectiveConfig& config) {
   std::lock_guard<std::mutex> lock(api_mutex_);
 #if NCCL_VERSION_CODE >= NCCL_VERSION(2, 28, 0)
+#ifdef USE_HPCC
+  // hccl/cu-bridge exposes the capital-T ncclAllToAll spelling only, and
+  // hccl lacks the 2.31 ncclAllToAllConfig API, so config-carrying calls
+  // take the unsupported fallback below.
+  if (config.data != nullptr) {
+    return ncclInvalidUsage;
+  }
+  return ncclAllToAll(sendbuff, recvbuff, count, datatype, comm, stream);
+#else
 #ifdef NCCL2_HAS_COLL_CONFIG
   if (config.data != nullptr) {
     return ncclAlltoAllConfig(
@@ -521,6 +530,7 @@ ncclResult_t DefaultNcclApi::allToAll(
   }
 #endif
   return ncclAlltoAll(sendbuff, recvbuff, count, datatype, comm, stream);
+#endif
 #else
   std::ignore =
       std::tie(sendbuff, recvbuff, count, datatype, comm, stream, config);
@@ -540,7 +550,9 @@ ncclResult_t DefaultNcclApi::gather(
     cudaStream_t stream,
     const MaterializedCollectiveConfig& config) {
   std::lock_guard<std::mutex> lock(api_mutex_);
-#if NCCL_VERSION_CODE >= NCCL_VERSION(2, 28, 3)
+// hccl has no ncclGather/ncclGatherConfig; gate under USE_HPCC so callers
+// fall back to the portable send/recv path.
+#if NCCL_VERSION_CODE >= NCCL_VERSION(2, 28, 3) && !defined(USE_HPCC)
 #ifdef NCCL2_HAS_COLL_CONFIG
   if (config.data != nullptr) {
     return ncclGatherConfig(
@@ -654,7 +666,7 @@ ncclResult_t DefaultNcclApi::setEncryptionPsk(const char* psk) {
 
 ncclResult_t DefaultNcclApi::commSuspend(ncclComm_t comm, int flags) {
   std::lock_guard<std::mutex> lock(api_mutex_);
-#if NCCL_VERSION_CODE >= NCCL_VERSION(2, 29, 7)
+#if NCCL_VERSION_CODE >= NCCL_VERSION(2, 29, 7) && !defined(USE_HPCC)
   return ncclCommSuspend(comm, flags);
 #else
   std::ignore = std::tie(comm, flags);
@@ -666,7 +678,7 @@ ncclResult_t DefaultNcclApi::commSuspend(ncclComm_t comm, int flags) {
 
 ncclResult_t DefaultNcclApi::commResume(ncclComm_t comm) {
   std::lock_guard<std::mutex> lock(api_mutex_);
-#if NCCL_VERSION_CODE >= NCCL_VERSION(2, 29, 7)
+#if NCCL_VERSION_CODE >= NCCL_VERSION(2, 29, 7) && !defined(USE_HPCC)
   return ncclCommResume(comm);
 #else
   std::ignore = comm;
@@ -681,7 +693,7 @@ ncclResult_t DefaultNcclApi::commMemStats(
     int stat,
     uint64_t* value) {
   std::lock_guard<std::mutex> lock(api_mutex_);
-#if NCCL_VERSION_CODE >= NCCL_VERSION(2, 29, 7)
+#if NCCL_VERSION_CODE >= NCCL_VERSION(2, 29, 7) && !defined(USE_HPCC)
   return ncclCommMemStats(comm, static_cast<ncclCommMemStat_t>(stat), value);
 #else
   std::ignore = std::tie(comm, stat, value);
@@ -698,7 +710,7 @@ ncclResult_t DefaultNcclApi::commWindowRegister(
     ncclWindow_t* win,
     int winFlags) {
   std::lock_guard<std::mutex> lock(api_mutex_);
-#if NCCL_VERSION_CODE >= NCCL_VERSION(2, 29, 0)
+#if NCCL_VERSION_CODE >= NCCL_VERSION(2, 29, 0) && !defined(USE_HPCC)
   return ncclCommWindowRegister(comm, buffer, size, win, winFlags);
 #else
   std::ignore = std::tie(comm, buffer, size, win, winFlags);
@@ -712,7 +724,7 @@ ncclResult_t DefaultNcclApi::commWindowDeregister(
     ncclComm_t comm,
     ncclWindow_t win) {
   std::lock_guard<std::mutex> lock(api_mutex_);
-#if NCCL_VERSION_CODE >= NCCL_VERSION(2, 29, 0)
+#if NCCL_VERSION_CODE >= NCCL_VERSION(2, 29, 0) && !defined(USE_HPCC)
   return ncclCommWindowDeregister(comm, win);
 #else
   std::ignore = std::tie(comm, win);
@@ -727,7 +739,7 @@ ncclResult_t DefaultNcclApi::winGetUserPtr(
     ncclWindow_t win,
     void** outUserPtr) {
   std::lock_guard<std::mutex> lock(api_mutex_);
-#if NCCL_VERSION_CODE >= NCCL_VERSION(2, 29, 0)
+#if NCCL_VERSION_CODE >= NCCL_VERSION(2, 29, 0) && !defined(USE_HPCC)
   return ncclWinGetUserPtr(comm, win, outUserPtr);
 #else
   std::ignore = std::tie(comm, win, outUserPtr);
@@ -750,7 +762,7 @@ ncclResult_t DefaultNcclApi::putSignal(
     ncclComm_t comm,
     cudaStream_t stream) {
   std::lock_guard<std::mutex> lock(api_mutex_);
-#if NCCL_VERSION_CODE >= NCCL_VERSION(2, 29, 0)
+#if NCCL_VERSION_CODE >= NCCL_VERSION(2, 29, 0) && !defined(USE_HPCC)
   return ncclPutSignal(
       localbuff,
       count,
@@ -790,7 +802,7 @@ ncclResult_t DefaultNcclApi::signal(
     ncclComm_t comm,
     cudaStream_t stream) {
   std::lock_guard<std::mutex> lock(api_mutex_);
-#if NCCL_VERSION_CODE >= NCCL_VERSION(2, 29, 0)
+#if NCCL_VERSION_CODE >= NCCL_VERSION(2, 29, 0) && !defined(USE_HPCC)
   return ncclSignal(peer, sigIdx, ctx, flags, comm, stream);
 #else
   std::ignore = std::tie(peer, sigIdx, ctx, flags, comm, stream);
@@ -808,7 +820,9 @@ ncclResult_t DefaultNcclApi::waitSignal(
     ncclComm_t comm,
     cudaStream_t stream) {
   std::lock_guard<std::mutex> lock(api_mutex_);
-#if NCCL_VERSION_CODE >= NCCL_VERSION(2, 29, 0)
+#if NCCL_VERSION_CODE >= NCCL_VERSION(2, 29, 0) && !defined(USE_HPCC)
+  // hccl claims NCCL 2.30 but lacks the 2.29 ncclWaitSignalDesc_t API; use
+  // the graceful unsupported fallback below.
   ncclWaitSignalDesc_t desc;
   desc.opCnt = opCnt;
   desc.peer = peer;

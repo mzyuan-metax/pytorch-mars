@@ -294,7 +294,8 @@ void ProcessGroupNCCL::init(at::Device device) {
 
 ncclConfig_t ProcessGroupNCCL::commConfig() {
   ncclConfig_t config = options_c10d_->config;
-#if NCCL_VERSION_CODE >= NCCL_VERSION(2, 27, 0)
+// hcclConfig_v21400 lacks the 2.27+ commName field; gate under USE_HPCC.
+#if !defined(USE_HPCC) && NCCL_VERSION_CODE >= NCCL_VERSION(2, 27, 0)
   if (config.commName != nullptr) {
     return config;
   }
@@ -428,7 +429,8 @@ c10::intrusive_ptr<::c10d::Backend> ProcessGroupNCCL::split(
   ncclConfig_t config =
       newRank == -1 ? ncclOpts->config : cloneNcclConfig(ncclOpts->config);
   [[maybe_unused]] bool defaultName = false;
-#if NCCL_VERSION_CODE >= NCCL_VERSION(2, 27, 0)
+// hcclConfig_v21400 lacks the 2.27+ commName field; gate under USE_HPCC.
+#if !defined(USE_HPCC) && NCCL_VERSION_CODE >= NCCL_VERSION(2, 27, 0)
   if (newRank != -1 && config.commName == nullptr) {
     // NCCL keeps the pointer for the child comm's lifetime, so leak it as the
     // NCCLConfig pybind setter does.
@@ -471,7 +473,7 @@ c10::intrusive_ptr<::c10d::Backend> ProcessGroupNCCL::split(
   auto childOpts = Options::create(ncclOpts->is_high_priority_stream);
   childOpts->timeout = ncclOpts->timeout;
   childOpts->config = config;
-#if NCCL_VERSION_CODE >= NCCL_VERSION(2, 27, 0)
+#if !defined(USE_HPCC) && NCCL_VERSION_CODE >= NCCL_VERSION(2, 27, 0)
   if (defaultName) {
     // Keep the default out of the child's Options: splitGroup and shrink clone
     // them, and a grandchild must compute its own name, not inherit this one.
@@ -2010,7 +2012,9 @@ c10::intrusive_ptr<WorkNCCL> ProcessGroupNCCL::gatherImpl(
   // Record start event before NCCL operations
   work->recordStart("gather", input_tensor);
 
-#if NCCL_VERSION_CODE >= NCCL_VERSION(2, 28, 3)
+// hccl has no ncclGather; gate under USE_HPCC so the portable send/recv
+// path below serves gather there.
+#if !defined(USE_HPCC) && NCCL_VERSION_CODE >= NCCL_VERSION(2, 28, 3)
   if (contiguous_output) {
     void* recvbuff =
         rank_ == root ? output_tensor_list.front().data_ptr() : nullptr;

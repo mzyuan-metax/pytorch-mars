@@ -133,7 +133,8 @@ void populateNcclConfigFromHints(
       TC_LOG(INFO) << "[comm=" << name
                    << "] Setting config.splitShare=" << config.splitShare;
     }
-#if NCCL_VERSION_CODE >= NCCL_VERSION(2, 27, 0)
+// hcclConfig_v21400 lacks the 2.27+ config fields; gate under USE_HPCC.
+#if !defined(USE_HPCC) && NCCL_VERSION_CODE >= NCCL_VERSION(2, 27, 0)
     else if (key == "trafficClass" || key == "traffic_class") {
       config.trafficClass = std::stoi(val);
       TC_LOG(INFO) << "[comm=" << name
@@ -162,7 +163,7 @@ void populateNcclConfigFromHints(
                    << "] Setting config.nvlsCTAs=" << config.nvlsCTAs;
     }
 #endif
-#if NCCL_VERSION_CODE >= NCCL_VERSION(2, 28, 0)
+#if !defined(USE_HPCC) && NCCL_VERSION_CODE >= NCCL_VERSION(2, 28, 0)
     else if (key == "nChannelsPerNetPeer" || key == "n_channels_per_net_peer") {
       config.nChannelsPerNetPeer = std::stoi(val);
       TC_LOG(INFO) << "[comm=" << name

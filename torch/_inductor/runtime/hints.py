@@ -9,6 +9,8 @@ from enum import auto, Enum
 import torch
 from torch.utils._triton import has_triton_package
 
+from torch._utils_internal import USE_HPCC
+
 
 # The python wrapper global mapping a module-level kernel's name to the config it
 # launches with (written by _KernelConfigs in codegen/wrapper.py, read by
@@ -199,6 +201,7 @@ else:
         defaults=[(), (), ()],
     )
 
+_NUM_THREADS_PER_WARP = 32 if not USE_HPCC else 64
 
 class HeuristicType(Enum):
     PERSISTENT_REDUCTION = auto()
@@ -255,7 +258,8 @@ class DeviceProperties(typing.NamedTuple):
 
         if torch.version.hip and device_type == "cuda":
             device_type = "hip"
-
+        if USE_HPCC:
+            device_type = "hpcc"
         device_interface = get_interface_for_device(device)
         props = device_interface.get_device_properties(device)
         multi_processor_count = device_interface.get_multi_processor_count(device)

@@ -13,6 +13,11 @@
 #include <ATen/cuda/NumericLimits.cuh>
 #include <ATen/cuda/detail/IndexUtils.cuh>
 #include <ATen/cuda/detail/TensorInfo.cuh>
+#ifdef USE_HPCC
+#include <ATen/native/cuda/hpcc_kernels/DilatedMaxPool2d.cuh>
+#else
+static_assert(0);
+#endif
 
 #ifndef AT_PER_OPERATOR_HEADERS
 #include <ATen/NativeFunctions.h>
@@ -552,6 +557,23 @@ const Tensor& indices) {
                   block_z * BLOCK_STRIDE_FWD));
           const dim3 grid(grid_x, grid_y, grid_z);
 
+#ifdef USE_HPCC
+          if (nInputPlane <= 512 && (!at::hpcc::get_hpcc_disable_max_pool_nhwc_opt())) {
+            dim3 grid_(outputWidth, outputHeight, output.size(0));
+            dim3 block_(nInputPlane);
+            max_pool_forward_nhwc_opt<scalar_t, scalar_t>
+            <<<grid_, block_, 0, at::cuda::getCurrentCUDAStream()>>>(
+                input_data, nbatch,
+                    nInputPlane, inputHeight, inputWidth, outputHeight, outputWidth,
+                    kH, kW, dH, dW, padH, padW, dilationH, dilationW,
+                    in_stride_n, in_stride_c,
+                    in_stride_h, in_stride_w,
+                    kernel_stride_C, kernel_size_C,
+                    output_data, indices_data);
+          } else {
+#else
+          static_assert(0);
+#endif
           size_t shmem_size;
           size_t mask_elems = static_cast<size_t>(kernel_size_C) * block_x * block_y * block_z;
 
@@ -587,6 +609,11 @@ const Tensor& indices) {
                 kernel_stride_C, kernel_size_C,
                 output_data, indices_data);
           }
+#ifdef USE_HPCC
+          }
+#else
+static_assert(0);
+#endif
           C10_CUDA_KERNEL_LAUNCH_CHECK();
           break;
         }
@@ -744,6 +771,24 @@ const Tensor& gradInput) {
           // The backward kernel is launched on input instead output.
           // If it is launched on output layer, atomic_add would not provide much benefit on FP16.
           // Please check comments at https://github.com/pytorch/pytorch/pull/34519.
+#ifdef USE_HPCC
+          if (nInputPlane <= 512 && (!at::hpcc::get_hpcc_disable_max_pool_nhwc_opt())) {
+            dim3 grid_(inputWidth, inputHeight, gradInput.size(0));
+            dim3 block_(nInputPlane);
+            max_pool_backward_nhwc_opt<scalar_t, accscalar_t>
+            <<<grid_, block_, 0, at::cuda::getCurrentCUDAStream()>>>(
+                    gradOutput_data,
+                    indices_data,
+                    nbatch,
+                    nInputPlane, inputHeight, inputWidth, outputHeight, outputWidth,
+                    kH, kW, dH, dW, padH, padW, dilationH, dilationW,
+                    out_stride_c, out_stride_h, out_stride_w,
+                    kernel_stride_C, kernel_size_C,
+                    gradInput_data);
+          } else {
+#else
+static_assert(0);
+#endif
           max_pool_backward_nhwc<scalar_t, accscalar_t>
           <<<grid, block, shmem_size, at::cuda::getCurrentCUDAStream()>>>(
                   gradOutput_data,
@@ -754,6 +799,11 @@ const Tensor& gradInput) {
                   out_stride_c, out_stride_h, out_stride_w,
                   kernel_stride_C, kernel_size_C,
                   gradInput_data);
+#ifdef USE_HPCC
+          }
+#else
+static_assert(0);
+#endif
           C10_CUDA_KERNEL_LAUNCH_CHECK();
           break;
         }

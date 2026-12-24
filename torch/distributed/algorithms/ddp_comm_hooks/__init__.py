@@ -21,7 +21,7 @@ from . import (
 )
 
 
-__all__ = ["DDPCommHookType", "register_ddp_comm_hook"]
+__all__ = ["DDPUommHookType", "register_ddp_comm_hook"]
 
 
 def _ddp_comm_hook_wrapper(comm_hook, model, state):
@@ -49,14 +49,14 @@ def _powerSGD_comm_hook_wrapper(
     model.register_comm_hook(powerSGD_state, comm_hook)
 
 
-class DDPCommHookType(Enum):
+class DDPUommHookType(Enum):
     """
     Enumerate ``ddp_comm_hooks`` and ``ddp_comm_hook_wrapper`` communication hook types.
 
-    DDPCommHookType enumerates the hooks of ``torch.distributed.algorithms.ddp_comm_hooks``
+    DDPUommHookType enumerates the hooks of ``torch.distributed.algorithms.ddp_comm_hooks``
     as names and ``ddp_comm_hook_wrapper`` partials with hook specified. As an example,
     you can register allreduce hook by
-    ``DDPCommHookType.ALLREDUCE.value(model=model, state=process_group)``.
+    ``DDPUommHookType.ALLREDUCE.value(model=model, state=process_group)``.
     """
 
     ALLREDUCE = _enum_member(
@@ -117,18 +117,18 @@ class DDPCommHookType(Enum):
     )
 
 
-def register_ddp_comm_hook(comm_hook_type: DDPCommHookType, model, state=None):
+def register_ddp_comm_hook(comm_hook_type: DDPUommHookType, model, state=None):
     """
     Register ``ddp_comm_hooks`` to DDP model.
 
     Registers the hooks of ``torch.distributed.algorithms.ddp_comm_hooks``
     to the DDP model. User can specify the type of hook as an enum
-    ``DDPCommHookType`` type using ``comm_hook_type`` input. State input will
+    ``DDPUommHookType`` type using ``comm_hook_type`` input. State input will
     be passed to the model.
     Uses Python comm hook implementations.
 
     Example::
         >>> # xdoctest: +SKIP
-        >>> register_ddp_comm_hook(DDPCommHookType.FP16_COMPRESS, model, state)
+        >>> register_ddp_comm_hook(DDPUommHookType.FP16_COMPRESS, model, state)
     """
     comm_hook_type.value(model=model, state=state)

@@ -27,6 +27,10 @@ foreach(test_src ${AOTI_ABI_CHECK_VEC_TEST_SRCS})
     # Define CPU_CAPABILITY and CPU_CAPABILITY_XXX macros for conditional compilation
     target_compile_definitions(${test_name}_${CPU_CAPABILITY} PRIVATE CPU_CAPABILITY=${CPU_CAPABILITY} CPU_CAPABILITY_${CPU_CAPABILITY})
     target_compile_options(${test_name}_${CPU_CAPABILITY} PRIVATE ${FLAGS})
+    if(USE_HPCC)
+      target_compile_definitions(${test_name}_${CPU_CAPABILITY} PRIVATE USE_HPCC)
+      target_compile_definitions(${test_name}_${CPU_CAPABILITY} PRIVATE NV_ARCH_A100)
+    endif()
     if(test_name STREQUAL "vec_test_all_types")
       if(NOT MSVC)
         # Keep the scalar reference and inlined vector operations uncontracted.
@@ -138,6 +142,11 @@ endif()
 
 # TODO temporary until we can delete the old gtest polyfills.
 target_compile_definitions(test_aoti_abi_check PRIVATE USE_GTEST)
+
+if(USE_HPCC)
+  target_compile_definitions(test_aoti_abi_check PRIVATE USE_HPCC)
+  target_compile_definitions(test_aoti_abi_check PRIVATE NV_ARCH_A100)
+endif()
 
 # WARNING: DO NOT LINK torch!!!
 # The purpose is to check if the used aten/c10 headers are written in a header-only way

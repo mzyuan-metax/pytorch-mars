@@ -219,7 +219,10 @@ class TimmRunner(BenchmarkRunner):
 
     @download_retry_decorator
     def _download_model(self, model_name):
-        kwargs = dict(in_chans=3, scriptable=False, num_classes=None, pretrained=True)
+        # USE_HPCC: close download pretrain model from network
+        kwargs = dict(
+            in_chans=3, scriptable=False, num_classes=None, pretrained=False
+        )
         try:
             model = create_model(
                 model_name,

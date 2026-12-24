@@ -648,9 +648,9 @@ def set_partitioner_tag_must_be_in_forward() -> AbstractContextManager[None]:
 
 @dataclass
 class MutationCounters:
-    mc_data: int
-    mc_storage: int
-    mc_inductor_storage_resized: int
+    hc_data: int
+    hc_storage: int
+    hc_inductor_storage_resized: int
 
 
 T = TypeVar("T")
@@ -751,7 +751,7 @@ def apply_in_graph_mutations(
     # (3) We mutate inp *before* the set_() call.
     #     This case is *not* currently handled.
     if input_info.mutates_storage_metadata:
-        if mcs is None or mcs.mc_storage > applied_mcs.mc_storage:  # type: ignore[union-attr]
+        if mcs is None or mcs.hc_storage > applied_mcs.hc_storage:  # type: ignore[union-attr]
             with torch.no_grad():
                 if input_info.mutation_is_shallow_copy_data:
                     torch.ops.aten.shallow_copy_data_(inpt_old, inpt_new)
@@ -769,7 +769,7 @@ def apply_in_graph_mutations(
     if input_info.mutation_inductor_storage_resize:
         if (
             mcs is None
-            or mcs.mc_inductor_storage_resized > applied_mcs.mc_inductor_storage_resized  # type: ignore[union-attr]
+            or mcs.hc_inductor_storage_resized > applied_mcs.hc_inductor_storage_resized  # type: ignore[union-attr]
         ):
             # resizing is not supported on subclasses (we error earlier if this happens)
             from torch._subclasses.functional_tensor import FunctionalTensor
@@ -812,7 +812,7 @@ def apply_in_graph_mutations(
     if not input_info.mutates_data:
         return
 
-    if mcs is not None and mcs.mc_data <= applied_mcs.mc_data:  # type: ignore[union-attr]
+    if mcs is not None and mcs.hc_data <= applied_mcs.hc_data:  # type: ignore[union-attr]
         return
 
     if input_info.mutations_hidden_from_autograd:

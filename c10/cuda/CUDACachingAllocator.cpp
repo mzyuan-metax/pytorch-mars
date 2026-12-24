@@ -86,6 +86,13 @@ C10_DEFINE_REGISTRY(FreeCudaMemoryCallbacksRegistry, FreeMemoryCallback)
 namespace cuda::CUDACachingAllocator {
 
 using namespace c10::CachingAllocator;
+#ifdef USE_HPCC
+bool get_hpcc_graph_mem_policy_default() {
+  static char const* temp = std::getenv("PYTORCH_GRAPH_MEM_POLICY_DEFAULT");
+  return temp != nullptr;
+}
+#endif // USE_HPCC
+
 using namespace c10::CachingDeviceAllocator;
 
 namespace {
@@ -1489,7 +1496,8 @@ using c10::RingBuffer;
 } // namespace Native
 
 static std::string reportProcessMemoryInfo(const cudaDeviceProp& prop) {
-#ifdef PYTORCH_C10_DRIVER_API_SUPPORTED
+// #ifdef PYTORCH_C10_DRIVER_API_SUPPORTED
+#if defined(PYTORCH_C10_DRIVER_API_SUPPORTED) && !defined(USE_HPCC) // TODO(): USE_HPCC
   void* nvml_handle = DriverAPI::get_nvml_handle();
   if (!nvml_handle) {
     return "";
@@ -6290,6 +6298,20 @@ size_t markCaptureEnd(c10::DeviceIndex device, CaptureId_t capture_id) {
 } // namespace cuda::CUDAGraphMemory
 
 namespace cuda::CUDACachingAllocator {
+
+// USE_HPCC
+#ifdef USE_HPCC
+// The reduce_async_memcpy_src_size is set to 256 for reduce.
+constexpr int small_memcpy_size = 256;
+constexpr int reduceAsyncMemcpySrc[small_memcpy_size] = {0};
+int getSmallMemcpyByteSize() {
+  return small_memcpy_size * sizeof(int);
+}
+
+const int* getReduceAsyncMemcpySrc() {
+  return reduceAsyncMemcpySrc;
+}
+#endif
 
 namespace CudaMallocAsync {
 // If this is put in its own header file, it gets incorrectly renamed in HIPify.

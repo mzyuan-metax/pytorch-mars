@@ -11,6 +11,23 @@
 #endif
 
 #include <bit>
+#ifdef USE_HPCC
+#include <cuda_runtime_api.h>
+
+size_t getGranularitySize() {
+    static size_t granularity = -1;
+    if(granularity == -1) {
+        int current_device;
+        C10_CUDA_DRIVER_CHECK(cuCtxGetDevice(&current_device));
+        CUmemAllocationProp prop = {};
+        prop.type = CU_MEM_ALLOCATION_TYPE_PINNED;
+        prop.location.type = CU_MEM_LOCATION_TYPE_DEVICE;
+        prop.location.id = current_device;
+        C10_CUDA_DRIVER_CHECK(cuMemGetAllocationGranularity(&granularity, &prop, CU_MEM_ALLOC_GRANULARITY_MINIMUM));
+    }
+    return granularity;
+}
+#endif
 
 namespace c10::cuda::CUDACachingAllocator {
 
@@ -81,6 +98,17 @@ Value reserveSetting(const ExpandableSegmentReserveSpec& spec) {
 bool CUDAAllocatorConfig::expandable_segments() {
   bool enabled = c10::CachingAllocator::AcceleratorAllocatorConfig::
       use_expandable_segments();
+#ifdef USE_HPCC
+  if (enabled) {
+    auto granulariy = getGranularitySize();
+    if (granulariy != 2 * 1024 * 1024) {
+      enabled = false;
+      TORCH_WARN(
+          "Expandable_segments option is ignored since it's not supported "
+          "when vram pagesize is not 2M.");
+    }
+  }
+#endif
 #if !defined(PYTORCH_C10_DRIVER_API_SUPPORTED) && \
     (!defined(USE_ROCM) || (ROCM_VERSION < 70000))
   if (enabled) {

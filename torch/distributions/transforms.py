@@ -894,7 +894,7 @@ class CorrCholeskyTransform(Transform):
 
     def _inverse(self, y):
         # inverse stick-breaking
-        # See: https://mc-stan.org/docs/2_18/reference-manual/cholesky-factors-of-correlation-matrices-1.html
+        # See: https://hc-stan.org/docs/2_18/reference-manual/cholesky-factors-of-correlation-matrices-1.html
         y_cumsum = 1 - torch.cumsum(y * y, dim=-1)
         y_cumsum_shifted = pad(y_cumsum[..., :-1], [1, 0], value=1)
         y_vec = tril_matrix_to_vec(y, diag=-1)
@@ -909,7 +909,7 @@ class CorrCholeskyTransform(Transform):
         # Jacobian is not well-defined. We return `log_abs_det_jacobian` of `x` and the
         # flattened lower triangular part of `y`.
 
-        # See: https://mc-stan.org/docs/2_18/reference-manual/cholesky-factors-of-correlation-matrices-1.html
+        # See: https://hc-stan.org/docs/2_18/reference-manual/cholesky-factors-of-correlation-matrices-1.html
         y1m_cumsum = 1 - (y * y).cumsum(dim=-1)
         # by taking diagonal=-2, we don't need to shift z_cumprod to the right
         # also works for 2 x 2 matrix

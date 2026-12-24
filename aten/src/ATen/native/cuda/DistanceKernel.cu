@@ -20,6 +20,10 @@
 
 #include <c10/macros/Macros.h>
 
+#ifdef USE_HPCC
+#include <ATen/native/cuda/hpcc_kernels/DistanceKernel_opt.cuh>
+#endif
+
 namespace at::native {
 
 namespace {
@@ -108,6 +112,43 @@ struct DistReduceOp {
     }
 };
 
+#ifdef USE_HPCC
+template <typename scalar_t, typename F>
+__global__ static void pdist_kernel_cuda_impl(
+  scalar_t * result,
+  const scalar_t * self,
+  const int64_t n,
+  const int64_t m,
+  const scalar_t p,
+  const double n2,
+  const double n2_squared_minus_1,
+  const int64_t numel) {
+  const int stride = blockDim.x;
+
+  for(int64_t k = blockIdx.x; k < numel; k += gridDim.x) {
+    // The -1 accounts for floating point truncation issues
+    int64_t i = static_cast<int64_t>((n2 - device_sqrt<double>(n2_squared_minus_1 - 2 * k)));
+    int64_t j = k - n * i + i * (i + 1) / 2 + i + 1;
+
+    const scalar_t * const start = self + i * m;
+    const scalar_t * const end = start + m;
+    const scalar_t * a = start + threadIdx.x;
+    const scalar_t * b = self + j * m + threadIdx.x;
+    scalar_t agg = 0.0;
+    for (; a < end; a += stride, b += stride) {
+      F::inc(agg, std::abs(*a - *b), p);
+    }
+
+    __shared__ scalar_t agg_smem[kCUDANumThreads];
+    scalar_t agg_init{0.0};
+    agg = cuda_utils::BlockReduce(agg, DistReduceOp<scalar_t, F>{}, agg_init, agg_smem);
+    if (threadIdx.x == 0) {
+      result[k] = F::finish(agg, p);
+    }
+  }
+}
+#else
+
 template <typename scalar_t, typename F>
 __global__ static void pdist_kernel_cuda_impl(scalar_t * result, const scalar_t * self,
     const int64_t n, const int64_t m, const scalar_t p,
@@ -139,6 +180,8 @@ __global__ static void pdist_kernel_cuda_impl(scalar_t * result, const scalar_t 
     }
   }
 }
+#endif
+
 
 template <typename scalar_t, typename F>
 __global__ static void cdist_backward_kernel_cuda_impl(scalar_t * buffer, const scalar_t * grad, const scalar_t * x1, const scalar_t * x2, const scalar_t * dist,
@@ -246,6 +289,13 @@ void cdist_kernel_impl(Tensor& result, const Tensor& x1, const Tensor& x2, doubl
   const int64_t total = result.numel();
   const dim3 grid = dist_grid(total);
   const dim3 block(kCUDANumThreads);
+
+#ifdef USE_HPCC
+  bool is_opt = distance::is_opt_cdist_forward_wave(
+                  result, x1, x2, p,
+                  r1, r2, m, l1_size, l2_size, r_size);
+  if(is_opt) return;
+#endif
 
   AT_DISPATCH_FLOATING_TYPES(x1.scalar_type(), "cdist_cuda", [&] {
     auto impl_fptr = cdist_kernel_cuda_impl<scalar_t, dists<scalar_t>::p>;

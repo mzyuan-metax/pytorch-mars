@@ -835,12 +835,33 @@ Tensor view_nested(const Tensor& self, IntArrayRef proposed_shape) {
   const Tensor& sizemat = self_ptr->get_nested_sizes();
   auto [viewable, sizemat_reshaped, stridemat_reshaped] = NestedTensor_compute_size_stride(
       sizes, strides, proposed_shape, sizemat.options());
+#ifdef USE_HPCC
+  auto default_nchw = at::hpcc::get_hpcc_default_nchw_memory_format();
+  if (default_nchw) {
+#endif
   TORCH_CHECK(
       viewable,
       "view size is not compatible with input tensor's size and stride "
       "(at least one dimension spans across two contiguous subspaces). "
       "Use .reshape(...) instead.");
   return create_nested_view_tensor(self, sizemat_reshaped, stridemat_reshaped, self_ptr->get_storage_offsets().clone());
+
+#ifdef USE_HPCC
+  } else {
+    if (viewable) {
+      return create_nested_view_tensor(self, sizemat_reshaped, stridemat_reshaped, self_ptr->get_storage_offsets().clone());
+    } else {
+      static c10::once_flag once;
+      c10::call_once(once, [] {
+        printf("WARNING: view size is not compatible with input tensor's size and stride "
+        "(hcPyTorch replaces such .view() with .contiguous().view() instead of raising an error; "
+        "this used to be a workaround for the NHWC-on-H2D default, which has been removed)  "
+        " If strict upstream PyTorch behavior is needed, use 'export PYTORCH_DEFAULT_NCHW=1'.\n");
+      });
+      return view_nested(self.contiguous(), proposed_shape);
+    }
+  }
+#endif  // USE_HPCC
 }
   /**
    * Create a buffer tensor that is a view of self

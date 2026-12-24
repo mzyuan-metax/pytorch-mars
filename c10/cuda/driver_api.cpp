@@ -15,6 +15,30 @@ namespace c10::cuda {
 
 namespace {
 
+#ifdef USE_HPCC
+DriverAPI create_driver_api() {
+  void* handle_0 = dlopen("libruntime_cu.so", RTLD_LAZY | RTLD_NOLOAD);
+  TORCH_CHECK(handle_0, "Can't open libruntime_cu.so: ", dlerror());
+  void* handle_1 = DriverAPI::get_nvml_handle();
+  DriverAPI r{};
+
+#define LOOKUP_LIBCUDA_ENTRY(name, name1)                       \
+  r.name##_ = ((decltype(&name1))dlsym(handle_0, #name1)); \
+  TORCH_INTERNAL_ASSERT(r.name##_, "Can't find ", #name, ": ", dlerror())
+  C10_LIBCUDA_DRIVER_API_REQUIRED(LOOKUP_LIBCUDA_ENTRY)
+#undef LOOKUP_LIBCUDA_ENTRY
+
+  if (handle_1) {
+#define LOOKUP_NVML_ENTRY(name, name1)                          \
+  r.name##_ = ((decltype(&name1))dlsym(handle_1, #name1)); \
+  TORCH_INTERNAL_ASSERT(r.name##_, "Can't find ", #name, ": ", dlerror())
+    C10_NVML_DRIVER_API(LOOKUP_NVML_ENTRY)
+#undef LOOKUP_NVML_ENTRY
+  }
+  return r;
+}
+
+#else
 #ifdef _WIN32
 void* nvml_dlopen(const char* name) {
   return LoadLibraryA(name);
@@ -80,6 +104,13 @@ DriverAPI create_driver_api() {
 }
 
 void* get_symbol(const char* name, int version) {
+#ifdef USE_HPCC
+  void* out = nullptr;
+  if (auto st = cudaGetDriverEntryPoint(name, &out, cudaEnableDefault);
+      st == cudaSuccess && out) {
+    return out;
+  }
+#else
   void* out = nullptr;
   cudaDriverEntryPointQueryResult qres{};
 
@@ -100,23 +131,32 @@ void* get_symbol(const char* name, int version) {
     return out;
   }
 #endif
-
+#endif // USE_HPCC
   // If the symbol cannot be resolved, report and return nullptr;
   // the caller is responsible for checking the pointer.
   LOG(INFO) << "Failed to resolve symbol " << name;
   return nullptr;
 }
 
+#endif //USE_HPCC
+
 } // namespace
 
-void* DriverAPI::get_nvml_handle() {
-#ifdef _WIN32
-  static void* nvml_handle = nvml_dlopen("nvml.dll");
+#ifdef USE_HPCC
+  void* DriverAPI::get_nvml_handle() {
+    static void* nvml_hanle = dlopen("libhtsml.so", RTLD_LAZY);
+    return nvml_hanle;
+  }
 #else
-  static void* nvml_handle = nvml_dlopen("libnvidia-ml.so.1");
+  void* DriverAPI::get_nvml_handle() {
+#ifdef _WIN32
+    static void* nvml_handle = nvml_dlopen("nvml.dll");
+#else
+    static void* nvml_handle = nvml_dlopen("libnvidia-ml.so.1");
 #endif
-  return nvml_handle;
-}
+    return nvml_handle;
+  }
+#endif
 
 C10_EXPORT DriverAPI* DriverAPI::get() {
   static DriverAPI singleton = create_driver_api();

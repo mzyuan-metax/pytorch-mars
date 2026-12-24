@@ -13,6 +13,7 @@
 #include <c10/util/flat_hash_map.h>
 
 #include <cstddef>
+#include <cstdlib>
 #include <optional>
 
 namespace at::cuda {
@@ -144,6 +145,15 @@ template <>
 std::function<bool(cudaStream_t)> CUDAGraph::create_allocate_filter<cudaStream_t>() const {
   return [this](cudaStream_t stream) {
     auto capture_id_opt = c10::cuda::captureIdMayInitCtx(stream);
+#ifdef USE_HPCC
+    // hpcc/cu-bridge: capture-id equality is not reliable across the bridge;
+    // when PYTORCH_DISABLE_CUDAGRAPH_CAPTURE_ID_CHECK is set, accept any
+    // actively-capturing stream instead of requiring an id match.
+    if (capture_id_opt.has_value() &&
+        std::getenv("PYTORCH_DISABLE_CUDAGRAPH_CAPTURE_ID_CHECK") != nullptr) {
+      return true;
+    }
+#endif
     return capture_id_opt.has_value() && capture_id_opt.value() == capture_id_;
   };
 }

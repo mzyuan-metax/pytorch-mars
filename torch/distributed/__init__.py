@@ -188,6 +188,7 @@ if is_available():
     from .distributed_c10d import *  # noqa: F403
     from .distributed_c10d import (
         _all_gather_base,
+        _all_gather_base_sdma,
         _coalescing_manager,
         _CoalescingManager,
         _create_process_group_wrapper,

@@ -20,6 +20,10 @@
 
 #include <c10/core/Scalar.h>
 
+#ifdef USE_HPCC
+  #include <ATen/native/cuda/hpcc_kernels/LoopsUtils.h>
+#endif
+
 namespace at::native {
 
 static constexpr int launch_bound2 = 4;
@@ -54,8 +58,17 @@ static void launch_kernel(const int64_t N, const func_t& f) {
   C10_CUDA_KERNEL_LAUNCH_CHECK();
 }
 
+#ifdef USE_HPCC
+#include <ATen/native/cuda/hpcc_kernels/IndexKernelHpcc.cuh>
+#endif
+
 template <typename func_t>
 void gpu_index_kernel(TensorIteratorBase& iter, const IntArrayRef index_size, const IntArrayRef index_stride, const func_t& f, const bool is_gather_like) {
+
+#ifdef USE_HPCC
+  using traits = function_traits<func_t>;
+  constexpr int narity = traits::arity;
+#endif
   const auto num_indices = index_size.size();
   AT_ASSERT(num_indices == index_stride.size());
   AT_ASSERT(static_cast<int64_t>(num_indices) == iter.ntensors() - 2);
@@ -119,6 +132,119 @@ void gpu_index_kernel(TensorIteratorBase& iter, const IntArrayRef index_size, co
 
 
   auto offset_calc = make_offset_calculator<3>(iter);
+
+#ifdef USE_HPCC
+   if (num_indices == 2 && iter.ndim() == 1) {
+    get_elementwise_info<3>(1, 2, offset_calc, "p_e_launch_legacy_index_kernel_hpcc_2_1", f);
+    launch_kernel_index_2_1<launch_size_nd, launch_bound2>(
+      iter.numel(),
+      out_ptr, in_ptr,
+      sizes[0], sizes[1], strides[0], strides[1], index_ptrs[0], index_ptrs[1],
+      offset_calc.sizes_[0].divisor,
+      offset_calc.strides_[0][0], offset_calc.strides_[0][1], offset_calc.strides_[0][2],
+      f
+    );
+  } else if (num_indices == 2 && iter.ndim() == 2) {
+    get_elementwise_info<3>(2, 2, offset_calc, "p_e_launch_legacy_index_kernel_hpcc_2_2", f);
+    launch_kernel_index_2_2<launch_size_nd, launch_bound2>(
+      iter.numel(),
+      out_ptr, in_ptr,
+      sizes[0], sizes[1], strides[0], strides[1], index_ptrs[0], index_ptrs[1],
+      offset_calc.sizes_[0].divisor,
+      offset_calc.sizes_[1].divisor,
+      offset_calc.strides_[0][0], offset_calc.strides_[0][1], offset_calc.strides_[0][2],
+      offset_calc.strides_[1][0], offset_calc.strides_[1][1], offset_calc.strides_[1][2],
+      f
+    );
+  } else if (num_indices == 2 && iter.ndim() == 3) {
+    get_elementwise_info<3>(3, 2, offset_calc, "p_e_launch_legacy_index_kernel_hpcc_2_3", f);
+    launch_kernel_index_2_3<launch_size_nd, launch_bound2>(
+      iter.numel(),
+      out_ptr, in_ptr,
+      sizes[0], sizes[1], strides[0], strides[1], index_ptrs[0], index_ptrs[1],
+      offset_calc.sizes_[0].divisor,
+      offset_calc.sizes_[1].divisor,
+      offset_calc.sizes_[2].divisor,
+      offset_calc.strides_[0][0], offset_calc.strides_[0][1], offset_calc.strides_[0][2],
+      offset_calc.strides_[1][0], offset_calc.strides_[1][1], offset_calc.strides_[1][2],
+      offset_calc.strides_[2][0], offset_calc.strides_[2][1], offset_calc.strides_[2][2],
+      f
+    );
+  } else if (num_indices == 1 && iter.ndim() == 1) {
+    get_elementwise_info<3>(1, 2, offset_calc, "p_e_launch_legacy_index_kernel_hpcc_1_1", f);
+    launch_kernel_index_1_1<launch_size_nd, launch_bound2>(
+      iter.numel(),
+      out_ptr, in_ptr,
+      sizes[0], strides[0], index_ptrs[0],
+      offset_calc.sizes_[0].divisor,
+      offset_calc.strides_[0][0], offset_calc.strides_[0][1], offset_calc.strides_[0][2],
+      f
+    );
+  } else if (num_indices == 1 && iter.ndim() == 2) {
+    get_elementwise_info<3>(2, 2, offset_calc, "p_e_launch_legacy_index_kernel_hpcc_1_2", f);
+    launch_kernel_index_1_2<launch_size_nd, launch_bound2>(
+      iter.numel(),
+      out_ptr, in_ptr,
+      sizes[0], strides[0], index_ptrs[0],
+      offset_calc.sizes_[0].divisor,
+      offset_calc.sizes_[1].divisor,
+      offset_calc.strides_[0][0], offset_calc.strides_[0][1], offset_calc.strides_[0][2],
+      offset_calc.strides_[1][0], offset_calc.strides_[1][1], offset_calc.strides_[1][2],
+      f
+    );
+  } else if (num_indices == 1 && iter.ndim() == 3) {
+    get_elementwise_info<3>(3, 2, offset_calc, "p_e_launch_legacy_index_kernel_hpcc_1_3", f);
+    launch_kernel_index_1_3<launch_size_nd, launch_bound2>(
+      iter.numel(),
+      out_ptr, in_ptr,
+      sizes[0], strides[0], index_ptrs[0],
+      offset_calc.sizes_[0].divisor,
+      offset_calc.sizes_[1].divisor,
+      offset_calc.sizes_[2].divisor,
+      offset_calc.strides_[0][0], offset_calc.strides_[0][1], offset_calc.strides_[0][2],
+      offset_calc.strides_[1][0], offset_calc.strides_[1][1], offset_calc.strides_[1][2],
+      offset_calc.strides_[2][0], offset_calc.strides_[2][1], offset_calc.strides_[2][2],
+      f
+    );
+  } else if (num_indices == 3 && iter.ndim() == 1) {
+    get_elementwise_info<3>(1, 2, offset_calc, "p_e_launch_legacy_index_kernel_hpcc_3_1", f);
+    launch_kernel_index_3_1<launch_size_nd, launch_bound2>(
+      iter.numel(),
+      out_ptr, in_ptr,
+      sizes[0], sizes[1], sizes[2], strides[0], strides[1], strides[2], index_ptrs[0], index_ptrs[1], index_ptrs[2],
+      offset_calc.sizes_[0].divisor,
+      offset_calc.strides_[0][0], offset_calc.strides_[0][1], offset_calc.strides_[0][2],
+      f
+    );
+  } else if (num_indices == 3 && iter.ndim() == 2) {
+    get_elementwise_info<3>(2, 2, offset_calc, "p_e_launch_legacy_index_kernel_hpcc_3_2", f);
+    launch_kernel_index_3_2<launch_size_nd, launch_bound2>(
+      iter.numel(),
+      out_ptr, in_ptr,
+      sizes[0], sizes[1], sizes[2], strides[0], strides[1], strides[2], index_ptrs[0], index_ptrs[1], index_ptrs[2],
+      offset_calc.sizes_[0].divisor,
+      offset_calc.sizes_[1].divisor,
+      offset_calc.strides_[0][0], offset_calc.strides_[0][1], offset_calc.strides_[0][2],
+      offset_calc.strides_[1][0], offset_calc.strides_[1][1], offset_calc.strides_[1][2],
+      f
+    );
+  } else if (num_indices == 3 && iter.ndim() == 3) {
+    get_elementwise_info<3>(3, 2, offset_calc, "p_e_launch_legacy_index_kernel_hpcc_3_3", f);
+    launch_kernel_index_3_3<launch_size_nd, launch_bound2>(
+      iter.numel(),
+      out_ptr, in_ptr,
+      sizes[0], sizes[1], sizes[2], strides[0], strides[1], strides[2], index_ptrs[0], index_ptrs[1], index_ptrs[2],
+      offset_calc.sizes_[0].divisor,
+      offset_calc.sizes_[1].divisor,
+      offset_calc.sizes_[2].divisor,
+      offset_calc.strides_[0][0], offset_calc.strides_[0][1], offset_calc.strides_[0][2],
+      offset_calc.strides_[1][0], offset_calc.strides_[1][1], offset_calc.strides_[1][2],
+      offset_calc.strides_[2][0], offset_calc.strides_[2][1], offset_calc.strides_[2][2],
+      f
+    );
+  } else {
+#endif
+
   launch_kernel<launch_size_nd, launch_bound2>(iter.numel(), [=]__device__(int idx) {
     const auto offsets = offset_calc.get(idx);
     char* const out_data = out_ptr + offsets[0];
@@ -137,6 +263,12 @@ void gpu_index_kernel(TensorIteratorBase& iter, const IntArrayRef index_size, co
 
     f(out_data, in_data, offset);
   });
+
+#ifdef USE_HPCC
+  }
+#endif
+
+
 }
 
 // The kernels are templated on an opaque, self-aligned type of the correct
@@ -240,7 +372,11 @@ static void index_kernel(
       "index_cuda",
       AT_WRAP([&] {
         using dtype = OpaqueType<sizeof(scalar_t)>;
+#ifdef USE_HPCC
+        index_kernel_impl_hpcc<dtype>(iter, index_size, index_stride, false);
+#else
         index_kernel_impl<dtype>(iter, index_size, index_stride);
+#endif
       }),
       AT_EXPAND(AT_ALL_TYPES_AND_COMPLEX),
       AT_EXPAND(AT_FLOAT8_TYPES),

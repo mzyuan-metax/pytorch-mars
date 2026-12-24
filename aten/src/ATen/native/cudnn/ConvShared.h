@@ -134,6 +134,16 @@ void raw_cudnn_convolution_add_relu_fallback_out(
     bool allow_tf32,
     at::MemoryFormat memory_format);
 
+#if defined(USE_HPCC)
+    void raw_cudnn_convolution_bias_fused_out(
+        const Tensor& output, const Tensor& input, const Tensor& weight, const Tensor& z, const Tensor& bias,
+        IntArrayRef padding, IntArrayRef stride, IntArrayRef dilation, int64_t groups,
+        bool benchmark, bool deterministic, bool allow_tf32);
+#else
+  static_assert(0);
+#endif  //USE_HPCC
+
+
 #if AT_CUDNN_ENABLED()
 
 // v7 functions are preserved here to allow for runtime switching to v7
@@ -195,6 +205,13 @@ void raw_cudnn_convolution_add_relu_out_v7(
     bool deterministic,
     bool allow_tf32,
     at::MemoryFormat memory_format);
+
+#if defined(USE_HPCC)
+    void raw_cudnn_convolution_bias_fused_out_v7(
+        const Tensor& output, const Tensor& input, const Tensor& weight, const Tensor& z, const Tensor& bias,
+        IntArrayRef padding, IntArrayRef stride, IntArrayRef dilation, int64_t groups,
+        bool benchmark, bool deterministic, bool allow_tf32);
+#endif  //USE_HPCC
 #endif
 } // namespace native
 } // namespace at

@@ -103,6 +103,12 @@
 #endif
 #endif
 
+#ifdef USE_HPCC
+#include <cmath>
+#include <ATen/ops/pad.h>
+#include "fa_hpcc_api/py_export_capi_utils.h"
+#endif
+
 #if defined(USE_ROCM) && defined(USE_FLASH_ATTENTION)
 namespace pytorch_flash
 {
@@ -905,6 +911,125 @@ std::tuple<Tensor, Tensor> native_multi_head_attention_cuda(
   }
   return std::make_tuple(std::move(proj), std::move(qkt));
 }
+
+#ifdef USE_HPCC
+std::tuple<Tensor, Tensor, Tensor, Tensor, c10::SymInt, c10::SymInt, Tensor, Tensor, Tensor> _scaled_dot_product_flash_attention_cuda(
+    const Tensor& query,
+    const Tensor& key,
+    const Tensor& value,
+    double dropout_p,
+    bool is_causal,
+    bool return_debug_mask,
+    std::optional<double> scale) {
+  const int64_t max_seqlen_batch_q = query.size(2);
+  const int64_t max_seqlen_batch_k = key.size(2);
+  const int64_t max_seqlen_batch_v = value.size(2);
+  auto query_t = query.contiguous().transpose(-2, -3);
+  auto key_t = key.contiguous().transpose(-2, -3);
+  auto value_t = value.contiguous().transpose(-2, -3);
+  auto q_dtype = query_t.dtype();
+  TORCH_CHECK(q_dtype == ScalarType::Half || q_dtype == ScalarType::BFloat16,
+              "FlashAttention only support fp16 and bf16 data type");
+  TORCH_CHECK(key_t.dtype() == q_dtype, "query and key must have the same dtype");
+  TORCH_CHECK(value_t.dtype() == q_dtype, "query and value must have the same dtype");
+  CHECK_DEVICE(query_t);
+  CHECK_DEVICE(key_t);
+  CHECK_DEVICE(value_t);
+  TORCH_CHECK(query_t.stride(-1) == 1, "Input tensor must have contiguous last dimension");
+  TORCH_CHECK(key_t.stride(-1) == 1, "Input tensor must have contiguous last dimension");
+  TORCH_CHECK(value_t.stride(-1) == 1, "Input tensor must have contiguous last dimension");
+  const auto sizes = query_t.sizes();
+  const int batch_size = sizes[0];
+  int seqlen_q = sizes[1];
+  int num_heads = sizes[2];
+  const int head_size = sizes[3];
+  const int seqlen_k = key_t.size(1);
+  const int num_heads_k = key_t.size(2);
+  TORCH_CHECK(batch_size > 0, "batch size must be poistive");
+  TORCH_CHECK(head_size <= 256, "FlashAttention forward only supports head dimension at most 256");
+  TORCH_CHECK(num_heads % num_heads_k == 0, "Number of heads in key/value must divide number of heads in query");
+  CHECK_SHAPE(query_t, batch_size, seqlen_q, num_heads, head_size);
+  CHECK_SHAPE(key_t, batch_size, seqlen_k, num_heads_k, head_size);
+  CHECK_SHAPE(value_t, batch_size, seqlen_k, num_heads_k, head_size);
+  auto tensor_out = at::empty_like(query_t);
+  at::Tensor attn_mask = at::empty({0}, query_t.options());
+  auto round_multiple = [](int x, int m) { return (x + m - 1) / m * m; };
+  const int seqlen_q_rounded = round_multiple(seqlen_q, 128);
+  const int seqlen_k_rounded = round_multiple(seqlen_k, 128);
+  at::cuda::CUDAGuard device_guard{(signed char)query.get_device()};
+  Tensor_t q_mcfa = convert_mcfa_tensor(query_t);
+  Tensor_t k_mcfa = convert_mcfa_tensor(key_t);
+  Tensor_t v_mcfa = convert_mcfa_tensor(value_t);
+  Tensor_t out_mcfa = convert_mcfa_tensor(tensor_out);
+  Tensor_t attn_mask_mcfa = convert_mcfa_tensor(attn_mask);
+  const double softmax_scale = scale.value();
+  int64_t counter_offset = batch_size * num_heads * 32;
+  Tensor rng_state = at::zeros({2}, at::kLong);
+  if (dropout_p > 0.0)  {
+      get_philox_state(std::nullopt, rng_state, counter_offset);
+  }
+  at::Tensor p = at::empty({ batch_size, num_heads, seqlen_q_rounded, seqlen_k_rounded }, query.options());
+  Tensor_t p_mcfa = convert_mcfa_tensor(p);
+  Tensor_t rng_state_mcfa = convert_mcfa_tensor(rng_state);
+  at::Tensor softmax_lse = at::empty({batch_size, num_heads, seqlen_q}, query.options().dtype(at::kFloat));
+  Tensor_t softmax_lse_mcfa = convert_mcfa_tensor(softmax_lse);
+  hcStream_t stream = at::cuda::getCurrentCUDAStream().stream();
+  auto ret = mha_fwd(
+        /*batch_size_=*/batch_size,
+        /*seqlen_q_=*/seqlen_q,
+        /*num_heads_q_=*/num_heads,
+        /*seqlen_k_=*/seqlen_k,
+        /*num_heads_k_=*/num_heads_k,
+        /*head_size_=*/head_size,
+        /*q=*/q_mcfa,
+        /*k=*/k_mcfa,
+        /*v=*/v_mcfa,
+        /*out_=*/out_mcfa,
+        /*alibi_slopes_=*/nullptr,
+        /*attn_mask_=*/attn_mask_mcfa,
+        /*softmax_lse=*/softmax_lse_mcfa,
+        /*p=*/p_mcfa,
+        /*rng_state=*/rng_state_mcfa,
+        /*p_dropout=*/dropout_p,
+        /*softmax_scale=*/softmax_scale,
+        /*is_causal=*/is_causal,
+        /*window_size_left=*/-1,
+        /*window_size_right=*/-1,
+        /*stream=*/stream,
+        /*extend_parameter_=*/nullptr);
+  TORCH_CHECK(ret == HCFLASHATTN_STATUS_SUCCESS, "Call mha_fwd failed.");
+  release_mcfa_tensor({q_mcfa ,k_mcfa, v_mcfa, out_mcfa, attn_mask_mcfa, softmax_lse_mcfa, p_mcfa, rng_state_mcfa});
+
+  tensor_out = tensor_out.transpose(-2, -3);
+  auto options = at::TensorOptions().device(at::kCUDA).dtype(at::kUInt64);
+  return std::make_tuple(tensor_out, softmax_lse, Tensor(), Tensor(), max_seqlen_batch_q, max_seqlen_batch_k, at::empty({2}, options), at::empty({}, options), attn_mask);
+}
+
+// USE_HPCC: the quantized flash-attention SDPA is defined only in the non-HPCC
+// branch below, where it is itself an FA3-requires stub. MetaX's fa_hpcc_api in
+// this tree has no quantized variant, so the USE_HPCC branch above defines only
+// the non-quantized hpcc kernel. The yaml registration
+// (_scaled_dot_product_flash_attention.quantized -> TORCH_FN) materializes this
+// symbol at library-load time, so define it here too -- identical FA3-requires
+// stub behavior as the non-HPCC branch (quantized flash SDPA requires FA3
+// activation either way; normal SDPA uses the hpcc kernel above, unaffected).
+std::tuple<Tensor, Tensor, Tensor, Tensor, c10::SymInt, c10::SymInt, Tensor, Tensor, Tensor> _scaled_dot_product_flash_attention_cuda_quantized(
+  const Tensor& query,
+  const Tensor& key,
+  const Tensor& value,
+  const std::optional<Tensor>& q_descale,
+  const std::optional<Tensor>& k_descale,
+  const std::optional<Tensor>& v_descale,
+  double dropout_p,
+  bool is_causal,
+  bool return_debug_mask,
+  std::optional<double> scale) {
+  TORCH_CHECK(false,
+    "Low-precision flash attention SDPA requires FA3. "
+    "Call torch.nn.attention.activate_flash_attention_impl('FA3') first.");
+  return std::make_tuple(Tensor(), Tensor(), Tensor(), Tensor(), c10::SymInt(0), c10::SymInt(0), Tensor(), Tensor(), Tensor());
+}
+#else
 std::tuple<Tensor, Tensor, Tensor, Tensor, c10::SymInt, c10::SymInt, Tensor, Tensor, Tensor> _scaled_dot_product_flash_attention_cuda(
     const Tensor& query,
     const Tensor& key,
@@ -974,6 +1099,19 @@ std::tuple<Tensor, Tensor, Tensor, Tensor, c10::SymInt, c10::SymInt, Tensor, Ten
     "Low-precision flash attention SDPA requires FA3. "
     "Call torch.nn.attention.activate_flash_attention_impl('FA3') first.");
   return std::make_tuple(Tensor(), Tensor(), Tensor(), Tensor(), c10::SymInt(0), c10::SymInt(0), Tensor(), Tensor(), Tensor());
+}
+#endif
+// Adapted from TE
+// extract seed and offset from PhiloxCudaState
+__global__ void unpack_cudnn(at::PhiloxCudaState arg, int64_t* seed_ptr, int64_t* offset_ptr) {
+  if (arg.captured_) {
+    *seed_ptr = static_cast<int64_t>(*arg.seed_.ptr);
+    *offset_ptr = static_cast<int64_t>(
+                    *(arg.offset_.ptr) + static_cast<int64_t>(arg.offset_intragraph_));
+  } else {
+    *seed_ptr = static_cast<int64_t>(arg.seed_.val);
+    *offset_ptr = static_cast<int64_t>(arg.offset_.val);
+  }
 }
 
 static std::tuple<Tensor, Tensor, Tensor, Tensor, c10::SymInt, c10::SymInt, Tensor, Tensor, Tensor> _cudnn_attention_forward_impl(

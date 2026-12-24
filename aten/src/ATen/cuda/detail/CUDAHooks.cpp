@@ -16,7 +16,12 @@
 #include <c10/cuda/CUDAFunctions.h>
 
 #if AT_CUDNN_ENABLED()
+#include <ATen/cudnn/cudnn-wrapper.h>
+// cudnn_frontend 1.x requires cudnn 9 (absent from cu-bridge 8.4); this file
+// does not use it, so gate the include off when the frontend is unavailable.
+#if defined(CUDNN_VERSION) && CUDNN_VERSION >= 90000
 #include <cudnn_frontend.h>
+#endif
 #endif
 
 #if AT_MAGMA_ENABLED()
@@ -357,8 +362,12 @@ long CUDAHooks::versionRuntimeCuDNN() const {
 }
 
 long CUDAHooks::versionCuDNNFrontend() const {
-#if AT_CUDNN_ENABLED()
+#if AT_CUDNN_ENABLED() && defined(CUDNN_FRONTEND_VERSION)
   return CUDNN_FRONTEND_VERSION;
+#elif AT_CUDNN_ENABLED()
+  // USE_HPCC/cu-bridge: cudnn_frontend is not part of the hpcc stack (gated
+  // off above); report 0 = frontend unavailable, instead of a hard error.
+  return 0;
 #else
   TORCH_CHECK(false, "Cannot query CuDNN Frontend version if ATen_cuda is not built with CuDNN");
 #endif

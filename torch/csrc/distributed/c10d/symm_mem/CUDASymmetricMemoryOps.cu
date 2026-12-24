@@ -23,7 +23,43 @@
 #include <torch/csrc/distributed/c10d/symm_mem/GroupStreamGuard.hpp>
 #include <c10/util/irange.h>
 
-#if defined(USE_ROCM) || (defined(CUDART_VERSION) && CUDART_VERSION >= 12030)
+#ifdef USE_HPCC
+// USE_HPCC: AsyncMM.cu stays excluded. Definitive evaluation (2026-12-17,
+// ai-engineer) concluded this is a platform-level gap, not something a MetaX
+// port can fix: async_input_mm is deeply tied to the sm90 TMA warp-specialized
+// cooperative gemm with chunk_signals embedded in the sm90 kernel scheduler;
+// Mars X201 is sm80 (no sm90 TMA / clusters / warp-specialization), so the
+// compute side cannot be ported. On the communication side, Mars hccl has
+// symm_mem window registration and GDAKI/gpunetio but lacks NCCL-style
+// fine-grained chunk-signal/wait primitives. User decision 2026-12-17: accept
+// the documented gap (no port/rewrite attempts). The stubs below keep the
+// _async_input_mm op registration linking (schema preserved for CA-2.1) and
+// degrade with a clean error at runtime. Signatures match AsyncMM.cuh exactly.
+#include <c10/util/Exception.h>  // TORCH_CHECK
+namespace c10d::cuda::detail {
+at::Tensor async_input_mm(
+    at::Tensor a,
+    at::Tensor b,
+    at::Tensor a_chunk_signals,
+    int64_t begin_chunk) {
+  TORCH_CHECK(false,
+      "c10d async_input_mm unavailable under hpcc: sm90-only TMA warp-specialized "
+      "cooperative gemm + chunk-signal scheduler; documented gap (user-accepted)");
+}
+at::Tensor async_input_mm_out(
+    at::Tensor a,
+    at::Tensor b,
+    at::Tensor a_chunk_signals,
+    int64_t begin_chunk,
+    at::Tensor out) {
+  TORCH_CHECK(false,
+      "c10d async_input_mm_out unavailable under hpcc: sm90-only TMA warp-specialized "
+      "cooperative gemm + chunk-signal scheduler; documented gap (user-accepted)");
+}
+}  // namespace c10d::cuda::detail
+#endif  // USE_HPCC
+
+#if defined(USE_ROCM) || (defined(CUDART_VERSION) && CUDART_VERSION >= 12030) || defined(USE_HPCC)
 
 #define INT_SWITCH_CASE(name, val, ...) \
   case val: {                           \
@@ -130,7 +166,7 @@ void init_elementwise_launch_config(
   }
 }
 
-#if !defined(USE_ROCM) //No multi-cast support on ROCm yet
+#if !(defined(USE_ROCM) || defined(USE_HPCC)) //No multi-cast support on ROCm yet
 template <typename T, int alignment>
 static __global__ void multimem_all_reduce_kernel(
     T* input_mc_ptr,
@@ -717,7 +753,7 @@ at::Tensor one_shot_all_reduce_copy(
       input, local_input, reduce_op, group_name, out);
 }
 
-#if defined(USE_ROCM)
+#if defined(USE_ROCM) || defined(USE_HPCC)
 constexpr size_t two_shot_all_reduce_max_num_blocks = 64;
 constexpr size_t two_shot_all_reduce_max_num_threads = 128;
 #else
@@ -787,7 +823,7 @@ static __launch_bounds__(two_shot_all_reduce_max_num_threads) __global__
     for (size_t step = 0; step < k_world_size; ++step) {
       size_t remote_rank = (rank + step) % k_world_size;
       size_t remote_start = numel_per_rank * remote_rank;
-#if defined (USE_ROCM)
+#if defined (USE_ROCM) || defined(USE_HPCC)
       tmp[step] = at::native::memory::ld_vec<alignment>(
           input_ptrs[remote_rank] + input_offset + min(remote_start + i, numel-1));
 #else
@@ -1399,7 +1435,7 @@ TORCH_LIBRARY_IMPL(symm_mem, CUDA, m) {
 
   m.impl("_async_input_mm", c10d::cuda::detail::async_input_mm);
 #endif
-#if defined(CUDART_VERSION)
+#if defined(CUDART_VERSION) && !defined(USE_HPCC)
   m.impl("multimem_all_reduce_", ::multimem_all_reduce_);
 
   // NOTE: [multimem_one_shot_all_reduce]

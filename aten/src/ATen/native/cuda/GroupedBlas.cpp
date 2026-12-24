@@ -1152,6 +1152,30 @@ std::optional<c10::ScalarType> out_dtype) {
   }
 #endif
 #ifndef USE_ROCM
+#ifdef USE_HPCC
+  // USE_HPCC: GroupMM.cu stays excluded (its NVIDIA fast path needs the
+  // cutlass 4.x collective API, whose functional.h carries red.gpu "l" PTX
+  // that htcc rejects). A Mars hctlass fast path was investigated and found
+  // infeasible on SDK 3.10.2.6 (triple-verified against
+  // hctlass/frontend_op/hctlass_contiguous_grouped_gemm.h):
+  //   - is_gemm_supported (:254) accepts only GEMM_I8 / GEMM_WQUANT8_ABF16;
+  //   - operator() (:618) dispatches only bf16x{int8,uint8} (w8a16) and
+  //     int8xint8 (w8a8), everything else -> kErrorInvalidDataType;
+  //   - the kernel enum (:75) has only I8 TN and W8A16 TT variants, no BF16.
+  // So hctlassContiguousGroupedGemm (the only offset-based grouped API, whose
+  // seg_indptr maps 1:1 to torch offs) cannot do bf16 x bf16. hctlassMoeGemm
+  // does have a BF16 kernel (GEMM_BF16_TN_128X128X64_N4) but is a token-routing
+  // MoE paradigm; emulating offset-based grouping across it would span five
+  // semantic mismatches (token gather, per-expert padding, B [G,K,N] vs [G,N,K]
+  // layout, padded-order output scatter, unverified cu-bridge macro compatibility)
+  // and was rejected as out of scope. User decision 2026-12-17: accept the
+  // documented gap; keep the generic fallback.
+  // Fallback status: correct (bf16 per-group mm already runs on hctlass);
+  // slow due to the offs.cpu() D2H sync plus per-group dispatch overhead.
+  // The _grouped_mm schema stays registered (CA-2.1).
+  // With the bf16 Cutlass fast path excluded above, every grouped mm falls
+  // through to GroupedMMKernel::Fallback below.
+#else
   bool a_b_and_out_are_bf16 = (
     mat_a.dtype() == at::kBFloat16 &&
     mat_b.dtype() == at::kBFloat16 &&
@@ -1160,6 +1184,7 @@ std::optional<c10::ScalarType> out_dtype) {
   if (scaled_mm_arch_allowed(/*sm90_only=*/true, /*sm100_only=*/true) && a_b_and_out_are_bf16) {
     return GroupedMMKernel::Cutlass;
   }
+#endif
 #elif defined(USE_ROCM_CK_GEMM)
   // ifdef USE_ROCM_CK_GEMM is required since ROCm systems w/o CK should not call ck path.
   // ROCM_ALLOW_GROUP_GEMM_CK_TILE=1 forces CK-tile, =0 disables it, unset lets should_use_ck_tile_group_gemm pick.

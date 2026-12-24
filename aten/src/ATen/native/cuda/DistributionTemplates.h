@@ -14,6 +14,7 @@
 #include <ATen/cuda/CUDAGraphsUtils.cuh>
 #include <ATen/detail/FunctionTraits.h>
 #include <ATen/core/DistributionsHelper.h>
+#include <ATen/native/cuda/CudaRandConfig.h>
 
 #include <curand.h>
 #include <curand_kernel.h>
@@ -36,6 +37,10 @@ const uint32_t grid_size_bound = 4;
 // See: https://docs.nvidia.com/cuda/archive/11.8.0/curand/group__DEVICE.html
 const uint32_t max_generator_offsets_per_curand_call = 4;
 
+#ifdef USE_HPCC
+  #include "hpcc_kernels/DistributionTemplates_opt.cuh"
+#endif
+
 // utility function that calculates proper philox_offset
 // for distributions utilizing TensorIterator. For distributions using
 // TensorIterator, we are using a grid-stride loop with each
@@ -51,10 +56,27 @@ std::tuple<uint64_t, dim3, dim3> calc_execution_policy(const int64_t total_eleme
   const uint32_t block_size = block_size_bound;
   dim3 dim_block(block_size);
   dim3 grid((numel + block_size - 1) / block_size);
-  uint32_t blocks_per_sm = at::cuda::getCurrentDeviceProperties()->maxThreadsPerMultiProcessor / block_size;
-  grid.x = std::min(
-      static_cast<uint32_t>(at::cuda::getCurrentDeviceProperties()->multiProcessorCount) * blocks_per_sm,
-      grid.x);
+#ifdef USE_HPCC
+  bool is_enable_same_rand_a100 = at::hpcc::get_hpcc_enable_same_rand_a100();
+  size_t multi_processor_num = CUDARandConfig::multi_processor_count(); // USE_HPCC: use env PYTORCH_ENABLE_SAME_RAND_CONF
+  size_t maxthreads_per_sm = CUDARandConfig::maxthreads_per_multiprocessor(); // USE_HPCC: use env PYTORCH_ENABLE_SAME_RAND_CONF
+  if (is_enable_same_rand_a100) {
+    uint32_t blocks_per_sm = 2048 / block_size;
+    grid.x = std::min(
+        static_cast<uint32_t>(108) * blocks_per_sm, grid.x);
+  } else if (multi_processor_num != -1 && maxthreads_per_sm != -1) {
+    uint32_t blocks_per_sm = maxthreads_per_sm / block_size;
+    grid.x = std::min(
+        static_cast<uint32_t>(multi_processor_num) * blocks_per_sm, grid.x);
+  } else {
+#endif // USE_HPCC
+    uint32_t blocks_per_sm = at::cuda::getCurrentDeviceProperties()->maxThreadsPerMultiProcessor / block_size;
+    grid.x = std::min(
+        static_cast<uint32_t>(at::cuda::getCurrentDeviceProperties()->multiProcessorCount) * blocks_per_sm,
+        grid.x);
+#ifdef USE_HPCC
+  }
+#endif // USE_HPCC
   //number of times random will be generated per thread, to offset philox counter in thc random state
   uint64_t counter_offset = ((numel - 1) / (block_size * grid.x * unroll_factor) + 1) * max_generator_offsets_per_curand_call;
   return std::make_tuple(counter_offset, grid, dim_block);
@@ -120,6 +142,35 @@ void distribution_nullary_kernel(at::TensorIteratorBase& iter,
     return;
   }
 
+#ifdef USE_HPCC
+  bool is_enable_same_rand_a100 = at::hpcc::get_hpcc_enable_same_rand_a100();
+  bool disable_exponsional_opt = at::hpcc::get_hpcc_disable_expontial_opt();
+  bool opt_expon = !is_enable_same_rand_a100 && !disable_exponsional_opt &&
+                   iter.is_trivial_1d() && iter.is_contiguous() &&
+                   (sizeof(scalar_t) == 4 || sizeof(scalar_t) == 2) && (uint64_t)iter.data_ptr(0) % 4 == 0 &&
+                   numel >= 16384 && numel % 8 == 0;
+  uint64_t counter_offset;
+  dim3 grid;
+  dim3 block;
+  if (opt_expon) {
+    auto execution_policy = calc_execution_policy_opt(numel);
+    counter_offset = std::get<0>(execution_policy);
+    grid = std::get<1>(execution_policy);
+    block = std::get<2>(execution_policy);
+  } else {
+    auto execution_policy = calc_execution_policy(numel, unroll_factor);
+    counter_offset = std::get<0>(execution_policy);
+    grid = std::get<1>(execution_policy);
+    block = std::get<2>(execution_policy);
+  }
+
+  PhiloxCudaState rng_engine_inputs;
+  {
+    // See Note [Acquire lock when using random generators]
+    std::lock_guard<std::mutex> lock(gen->mutex_);
+    rng_engine_inputs = gen->philox_cuda_state(counter_offset);
+  }
+#else
   auto [counter_offset, grid, block] = calc_execution_policy(numel, unroll_factor);
   PhiloxCudaState rng_engine_inputs;
   {
@@ -127,6 +178,7 @@ void distribution_nullary_kernel(at::TensorIteratorBase& iter,
     std::lock_guard<std::mutex> lock(gen->mutex_);
     rng_engine_inputs = gen->philox_cuda_state(counter_offset);
   }
+#endif
 
   if (!iter.can_use_32bit_indexing()) {
     for (auto& sub_iter : iter.with_32bit_indexing()) {
@@ -139,6 +191,19 @@ void distribution_nullary_kernel(at::TensorIteratorBase& iter,
   char* out_data = (char*)iter.data_ptr(0);
 
   auto stream = at::cuda::getCurrentCUDAStream();
+#ifdef USE_HPCC
+  if (opt_expon) {
+    distribution_elementwise_grid_stride_kernel_opt<scalar_t, accscalar_t, 4><<<grid, block, 0, stream>>>(
+        (scalar_t*)out_data,
+        numel,
+        rng_engine_inputs,
+        dist_func,
+        transform_func
+        );
+    C10_CUDA_KERNEL_LAUNCH_CHECK();
+    return;
+  }
+#endif
   if (iter.is_trivial_1d()) {
     auto strides = iter.get_inner_strides();
     int stride0 = strides[0];
@@ -731,3 +796,4 @@ struct BernoulliKernel {
 };
 
 }}}}
+

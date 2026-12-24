@@ -10,6 +10,37 @@
 #include <atomic>
 #include <cstdint>
 
+#ifdef USE_HPCC
+  #include<stdlib.h>
+  #include<string.h>
+  #include<vector>
+  #include<sstream>
+  #include<iostream>
+  #include<ATen/Context.h>
+
+namespace c10::cuda {
+  c10::once_flag stream_init_flag;
+  std::vector<int> stream_pools = {32, 32, 32};
+  //export PYTORCH_CONFIG_STREAM_POOLS=8,16,32
+  static char* stream_pool_env = std::getenv("PYTORCH_CONFIG_STREAM_POOLS");
+
+  void set_stream_pools() {
+    if(stream_pool_env) {
+      std::string ss = std::string(stream_pool_env);
+      std::string token;
+      std::istringstream tokenStream(ss);
+
+      int i = 0;
+
+      while(std::getline(tokenStream,token,',')){
+        stream_pools[i] = std::stoi(token);
+        i++;
+      }
+    }
+  }
+}
+#endif
+
 namespace c10::cuda {
 
 namespace {
@@ -191,6 +222,7 @@ void initGlobalStreamState() {
   max_stream_priorities = range >= c10::cuda::max_compile_time_stream_priorities
       ? c10::cuda::max_compile_time_stream_priorities
       : range;
+  
 }
 
 // Init a single CUDA or HIP stream
@@ -211,11 +243,27 @@ void initSingleStream(int p, DeviceIndex device_index, int i) {
 // Creates the stream pools for all supported priorities on the specified
 // device. Warning: only call once per device!
 void initDeviceStreamState(DeviceIndex device_index) {
+#ifdef USE_HPCC
+  if (stream_pool_env) {
+    for (const auto p : c10::irange(max_stream_priorities)) {
+      for (const auto i : c10::irange(stream_pools[p])) {
+        initSingleStream(p, device_index, i);
+      }
+    }
+  } else {
+    for (const auto i : c10::irange(kStreamsPerPool)) {
+      for (const auto p : c10::irange(max_stream_priorities)) {
+        initSingleStream(p, device_index, i);
+      }
+  }
+  }
+#else
   for (const auto i : c10::irange(kStreamsPerPool)) {
     for (const auto p : c10::irange(max_stream_priorities)) {
       initSingleStream(p, device_index, i);
     }
   }
+#endif // USE_HPCC
 }
 
 // Init front-end to ensure initialization only occurs once
@@ -231,6 +279,14 @@ void initCUDAStreamsOnce() {
     initGlobalStreamState();
     return true;
   }();
+
+#ifdef USE_HPCC
+  c10::call_once(stream_init_flag, set_stream_pools);
+#endif
+
+  if (current_streams) {
+    return;
+  }
 
   // Inits current streams (thread local) to default streams
   // NOLINTNEXTLINE(*-arrays)
@@ -253,6 +309,13 @@ inline void check_gpu(DeviceIndex device_index) {
 
 // Helper to determine the index of the stream to return
 // Note: Streams are returned round-robin (see note in CUDAStream.h)
+#ifdef USE_HPCC
+uint32_t get_idx(std::atomic<uint32_t>& counter, int priority) {
+    TORCH_INTERNAL_ASSERT(stream_pools[priority]>0);
+    auto raw_idx = counter++;
+    return raw_idx % stream_pools[priority];
+  }
+#endif
 uint32_t get_idx(std::atomic<uint32_t>& counter) {
   auto raw_idx = counter++;
   return raw_idx % kStreamsPerPool;
@@ -353,9 +416,22 @@ CUDAStream getStreamFromPool(const int priority, DeviceIndex device_index) {
       device_flags[device_index], initDeviceStreamState, device_index);
 #endif
   auto pri_idx = std::clamp(-priority, 0, max_stream_priorities - 1);
+
+#ifdef USE_HPCC
+  if (stream_pool_env) {
+    const auto idx = get_idx(priority_counters[pri_idx][device_index], pri_idx);
+    StreamIdType id_type = StreamIdType(pri_idx + 1);
+    return CUDAStreamForId(device_index, makeStreamId(id_type, idx));
+  } else {
+    const auto idx = get_idx(priority_counters[pri_idx][device_index]);
+    StreamIdType id_type = StreamIdType(pri_idx + 1);
+    return CUDAStreamForId(device_index, makeStreamId(id_type, idx));
+  }
+#else
   const auto idx = get_idx(priority_counters[pri_idx][device_index]);
   StreamIdType id_type = StreamIdType(pri_idx + 1);
   return CUDAStreamForId(device_index, makeStreamId(id_type, idx));
+#endif //USE_HPCC
 }
 
 CUDAStream getStreamFromPool(const bool isHighPriority, DeviceIndex device) {

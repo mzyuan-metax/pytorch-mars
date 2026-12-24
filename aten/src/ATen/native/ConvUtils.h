@@ -8,6 +8,10 @@
 
 #include <utility>
 
+#ifdef USE_HPCC
+#include <ATen/native/cuda/hpcc_kernels/Context.h>
+#endif
+
 namespace at::native {
 
 // Shared dispatch signatures. Many backward ops have identical shapes;
@@ -94,6 +98,11 @@ namespace {
 }
 
 inline bool cudnnv8_enabled_check_debug() {
+  
+#if defined(USE_HPCC)
+  return false;
+#endif  //USE_HPCC
+
   static bool cudnnv8_flag = c10::utils::check_env("TORCH_CUDNN_V8_API_DISABLED") != true;
   static bool cudnnv8_debug = c10::utils::check_env("TORCH_CUDNN_V8_API_DEBUG") == true;
   static uint8_t cudnnv8_debugcount = 0;
@@ -357,6 +366,18 @@ inline at::MemoryFormat _conv_suggest_memory_format_impl(
   auto input_mf = input.suggest_memory_format();
   auto weight_mf = weight.suggest_memory_format();
   auto weight_ndim = weight.ndimension();
+
+#ifdef USE_HPCC
+  bool enable_conv2d_nhwc = at::hpcc::get_hpcc_enable_conv2d_nhwc();
+  if (hpcc_unlikely(enable_conv2d_nhwc) && weight_ndim == 4) {
+    return at::MemoryFormat::ChannelsLast;
+  }
+
+  bool enable_conv_nhwc_c_1 = at::hpcc::get_hpcc_enable_conv_nhwc_c_1();
+  if (hpcc_unlikely(enable_conv_nhwc_c_1) && weight_ndim == 4 && input.size(1)==1 && weight.size(1)==1) {
+    return at::MemoryFormat::ChannelsLast;
+  }
+#endif
 
   if (weight_ndim == 4 &&
       (input_mf == at::MemoryFormat::ChannelsLast ||

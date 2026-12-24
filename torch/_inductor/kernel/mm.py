@@ -746,6 +746,15 @@ def tuned_mm(mat1, mat2, out_dtype=None, *, layout=None):
         )
     )
 
+    # USE_HPCC: Used to detect the abnormal scenario where the user has configured only the Triton backend.
+    if not choices:
+        log.warning(
+            "The choices list is empty. The current HPCC version disables "
+            "the Triton backend by default; please check whether an ATen "
+            "backend kernel exists."
+        )
+
+
     if (
         out_dtype is None
         and is_nonzero
@@ -2114,7 +2123,7 @@ def tuned_scaled_mm(
                 pass
 
     if (
-        # We don't have triton lowerings for the MX variants yet
+        # We don't have triton lowerings for the HT variants yet
         scale_a.dtype == torch.float32
         and is_nonzero
         and use_triton_template(layout, enable_float8=True, check_max_autotune=False)
@@ -2207,7 +2216,7 @@ def tuned_scaled_mm(
             kernel_inputs=kernel_inputs,
         )
 
-    # Early return for MX variants
+    # Early return for HT variants
     if scale_a.dtype != torch.float32:
         node, _ = autotune_select_algorithm(name, choices, input_nodes, layout)
         return apply_folded_output_scale(node)

@@ -127,7 +127,7 @@ def _misc_patterns_init(device: str):
         skip_duplicates=True,
     )
 
-    # Pattern: e8m0 extraction with ceiling rounding (for MX format scaling)
+    # Pattern: e8m0 extraction with ceiling rounding (for HT format scaling)
     if device.startswith("cuda"):
 
         def e8m0_extra_check(match):
@@ -173,7 +173,7 @@ def _misc_patterns_init(device: str):
                 skip_duplicates=True,
             )
 
-        # Pattern 2: log2 + ceil approach (used by torchao MX formats)
+        # Pattern 2: log2 + ceil approach (used by torchao HT formats)
         # Matches: (clamp(ceil(log2(x)), -127, 127) + 127).to(uint8)
         #
         # Registered on ALL CUDA hardware. On NVIDIA SM100+ uses the PTX instruction;
@@ -233,7 +233,7 @@ def _misc_patterns_init(device: str):
         )
 
     # TODO: Add pattern for cvt.rn.bf16x2.ue8m0x2 (e8m0 -> bf16 conversion)
-    # This is the inverse operation for MX format dequantization
+    # This is the inverse operation for HT format dequantization
 
 
 class NumpyCompatNormalization:

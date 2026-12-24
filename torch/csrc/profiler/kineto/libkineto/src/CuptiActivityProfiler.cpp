@@ -457,7 +457,7 @@ void CuptiActivityProfiler::handleCudaSyncActivity(
           << " type=" << syncTypeString(activity->type)
           << " corrId=" << activity->correlationId
           << " streamId=" << activity->streamId
-          << " eventId=" << activity->cudaEventId
+          << " eventId=" << HPCC_SYNC_CUDA_EVENT_ID(*activity)
           << " contextId=" << activity->contextId;
 
   if (!config().activitiesCudaSyncWaitEvents() &&
@@ -470,7 +470,8 @@ void CuptiActivityProfiler::handleCudaSyncActivity(
   int32_t src_corrid = -1;
   if (isEventSync(activity->type)) {
     auto maybe_wait_event_info = getWaitEventInfo(
-        activity->contextId, activity->cudaEventId, activity->correlationId);
+        activity->contextId, HPCC_SYNC_CUDA_EVENT_ID(*activity),
+        activity->correlationId);
     if (maybe_wait_event_info) {
       src_stream = streamIdForTrace(maybe_wait_event_info->stream);
       // NOLINTNEXTLINE(*-narrowing-conversions)

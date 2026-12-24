@@ -15,6 +15,11 @@
 #include <ATen/native/cuda/Loops.cuh>
 #include <ATen/native/cuda/MemoryAccess.cuh>
 #include <ATen/native/cuda/block_reduce.cuh>
+#ifdef USE_HPCC
+#include <ATen/native/cuda/hpcc_kernels/group_norm_kernel_opt.cuh>
+#else
+static_assert(0);
+#endif
 
 #ifndef AT_PER_OPERATOR_HEADERS
 #include <ATen/Functions.h>
@@ -33,6 +38,17 @@ constexpr int kReduceTileSize = 32;
 // On NVIDIA (warp=32) this is identical to WarpReduceSum.
 // On AMD (wavefront=64) this avoids summing across two tile columns
 // when the block is (32, 16) and consecutive y-rows share a wavefront.
+#ifdef USE_HPCC
+// here blockDim.x < C10_WARP_SIZE
+template <typename T>
+__inline__ __device__ T WarpXReduceSum(T val) {
+  for (int offset = (blockDim.x >> 1); offset > 0; offset >>= 1) {
+    val += WARP_SHFL_DOWN(val, offset);
+  }
+  return val;
+}
+#endif // USE_HPCC
+
 template <typename T>
 __inline__ __device__ T ReduceSum32(T val) {
 #pragma unroll
@@ -711,8 +727,14 @@ __global__ void GammaBetaBackwardCUDAKernel2(
   // Use ReduceSum32 for correctness on AMD wavefront-64 (see above).
   T_ACC sum1 = g_shared[threadIdx.x][threadIdx.y];
   T_ACC sum2 = b_shared[threadIdx.x][threadIdx.y];
+#ifdef USE_HPCC
+  // blockDim.x < C10_WARP_SIZE
+  sum1 = WarpXReduceSum<T_ACC>(sum1);
+  sum2 = WarpXReduceSum<T_ACC>(sum2);
+#else
   sum1 = ReduceSum32<T_ACC>(sum1);
   sum2 = ReduceSum32<T_ACC>(sum2);
+#endif // USE_HPCC
   if (threadIdx.x == 0) {
     const int64_t c = blockIdx.x * blockDim.x + threadIdx.y;
     if (c < C) {
@@ -728,8 +750,14 @@ __global__ void GammaBetaBackwardCUDAKernel2(
   // Do warp reduce for the 2nd 16 cols in the tile.
   sum1 = g_shared[threadIdx.x][threadIdx.y + blockDim.y];
   sum2 = b_shared[threadIdx.x][threadIdx.y + blockDim.y];
+#ifdef USE_HPCC
+  // blockDim.x < C10_WARP_SIZE
+  sum1 = WarpXReduceSum<T_ACC>(sum1);
+  sum2 = WarpXReduceSum<T_ACC>(sum2);
+#else
   sum1 = ReduceSum32<T_ACC>(sum1);
   sum2 = ReduceSum32<T_ACC>(sum2);
+#endif // USE_HPCC
   if (threadIdx.x == 0) {
     const int64_t c = blockIdx.x * blockDim.x + threadIdx.y + blockDim.y;
     if (c < C) {
@@ -831,7 +859,15 @@ void GroupNormKernelImplInternal(
   TORCH_CHECK(X.numel() == N * C * HxW);
   TORCH_CHECK(!gamma.defined() || gamma.numel() == C);
   TORCH_CHECK(!beta.defined() || beta.numel() == C);
+#ifdef USE_HPCC
+  if (hpcc_unlikely(at::hpcc::get_hpcc_print_group_norm_shape())) {
+    print_group_norm_info<T>(N, C, HxW, group, "forward");
+  }
+#endif
 
+  if (N == 0) {
+    return;
+  }
   const int64_t G = group;
   const int64_t D = C / G;
   const T* X_data = X.const_data_ptr<T>();
@@ -849,6 +885,16 @@ void GroupNormKernelImplInternal(
   T_ACC* rstd_acc_data = rstd_acc.mutable_data_ptr<T_ACC>();
 
   cudaStream_t cuda_stream = at::cuda::getCurrentCUDAStream();
+#ifdef USE_HPCC
+  if (is_launch_group_norm_forward_opt_kernel<T>(X)) {
+    const T* gamma_data = gamma.defined() ? gamma.data_ptr<T>() : nullptr;
+    const T* beta_data = beta.defined() ? beta.data_ptr<T>() : nullptr;
+    bool is_fused_kernel = launch_group_norm_forward_kernel(N, C, G, HxW, eps, X, gamma_data, beta_data, Y, mean_data, rstd_data);
+    if (is_fused_kernel) {
+      return;
+    }
+  } else {
+#endif
   const bool channels_last = X.is_contiguous(at::MemoryFormat::ChannelsLast) ||
       X.is_contiguous(at::MemoryFormat::ChannelsLast3d);
   const int64_t num_threads = D * HxW < cuda_utils::kCUDABlockReduceNumThreads
@@ -940,7 +986,9 @@ void GroupNormKernelImplInternal(
             rstd_acc_data);
   }
   C10_CUDA_KERNEL_LAUNCH_CHECK();
-
+#ifdef USE_HPCC
+  }
+#endif
   if (HxW == 1) {
     GroupNorm1dForward<T, T_ACC>(
         X, mean_acc, rstd_acc, gamma, beta, N, C, G, Y);
@@ -989,7 +1037,11 @@ void GroupNormKernelImplInternal(
                     .add_owned_input(a.view({N * C, 1}))
                     .add_owned_input(b.view({N * C, 1}))
                     .build();
+#if defined(USE_HPCC) && !defined(USE_HPCC_COPY)
+    gpu_kernel_hpcc_arity3(iter, [] GPU_LAMBDA(T x, T_ACC a, T_ACC b) -> T {
+#else
     gpu_kernel(iter, [] GPU_LAMBDA(T x, T_ACC a, T_ACC b) -> T {
+#endif
       return a * static_cast<T_ACC>(x) + b;
     });
   }
@@ -1178,6 +1230,20 @@ void GroupNormBackwardKernelImplInternal(
   TORCH_CHECK(rstd.numel() == N * G);
   TORCH_CHECK(!gamma.defined() || gamma.numel() == C);
   cudaStream_t cuda_stream = at::cuda::getCurrentCUDAStream();
+#ifdef USE_HPCC
+  if (hpcc_unlikely(at::hpcc::get_hpcc_print_group_norm_shape())) {
+    print_group_norm_info<T>(N, C, HxW, group, "backward");
+  }
+#endif
+  if (N == 0) {
+    if (dgamma.defined()) {
+      dgamma.fill_(T(0));
+    }
+    if (dbeta.defined()) {
+      dbeta.fill_(T(0));
+    }
+    return;
+  }
 
   const T* dY_data = dY.const_data_ptr<T>();
   const T* X_data = X.const_data_ptr<T>();
@@ -1202,6 +1268,12 @@ void GroupNormBackwardKernelImplInternal(
   T_ACC* ds_data = ds.mutable_data_ptr<T_ACC>();
   T_ACC* db_data = db.mutable_data_ptr<T_ACC>();
 
+#ifdef USE_HPCC
+  if (is_launch_group_norm_backward_opt_kernel<T>(X, dX, D, HxW, sizeof(T))) {
+    launch_backward_fused_kernel<T>(
+        dY, X, mean, rstd, gamma, N, C, HxW, G, dX, ds, db);
+  } else {
+#endif
   int warp_size = at::cuda::warp_size();
   int64_t num_threads = HxW < cuda_utils::kCUDABlockReduceNumThreads
       ? warp_size
@@ -1237,13 +1309,12 @@ void GroupNormBackwardKernelImplInternal(
     }
   }
   C10_CUDA_KERNEL_LAUNCH_CHECK();
-
-  if (dX.defined()) {
-    Tensor c1 = at::empty({0}, X.options().dtype(kAccType));
-    Tensor c2 = at::empty({N, G}, X.options().dtype(kAccType));
-    Tensor c3 = at::empty({N, G}, X.options().dtype(kAccType));
-    T_ACC* c2_data = c2.mutable_data_ptr<T_ACC>();
-    T_ACC* c3_data = c3.mutable_data_ptr<T_ACC>();
+    if (dX.defined()) {
+      Tensor c1 = at::empty({0}, X.options().dtype(kAccType));
+      Tensor c2 = at::empty({N, G}, X.options().dtype(kAccType));
+      Tensor c3 = at::empty({N, G}, X.options().dtype(kAccType));
+      T_ACC* c2_data = c2.mutable_data_ptr<T_ACC>();
+      T_ACC* c3_data = c3.mutable_data_ptr<T_ACC>();
 
     if (gamma.defined() && !channels_last) {
       auto iter = TensorIteratorConfig()
@@ -1252,27 +1323,30 @@ void GroupNormBackwardKernelImplInternal(
                       .add_owned_const_input(rstd.view({N, G, 1}))
                       .add_owned_const_input(gamma.view({1, G, D}))
                       .build();
+#if defined(USE_HPCC) && !defined(USE_HPCC_COPY)
+      gpu_kernel_hpcc_arity2(iter, [] GPU_LAMBDA(T rstd, T gamma) -> T_ACC {
+#else
       gpu_kernel(iter, [] GPU_LAMBDA(T rstd, T gamma) -> T_ACC {
+#endif
         return static_cast<T_ACC>(rstd) * static_cast<T_ACC>(gamma);
       });
     }
-
-    num_threads = (C / G) < cuda_utils::kCUDABlockReduceNumThreads
-        ? warp_size
-        : cuda_utils::kCUDABlockReduceNumThreads;
-    ComputeBackwardFusedParamsCUDAKernel<T>
-        <<<dim3(N, G), num_threads, 0, cuda_stream>>>(
-            C,
-            HxW,
-            G,
-            mean_data,
-            rstd_data,
-            gamma_data,
-            ds_data,
-            db_data,
-            c2_data,
-            c3_data);
-    C10_CUDA_KERNEL_LAUNCH_CHECK();
+      num_threads = (C / G) < cuda_utils::kCUDABlockReduceNumThreads
+          ? warp_size
+          : cuda_utils::kCUDABlockReduceNumThreads;
+      ComputeBackwardFusedParamsCUDAKernel<T>
+          <<<dim3(N, G), num_threads, 0, cuda_stream>>>(
+              C,
+              HxW,
+              G,
+              mean_data,
+              rstd_data,
+              gamma_data,
+              ds_data,
+              db_data,
+              c2_data,
+              c3_data);
+      C10_CUDA_KERNEL_LAUNCH_CHECK();
 
     if (channels_last) {
       const int64_t numel = N * C * HxW;
@@ -1322,8 +1396,13 @@ void GroupNormBackwardKernelImplInternal(
                       .add_owned_const_input(c2.view({N * G, 1, 1}))
                       .add_owned_const_input(c3.view({N * G, 1, 1}))
                       .build();
+#if defined(USE_HPCC) && !defined(USE_HPCC_COPY)
+      gpu_kernel_hpcc_arity5(
+          iter, [] GPU_LAMBDA(T dy, T x, T_ACC c1, T_ACC c2, T_ACC c3) -> T {
+#else
       gpu_kernel(
           iter, [] GPU_LAMBDA(T dy, T x, T_ACC c1, T_ACC c2, T_ACC c3) -> T {
+#endif
             return c1 * static_cast<T_ACC>(dy) + c2 * static_cast<T_ACC>(x) +
                 c3;
           });
@@ -1345,6 +1424,10 @@ void GroupNormBackwardKernelImplInternal(
           });
     }
   }
+  #ifdef USE_HPCC
+  }
+  #endif
+
   if (dgamma.defined() || dbeta.defined()) {
     T* dgamma_data = dgamma.defined() ? dgamma.mutable_data_ptr<T>() : nullptr;
     T* dbeta_data = dbeta.defined() ? dbeta.mutable_data_ptr<T>() : nullptr;

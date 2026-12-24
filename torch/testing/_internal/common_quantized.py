@@ -485,11 +485,11 @@ def _floatx_unpacked_to_f32(x: Tensor, ebits: int, mbits: int) -> Tensor:
 
     return result.view(torch.float)
 
-# copied from https://github.com/drisspg/transformer_nuggets/blob/main/transformer_nuggets/mx/to_blocked.py
+# copied from https://github.com/drisspg/transformer_nuggets/blob/main/transformer_nuggets/ht/to_blocked.py
 def ceil_div(a, b):
     return (a + b - 1) // b
 
-# NVIDIA Blackwell HW requires scales for MX/NV blocked formats to be in a 128x4 tile layout,
+# NVIDIA Blackwell HW requires scales for HT/NV blocked formats to be in a 128x4 tile layout,
 # with a weird 32x4x4 internal layout of that tile. If we want to take swizzled scales and use them
 # for non-gemm purposes (like testing), we need to de-swizzle them, then they can be applied much
 # more naturally.

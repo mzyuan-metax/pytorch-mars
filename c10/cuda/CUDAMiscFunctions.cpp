@@ -36,10 +36,21 @@ const char* get_cuda_blocking_message() noexcept {
       " other API call, so the stacktrace below might be incorrect."
       "\nFor debugging consider passing CUDA_LAUNCH_BLOCKING=1";
 #ifndef USE_ROCM
+#ifdef USE_HPCC
+  static auto device_blocking_flag_hpcc = 
+      c10::utils::check_env("HPCC_LAUNCH_BLOCKING");
+  static bool blocking_enabled_hpcc =
+      (device_blocking_flag_hpcc.has_value() && device_blocking_flag_hpcc.value());
+#endif // USE_HPCC
   static auto device_blocking_flag =
       c10::utils::check_env("CUDA_LAUNCH_BLOCKING");
   if (device_blocking_flag.value_or(false)) {
     return "";
+#ifdef USE_HPCC
+  }
+  else if(blocking_enabled_hpcc){
+    return "";
+#endif // USE_HPCC
   } else {
     return default_message;
   }

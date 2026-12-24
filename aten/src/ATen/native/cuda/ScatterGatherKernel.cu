@@ -18,6 +18,11 @@
 
 namespace at::native {
 
+#ifdef USE_HPCC
+  #include <ATen/native/cuda/hpcc_kernels/LoopsUtils.h>
+  #include <ATen/native/cuda/hpcc_kernels/ScatterGatherKernel_hpcc.cuh>
+#endif
+
 // Implement as functors since lambdas don't get optimized.
 class ReduceMultiply {
 public:
@@ -297,6 +302,86 @@ struct _cuda_scatter_gather_internal_kernel {
     }
 #endif
     auto offset_calc = make_offset_calculator<3>(iter);
+#ifdef USE_HPCC
+    bool disable_scatter_gather_without_assert = at::hpcc::get_hpcc_disable_scatter_gather_without_assert();
+    bool disable_scatter_gather_dim2_opt = at::hpcc::get_hpcc_disable_scatter_gather_dim2_opt();
+    bool disable_scatter_gather_dim2_opt_assign = at::hpcc::get_hpcc_disable_scatter_gather_dim2_opt_assign();
+    int ndim = iter.ndim();
+    bool enable_scatter_pw_opt = at::hpcc::get_hpcc_enable_scatter_pw_opt();
+    if (ndim == 2 && hpcc_likely(!disable_scatter_gather_dim2_opt) && (sizeof(scalar_t) == 2 || sizeof(scalar_t) == 4) && !is_scatter_like &&
+      offset_calc.strides_[0][0] == sizeof(scalar_t) && offset_calc.strides_[1][0] == sizeof(scalar_t) * offset_calc.sizes_[0].divisor &&
+      offset_calc.strides_[0][2] == 0 && offset_calc.strides_[1][2] == 8 &&
+      offset_calc.sizes_[0].divisor % C10_WARP_SIZE == 0) {
+      get_elementwise_info<3>(ndim, 2, offset_calc, "p_e_launch_scatter_gather_elementwise_kernel_dim2_opt", f);
+      _launch_gather_kernel_dim2_opt<num_threads(), thread_work_size(), is_scatter_like, scalar_t>(
+        iter.numel(), index_size, index_stride, self_ptr, src_ptr, index_ptr,
+        offset_calc.sizes_[0].divisor, offset_calc.sizes_[1].divisor,
+        offset_calc.strides_[0][0], offset_calc.strides_[0][1], offset_calc.strides_[0][2],
+        offset_calc.strides_[1][0], offset_calc.strides_[1][1], offset_calc.strides_[1][2], f);
+    } else if (ndim == 2 && hpcc_likely(!disable_scatter_gather_dim2_opt_assign) && 
+      typeid(f) == typeid(TensorAssign) && (sizeof(scalar_t) == 2 || sizeof(scalar_t) == 4) && is_scatter_like &&
+      offset_calc.strides_[0][1] == sizeof(scalar_t) && offset_calc.strides_[1][1] == sizeof(scalar_t) * offset_calc.sizes_[0].divisor &&
+      offset_calc.strides_[0][0] == sizeof(scalar_t) && offset_calc.strides_[1][0] == 0 &&
+      offset_calc.strides_[0][2] == 0 && offset_calc.strides_[1][2] == 8 &&
+      offset_calc.sizes_[0].divisor % C10_WARP_SIZE == 0 && 
+      (offset_calc.sizes_[0].divisor / C10_WARP_SIZE) * offset_calc.sizes_[1].divisor >= getMaxWaveNum()) {
+      get_elementwise_info<3>(ndim, 2, offset_calc, "p_e_launch_scatter_elementwise_kernel_dim2_opt_assign", f);
+      _launch_scatter_kernel_dim2_opt_assign<num_threads(), thread_work_size(), is_scatter_like, scalar_t>(
+        iter.numel(), index_size, index_stride, self_ptr, src_ptr, index_ptr,
+        offset_calc.sizes_[0].divisor, offset_calc.sizes_[1].divisor,
+        offset_calc.strides_[0][0], offset_calc.strides_[0][1], offset_calc.strides_[0][2],
+        offset_calc.strides_[1][0], offset_calc.strides_[1][1], offset_calc.strides_[1][2], f);
+    } else if (ndim == 2 && hpcc_likely(!disable_scatter_gather_dim2_opt) && (sizeof(scalar_t) == 2 || sizeof(scalar_t) == 4) && is_scatter_like &&
+      offset_calc.strides_[0][1] == sizeof(scalar_t) && offset_calc.strides_[1][1] == sizeof(scalar_t) * offset_calc.sizes_[0].divisor &&
+      offset_calc.strides_[0][0] == sizeof(scalar_t) && offset_calc.strides_[1][0] == 0 &&
+      offset_calc.strides_[0][2] == 0 && offset_calc.strides_[1][2] == 8 &&
+      offset_calc.sizes_[0].divisor % C10_WARP_SIZE == 0 &&
+      (offset_calc.sizes_[0].divisor / C10_WARP_SIZE) * offset_calc.sizes_[1].divisor >= getMaxWaveNum()) {
+      get_elementwise_info<3>(ndim, 2, offset_calc, "p_e_launch_scatter_elementwise_kernel_dim2_opt", f);
+      _launch_scatter_kernel_dim2_opt<num_threads(), thread_work_size(), is_scatter_like, scalar_t>(
+        iter.numel(), index_size, index_stride, self_ptr, src_ptr, index_ptr,
+        offset_calc.sizes_[0].divisor, offset_calc.sizes_[1].divisor,
+        offset_calc.strides_[0][0], offset_calc.strides_[0][1], offset_calc.strides_[0][2],
+        offset_calc.strides_[1][0], offset_calc.strides_[1][1], offset_calc.strides_[1][2], f);
+    } else {
+      get_elementwise_info<3>(ndim, 2, offset_calc, "p_e_launch_scatter_gather_elementwise_kernel", f);
+      if (!disable_scatter_gather_without_assert) {
+        auto loop = [=]C10_DEVICE(int i) {
+          auto offsets = offset_calc.get(i);
+
+          int64_t idx_dim = *(index_t*)(index_ptr + offsets[2]);
+          // CUDA_KERNEL_ASSERT(idx_dim >= 0 && idx_dim < index_size
+          //   && "index out of bounds");
+
+          f(
+            (scalar_t*)(self_ptr + offsets[0]),
+            is_scatter_like ? idx_dim * index_stride : 0,
+            numel,
+            (scalar_t*)(src_ptr + offsets[1]) + (is_scatter_like ? 0 : idx_dim * index_stride)
+          );
+        };
+
+        _launch_scatter_gather_kernel<num_threads(), thread_work_size()>(iter.numel(), loop);
+      } else {
+          auto loop = [=]C10_DEVICE(int i) {
+          auto offsets = offset_calc.get(i);
+
+          int64_t idx_dim = *(index_t*)(index_ptr + offsets[2]);
+          CUDA_KERNEL_ASSERT(idx_dim >= 0 && idx_dim < index_size
+            && "index out of bounds");
+
+          f(
+            (scalar_t*)(self_ptr + offsets[0]),
+            is_scatter_like ? idx_dim * index_stride : 0,
+            numel,
+            (scalar_t*)(src_ptr + offsets[1]) + (is_scatter_like ? 0 : idx_dim * index_stride)
+          );
+        };
+
+        _launch_scatter_gather_kernel<num_threads(), thread_work_size()>(iter.numel(), loop);
+      }
+    }
+#else
     auto loop = [=]C10_DEVICE(int i) {
       auto offsets = offset_calc.get(i);
 
@@ -313,7 +398,7 @@ struct _cuda_scatter_gather_internal_kernel {
     };
 
     _launch_scatter_gather_kernel<num_threads(), thread_work_size()>(iter.numel(), loop);
-
+#endif
   }
 }; // struct _cuda_scatter_gather_internal_kernel
 
@@ -371,9 +456,9 @@ struct cuda_scatter_gather_base_kernel {
           OpaqueType<sizeof(scalar_t)>, scalar_t>;
 
         AT_DISPATCH_INDEX_TYPES(index.scalar_type(), "cuda_scatter_gather_base_kernel_func", [&] () {
-          _cuda_scatter_gather_internal_kernel<is_scatter_like, dtype, index_t>()(
-            iter, index_size, index_stride, self.numel(), f
-          );
+        _cuda_scatter_gather_internal_kernel<is_scatter_like, dtype, index_t>()(
+          iter, index_size, index_stride, self.numel(), f
+        );
         });
       }
     );
@@ -430,9 +515,9 @@ struct cuda_scatter_gather_base_kernel {
         using dtype = std::conditional_t<cast_to_opaque,
             OpaqueType<sizeof(scalar_t)>, scalar_t>;
         AT_DISPATCH_INDEX_TYPES(index.scalar_type(), "cuda_scatter_gather_base_kernel_func", [&] () {
-          _cuda_scatter_gather_internal_kernel<is_scatter_like, dtype, index_t>()(
-            iter, index_size, index_stride, self.numel(), f
-          );
+        _cuda_scatter_gather_internal_kernel<is_scatter_like, dtype, index_t>()(
+          iter, index_size, index_stride, self.numel(), f
+        );
         });
       });
     } else {
@@ -511,9 +596,9 @@ struct cuda_scatter_gather_base_kernel {
           OpaqueType<sizeof(scalar_t)>, scalar_t>;
 
         AT_DISPATCH_INDEX_TYPES(index.scalar_type(), "cuda_scatter_gather_base_kernel_func", [&] () {
-          _cuda_scatter_gather_internal_kernel<is_scatter_like, dtype, index_t>()(
-            iter, index_size, index_stride, self.numel(), f
-          );
+        _cuda_scatter_gather_internal_kernel<is_scatter_like, dtype, index_t>()(
+          iter, index_size, index_stride, self.numel(), f
+        );
         });
       }
     );

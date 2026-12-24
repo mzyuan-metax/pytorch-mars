@@ -6,7 +6,7 @@
 // AT_DISABLE_JITERATOR is set by CMake when jiterator should be off.
 // Currently set under USE_ROCM + USE_ASAN, because jiterator JITs kernels
 // through hiprtc and we haven't set up an ASAN-aware hiprtc runtime.
-#ifdef AT_DISABLE_JITERATOR
+#if defined(AT_DISABLE_JITERATOR) || defined(USE_HPCC)
 #define AT_USE_JITERATOR() false
 #else
 #define AT_USE_JITERATOR() true

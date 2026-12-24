@@ -122,7 +122,11 @@ class TORCH_CUDA_CPP_API CuSparseBsrsm2Info
 cusparseIndexType_t getCuSparseIndexType(const c10::ScalarType& scalar_type);
 
   class TORCH_CUDA_CPP_API CuSparseDnMatDescriptor
+#ifdef USE_HPCC
+      : public CuSparseDescriptor<
+#else
       : public ConstCuSparseDescriptor<
+#endif // USE_HPCC
             cusparseDnMatDescr,
             &cusparseDestroyDnMat> {
    public:
@@ -132,7 +136,11 @@ cusparseIndexType_t getCuSparseIndexType(const c10::ScalarType& scalar_type);
   };
 
   class TORCH_CUDA_CPP_API CuSparseConstDnMatDescriptor
+#ifdef USE_HPCC
+      : public CuSparseDescriptor<
+#else
       : public ConstCuSparseDescriptor<
+#endif // USE_HPCC
             const cusparseDnMatDescr,
             &destroyConstDnMat> {
    public:
@@ -148,7 +156,11 @@ cusparseIndexType_t getCuSparseIndexType(const c10::ScalarType& scalar_type);
   };
 
   class TORCH_CUDA_CPP_API CuSparseDnVecDescriptor
+#ifdef USE_HPCC
+      : public CuSparseDescriptor<
+#else
       : public ConstCuSparseDescriptor<
+#endif // USE_HPCC
             cusparseDnVecDescr,
             &cusparseDestroyDnVec> {
    public:
@@ -156,7 +168,11 @@ cusparseIndexType_t getCuSparseIndexType(const c10::ScalarType& scalar_type);
   };
 
   class TORCH_CUDA_CPP_API CuSparseSpMatDescriptor
+#ifdef USE_HPCC
+      : public CuSparseDescriptor<
+#else
       : public ConstCuSparseDescriptor<
+#endif // USE_HPCC
             cusparseSpMatDescr,
             &cusparseDestroySpMat> {};
 
