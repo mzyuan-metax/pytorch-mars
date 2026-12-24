@@ -72,8 +72,8 @@ def cpp_compiler_search(search: str) -> str:
 
     if USE_HPCC:
         # USE_HPCC: use cu-bridge's cucc (htcc wrapper) as the C++ compiler for
-        # inductor C++ codegen, mirroring the MACA-stack adaptation. Ported from
-        # the MetaX 2.4/2.8/2.10 inductor adaptation.
+        # inductor C++ codegen, mirroring the hpcc-stack adaptation. Ported from
+        # the previous-version (2.4/2.8/2.10) inductor adaptation.
         return os.path.join(os.getenv("HPCC_PATH"), "tools", "cu-bridge", "bin", "cucc")
 
     for cxx in search:
@@ -686,7 +686,7 @@ def _use_custom_generated_macros() -> List[str]:
 def _get_use_hpcc_macros() -> List[str]:
     # USE_HPCC: expose the USE_HPCC macro to inductor-generated C++ so that
     # hpcc-adapted torch headers take the correct code paths. Ported from the
-    # MetaX 2.4/2.8/2.10 inductor adaptation.
+    # previous-version (2.4/2.8/2.10) inductor adaptation.
     if USE_HPCC:
         return ["USE_HPCC"]
     return []
