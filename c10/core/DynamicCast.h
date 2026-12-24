@@ -168,7 +168,9 @@ C10_HOST_DEVICE inline dest_t fetch_and_cast_without_assert(
     const ScalarType src_type,
     const void* ptr) {
   switch (src_type) {
-    AT_FORALL_SCALAR_TYPES_WITH_COMPLEX(FETCH_AND_CAST_CASE)
+    // Upstream 2.14 made the shared case macros unqualified; use the
+    // qualified HPCC case macros (defined above) for these forall lists.
+    AT_FORALL_SCALAR_TYPES_WITH_COMPLEX(FETCH_AND_CAST_CASE_HPCC)
     // default:
     //   ERROR_UNSUPPORTED_CAST
   }
@@ -181,7 +183,7 @@ C10_HOST_DEVICE inline void cast_and_store_without_assert(
     void* ptr,
     src_t value) {
   switch (dest_type) {
-    AT_FORALL_SCALAR_TYPES_WITH_COMPLEX(CAST_AND_STORE_CASE)
+    AT_FORALL_SCALAR_TYPES_WITH_COMPLEX(CAST_AND_STORE_CASE_HPCC)
     default:;
   }
   // ERROR_UNSUPPORTED_CAST
