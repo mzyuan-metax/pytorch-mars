@@ -330,7 +330,7 @@ struct WelfordOpsOpt {
     return acc;
   }
 
-#if defined(__CUDACC__) || defined(__HIPCC__)
+#if defined(__CUDACC__) || defined(__HIPCC__) || defined(USE_HPCC)
   inline __device__ acc_t warp_shfl_down(acc_t acc, int offset) const {
     return {
       WARP_SHFL_DOWN(acc.mean, offset)
