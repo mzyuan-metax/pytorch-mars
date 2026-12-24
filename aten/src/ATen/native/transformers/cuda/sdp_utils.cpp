@@ -1051,7 +1051,7 @@ bool is_flash_attention_available() {
 #ifdef USE_HPCC
 bool can_use_hpcc_flash_attention(sdp_params const& params, bool debug) {
   constexpr auto supported_flash_dtypes =
-      c10::array_of<at::ScalarType>(at::kBFloat16, at::kHalf);
+      std::array<at::ScalarType, 2>{{at::kBFloat16, at::kHalf}};
   bool can_use = params.query.dim() == 4 && params.query.size(-1) <= 256 \
       && check_tensor_dtype(params, supported_flash_dtypes, debug) && check_runtime_disabled_flash(params, debug) \
       && (((params.query.size(-1) == params.key.size(-1)) && (params.key.size(-1)== params.value.size(-1))) \
