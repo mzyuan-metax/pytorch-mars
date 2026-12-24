@@ -276,7 +276,7 @@ ncclResult_t DefaultNcclApi::allToAll(
     ncclComm_t comm,
     cudaStream_t stream) {
   std::lock_guard<std::mutex> lock(api_mutex_);
-#if NCCL_VERSION_CODE >= NCCL_VERSION(2, 28, 0)
+#if NCCL_VERSION_CODE >= NCCL_VERSION(2, 28, 0) && !defined(USE_HPCC)
   return ncclAlltoAll(sendbuff, recvbuff, count, datatype, comm, stream);
 #else
   std::ignore = std::tie(sendbuff, recvbuff, count, datatype, comm, stream);
@@ -343,7 +343,7 @@ ncclResult_t DefaultNcclApi::memFree(void* buff) {
 
 ncclResult_t DefaultNcclApi::commSuspend(ncclComm_t comm, int flags) {
   std::lock_guard<std::mutex> lock(api_mutex_);
-#if NCCL_VERSION_CODE >= NCCL_VERSION(2, 29, 7)
+#if NCCL_VERSION_CODE >= NCCL_VERSION(2, 29, 7) && !defined(USE_HPCC)
   return ncclCommSuspend(comm, flags);
 #else
   std::ignore = std::tie(comm, flags);
@@ -355,7 +355,7 @@ ncclResult_t DefaultNcclApi::commSuspend(ncclComm_t comm, int flags) {
 
 ncclResult_t DefaultNcclApi::commResume(ncclComm_t comm) {
   std::lock_guard<std::mutex> lock(api_mutex_);
-#if NCCL_VERSION_CODE >= NCCL_VERSION(2, 29, 7)
+#if NCCL_VERSION_CODE >= NCCL_VERSION(2, 29, 7) && !defined(USE_HPCC)
   return ncclCommResume(comm);
 #else
   std::ignore = comm;
@@ -370,7 +370,7 @@ ncclResult_t DefaultNcclApi::commMemStats(
     int stat,
     uint64_t* value) {
   std::lock_guard<std::mutex> lock(api_mutex_);
-#if NCCL_VERSION_CODE >= NCCL_VERSION(2, 29, 7)
+#if NCCL_VERSION_CODE >= NCCL_VERSION(2, 29, 7) && !defined(USE_HPCC)
   return ncclCommMemStats(comm, static_cast<ncclCommMemStat_t>(stat), value);
 #else
   std::ignore = std::tie(comm, stat, value);
@@ -387,7 +387,7 @@ ncclResult_t DefaultNcclApi::commWindowRegister(
     ncclWindow_t* win,
     int winFlags) {
   std::lock_guard<std::mutex> lock(api_mutex_);
-#if NCCL_VERSION_CODE >= NCCL_VERSION(2, 29, 0)
+#if NCCL_VERSION_CODE >= NCCL_VERSION(2, 29, 0) && !defined(USE_HPCC)
   return ncclCommWindowRegister(comm, buffer, size, win, winFlags);
 #else
   std::ignore = std::tie(comm, buffer, size, win, winFlags);
@@ -401,7 +401,7 @@ ncclResult_t DefaultNcclApi::commWindowDeregister(
     ncclComm_t comm,
     ncclWindow_t win) {
   std::lock_guard<std::mutex> lock(api_mutex_);
-#if NCCL_VERSION_CODE >= NCCL_VERSION(2, 29, 0)
+#if NCCL_VERSION_CODE >= NCCL_VERSION(2, 29, 0) && !defined(USE_HPCC)
   return ncclCommWindowDeregister(comm, win);
 #else
   std::ignore = std::tie(comm, win);
@@ -416,7 +416,7 @@ ncclResult_t DefaultNcclApi::winGetUserPtr(
     ncclWindow_t win,
     void** outUserPtr) {
   std::lock_guard<std::mutex> lock(api_mutex_);
-#if NCCL_VERSION_CODE >= NCCL_VERSION(2, 29, 0)
+#if NCCL_VERSION_CODE >= NCCL_VERSION(2, 29, 0) && !defined(USE_HPCC)
   return ncclWinGetUserPtr(comm, win, outUserPtr);
 #else
   std::ignore = std::tie(comm, win, outUserPtr);
@@ -439,7 +439,7 @@ ncclResult_t DefaultNcclApi::putSignal(
     ncclComm_t comm,
     cudaStream_t stream) {
   std::lock_guard<std::mutex> lock(api_mutex_);
-#if NCCL_VERSION_CODE >= NCCL_VERSION(2, 29, 0)
+#if NCCL_VERSION_CODE >= NCCL_VERSION(2, 29, 0) && !defined(USE_HPCC)
   return ncclPutSignal(
       localbuff,
       count,
@@ -479,7 +479,7 @@ ncclResult_t DefaultNcclApi::signal(
     ncclComm_t comm,
     cudaStream_t stream) {
   std::lock_guard<std::mutex> lock(api_mutex_);
-#if NCCL_VERSION_CODE >= NCCL_VERSION(2, 29, 0)
+#if NCCL_VERSION_CODE >= NCCL_VERSION(2, 29, 0) && !defined(USE_HPCC)
   return ncclSignal(peer, sigIdx, ctx, flags, comm, stream);
 #else
   std::ignore = std::tie(peer, sigIdx, ctx, flags, comm, stream);
@@ -497,7 +497,7 @@ ncclResult_t DefaultNcclApi::waitSignal(
     ncclComm_t comm,
     cudaStream_t stream) {
   std::lock_guard<std::mutex> lock(api_mutex_);
-#if NCCL_VERSION_CODE >= NCCL_VERSION(2, 29, 0)
+#if NCCL_VERSION_CODE >= NCCL_VERSION(2, 29, 0) && !defined(USE_HPCC)
   ncclWaitSignalDesc_t desc;
   desc.opCnt = opCnt;
   desc.peer = peer;
