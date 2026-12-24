@@ -39,7 +39,7 @@ namespace at{
 namespace native {
     Tensor _scaled_dot_product_mha_blas_cuda(const Tensor& query_, const Tensor& key, const Tensor& value, double dropout_p, bool is_causal){
         // HPCC 3.10.2.6 SDK capability gap: the MHA-BLAS flashattention backend
-        // symbol (provided by the older MetaX hcblas library) is not exported by
+        // symbol (provided by the older HTHPCC hcblas library) is not exported by
         // /opt/hpcc/lib/libhcblas.so in HPCC 3.10.2.6 (verified: nm=0; the
         // hcblas_htcore*.hcfb blobs carry no ELF exports). Op registration and
         // schema are preserved; fail cleanly at runtime. Use
