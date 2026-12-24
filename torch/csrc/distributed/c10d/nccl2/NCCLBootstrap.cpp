@@ -135,7 +135,7 @@ void populateNcclConfigFromHints(
       TC_LOG(INFO) << "[comm=" << name
                    << "] Setting config.splitShare=" << config.splitShare;
     }
-#if NCCL_VERSION_CODE >= NCCL_VERSION(2, 27, 0)
+#if NCCL_VERSION_CODE >= NCCL_VERSION(2, 27, 0) && !defined(USE_HPCC)
     else if (key == "trafficClass" || key == "traffic_class") {
       config.trafficClass = std::stoi(val);
       TC_LOG(INFO) << "[comm=" << name
@@ -162,7 +162,7 @@ void populateNcclConfigFromHints(
                    << "] Setting config.nvlsCTAs=" << config.nvlsCTAs;
     }
 #endif
-#if NCCL_VERSION_CODE >= NCCL_VERSION(2, 28, 0)
+#if NCCL_VERSION_CODE >= NCCL_VERSION(2, 28, 0) && !defined(USE_HPCC)
     else if (key == "nChannelsPerNetPeer" || key == "n_channels_per_net_peer") {
       config.nChannelsPerNetPeer = std::stoi(val);
       TC_LOG(INFO) << "[comm=" << name
@@ -192,7 +192,7 @@ ncclComm_t NCCLBootstrap::createNcclComm(
   // TODO: add logging on failures and successes
   // TODO: get the local rank
   ncclConfig_t config = base_config;
-#if NCCL_VERSION_CODE >= NCCL_VERSION(2, 27, 0)
+#if NCCL_VERSION_CODE >= NCCL_VERSION(2, 27, 0) && !defined(USE_HPCC)
   config.commName = name.c_str();
 #endif
 
