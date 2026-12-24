@@ -14,7 +14,7 @@ import numpy as np
 import sys
 from functools import partial
 from utils import selectPort
-sys.path.insert(0, "../hpcc_samples/")
+sys.path.insert(0, "../mars/samples/")
 from bert.modeling import BertConfig, BertModel
 np.set_printoptions(threshold=np.inf)
 def ids_tensor(shape, vocab_size):

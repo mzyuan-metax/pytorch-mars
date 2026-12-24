@@ -10,7 +10,7 @@ import copy
 import itertools
 import random
 import sys
-sys.path.insert(0, "../hpcc_samples/")
+sys.path.insert(0, "../mars/samples/")
 from bert.modeling import BertConfig, BertModel
 
 def ids_tensor(shape, vocab_size):

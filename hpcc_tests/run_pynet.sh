@@ -4,13 +4,13 @@ startTime=`date +%Y%m%d-%H:%M:%S`
 startTime_s=`date +%s`
 
 if [[ $1 == "daily" || $1 == "device" ]]; then
-  kernel_test_py+=("../hpcc_samples/bert/run_bert.py --config_file_path ../hpcc_samples/bert/configs_daily/cfg_batch_4_seqlength_128_daily.py --mode fast_verify")
+  kernel_test_py+=("../mars/samples/bert/run_bert.py --config_file_path ../mars/samples/bert/configs_daily/cfg_batch_4_seqlength_128_daily.py --mode fast_verify")
 
-  kernel_test_py+=("../hpcc_samples/resnet50/run_resnet50.py --batch_size 1")
+  kernel_test_py+=("../mars/samples/resnet50/run_resnet50.py --batch_size 1")
 
-  kernel_test_py+=("../hpcc_samples/dlrm/run_dlrm.py --batch_size 1")
-  kernel_test_py+=("../hpcc_samples/dlrm/run_dlrm.py --batch_size 2")
-  kernel_test_py+=("../hpcc_samples/dlrm/run_dlrm.py --batch_size 4")
+  kernel_test_py+=("../mars/samples/dlrm/run_dlrm.py --batch_size 1")
+  kernel_test_py+=("../mars/samples/dlrm/run_dlrm.py --batch_size 2")
+  kernel_test_py+=("../mars/samples/dlrm/run_dlrm.py --batch_size 4")
 
   if [[ $1 == "daily" ]]; then
     kernel_test_py+=("./test_ddp_with_gloo_mlp_mp_spawn.py")
@@ -19,23 +19,23 @@ if [[ $1 == "daily" || $1 == "device" ]]; then
 fi
 
 if [[ $1 == "weekly" || $1 == "device" ]]; then
-    kernel_test_py+=("../hpcc_samples/bert/run_bert.py --config_file_path ../hpcc_samples/bert/configs_daily/cfg_batch_1_seqlength_128_daily.py --mode verify")
-    kernel_test_py+=("../hpcc_samples/bert/run_bert.py --config_file_path ../hpcc_samples/bert/configs_daily/cfg_batch_2_seqlength_128_daily.py --mode verify")
-    kernel_test_py+=("../hpcc_samples/bert/run_bert.py --config_file_path ../hpcc_samples/bert/configs_daily/cfg_batch_1_seqlength_256_daily.py --mode fast_verify")
-    kernel_test_py+=("../hpcc_samples/bert/run_bert.py --config_file_path ../hpcc_samples/bert/configs_daily/cfg_batch_2_seqlength_256_daily.py --mode fast_verify")
-    kernel_test_py+=("../hpcc_samples/bert/run_bert.py --config_file_path ../hpcc_samples/bert/configs_daily/cfg_batch_4_seqlength_256_daily.py --mode fast_verify")
-    kernel_test_py+=("../hpcc_samples/bert/run_bert.py --config_file_path ../hpcc_samples/bert/configs_daily/cfg_batch_1_seqlength_512_daily.py --mode fast_verify")
-    kernel_test_py+=("../hpcc_samples/bert/run_bert.py --config_file_path ../hpcc_samples/bert/configs_daily/cfg_batch_2_seqlength_512_daily.py --mode fast_verify")
-    kernel_test_py+=("../hpcc_samples/bert/run_bert.py --config_file_path ../hpcc_samples/bert/configs_daily/cfg_batch_4_seqlength_512_daily.py --mode fast_verify")
+    kernel_test_py+=("../mars/samples/bert/run_bert.py --config_file_path ../mars/samples/bert/configs_daily/cfg_batch_1_seqlength_128_daily.py --mode verify")
+    kernel_test_py+=("../mars/samples/bert/run_bert.py --config_file_path ../mars/samples/bert/configs_daily/cfg_batch_2_seqlength_128_daily.py --mode verify")
+    kernel_test_py+=("../mars/samples/bert/run_bert.py --config_file_path ../mars/samples/bert/configs_daily/cfg_batch_1_seqlength_256_daily.py --mode fast_verify")
+    kernel_test_py+=("../mars/samples/bert/run_bert.py --config_file_path ../mars/samples/bert/configs_daily/cfg_batch_2_seqlength_256_daily.py --mode fast_verify")
+    kernel_test_py+=("../mars/samples/bert/run_bert.py --config_file_path ../mars/samples/bert/configs_daily/cfg_batch_4_seqlength_256_daily.py --mode fast_verify")
+    kernel_test_py+=("../mars/samples/bert/run_bert.py --config_file_path ../mars/samples/bert/configs_daily/cfg_batch_1_seqlength_512_daily.py --mode fast_verify")
+    kernel_test_py+=("../mars/samples/bert/run_bert.py --config_file_path ../mars/samples/bert/configs_daily/cfg_batch_2_seqlength_512_daily.py --mode fast_verify")
+    kernel_test_py+=("../mars/samples/bert/run_bert.py --config_file_path ../mars/samples/bert/configs_daily/cfg_batch_4_seqlength_512_daily.py --mode fast_verify")
 
-    kernel_test_py+=("../hpcc_samples/resnet50/run_resnet50.py --batch_size 2")
-    kernel_test_py+=("../hpcc_samples/resnet50/run_resnet50.py --batch_size 4")
+    kernel_test_py+=("../mars/samples/resnet50/run_resnet50.py --batch_size 2")
+    kernel_test_py+=("../mars/samples/resnet50/run_resnet50.py --batch_size 4")
 
-    pip install -r ../hpcc_samples/yolov5/requirements.txt
-    kernel_test_py+=("../hpcc_samples/yolov5/train.py --batch_size 1 --mode ci")
-    kernel_test_py+=("../hpcc_samples/yolov5/train.py --batch_size 2 --mode ci")
-    pip install -r ../hpcc_samples/amp/requirements.txt
-    kernel_test_py+=("../hpcc_samples/amp/bert_amp.py --epochs 1 --offline --data_path ../hpcc_samples/amp/data/")
+    pip install -r ../mars/samples/yolov5/requirements.txt
+    kernel_test_py+=("../mars/samples/yolov5/train.py --batch_size 1 --mode ci")
+    kernel_test_py+=("../mars/samples/yolov5/train.py --batch_size 2 --mode ci")
+    pip install -r ../mars/samples/amp/requirements.txt
+    kernel_test_py+=("../mars/samples/amp/bert_amp.py --epochs 1 --offline --data_path ../mars/samples/amp/data/")
     kernel_test_py+=("./resnet50/test_resnet50_ops.py --op_type conv2d --half")
     kernel_test_py+=("./test_hcdnn_conv.py")
     kernel_test_py+=("./test_attention_total.py")

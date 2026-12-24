@@ -1349,15 +1349,15 @@ if(BUILD_SHARED_LIBS)
       FILE Caffe2Targets.cmake
       COMPONENT dev)
   install(DIRECTORY
-      ${PROJECT_SOURCE_DIR}/hpcc_samples/libtorch_demo
+      ${PROJECT_SOURCE_DIR}/mars/samples/libtorch_demo
       DESTINATION share/sample/
       COMPONENT dev)
   install(DIRECTORY
-      ${PROJECT_SOURCE_DIR}/hpcc_samples/cpp_extension_cuda_demo
+      ${PROJECT_SOURCE_DIR}/mars/samples/cpp_extension_cuda_demo
       DESTINATION share/sample/
       COMPONENT dev)
   install(DIRECTORY
-      ${PROJECT_SOURCE_DIR}/hpcc_samples/cpp_extension_cuda_demo/mypackage
+      ${PROJECT_SOURCE_DIR}/mars/samples/cpp_extension_cuda_demo/mypackage
       DESTINATION share/sample/cpp_extension_cuda_demo
       COMPONENT dev)
   install(DIRECTORY
