@@ -1,3 +1,9 @@
+// USE_HPCC transitional exclusion (documented feature gap, NOT final release):
+// AsyncMM.cu needs tree cutlass 4.4.2 collective_builder (red.gpu 'l' asm) that
+// htcc rejects. Pending the cutlass htcc adaptation source. The _async_input_mm
+// entry points are stubbed at the referencing TU (CUDASymmetricMemoryOps.cu) so
+// the op registration links and the schema stays available (CA-2.1).
+#ifndef USE_HPCC
 #define TORCH_ASSERT_ONLY_METHOD_OPERATORS
 #include <ATen/Dispatch.h>
 #include <ATen/core/Tensor.h>
@@ -270,3 +276,4 @@ at::Tensor async_input_mm(
 }
 
 } // namespace c10d::cuda::detail
+#endif  // USE_HPCC

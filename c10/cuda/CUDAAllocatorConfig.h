@@ -7,6 +7,10 @@
 #include <c10/util/Exception.h>
 #include <c10/util/env.h>
 
+#ifdef USE_HPCC
+C10_CUDA_API size_t getGranularitySize();
+#endif
+
 namespace c10::cuda::CUDACachingAllocator {
 
 enum class Expandable_Segments_Handle_Type : int {
@@ -34,6 +38,19 @@ class C10_CUDA_API CUDAAllocatorConfig {
   static bool expandable_segments() {
     bool enabled = c10::CachingAllocator::AcceleratorAllocatorConfig::
         use_expandable_segments();
+
+#ifdef USE_HPCC
+      if (enabled) {
+        auto granulariy = getGranularitySize();
+        if (granulariy != 2 * 1024 * 1024) {
+          enabled = false;
+          TORCH_WARN(
+              "Expandable_segments option is ignored since it's not supported "
+              "when vram pagesize is not 2M.");
+        }
+      }
+#endif
+
 #if !defined(PYTORCH_C10_DRIVER_API_SUPPORTED) && \
     (!defined(USE_ROCM) || (ROCM_VERSION < 70000))
     if (enabled) {

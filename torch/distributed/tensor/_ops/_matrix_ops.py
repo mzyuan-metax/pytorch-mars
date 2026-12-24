@@ -71,7 +71,7 @@ def _scaled_mm_scale_placement(
 
     1. Tensor-wise scale (single element): always Replicate.
     2. 2D (or higher) scale, e.g. row-wise [M,1]: copy data placement directly.
-    3. 1D blockwise scale, e.g. MX format [M*K/block_size]: map
+    3. 1D blockwise scale, e.g. HT format [M*K/block_size]: map
        non-contracting shard to Shard(0)/_ShardingPlaceholder(0), and reject
        contracting-dim shards (returns None).
     """

@@ -1,4 +1,5 @@
 #define TORCH_ASSERT_ONLY_METHOD_OPERATORS
+#include <ATen/Context.h>
 #include <ATen/core/Tensor.h>
 #include <ATen/core/grad_mode.h>
 #include <ATen/ExpandUtils.h>
@@ -155,7 +156,42 @@ static Tensor cdist_impl(const Tensor& x1, const Tensor& x2, const double p, std
   return result;
 }
 
+#if defined(USE_HPCC)
+void print_cdist_forward_info(
+  const Tensor& x1, const Tensor& x2, const double& p,int64_t compute_mode
+) {
+    std::ostringstream oss;
+    oss << "cdistforward info:";
+
+    oss << "x1 shape(";
+    for (int64_t i = 0; i < x1.dim(); ++i)
+        oss << to_string(x1.size(i)) << ",";
+    oss << ") stride(";
+    for (int64_t i = 0; i < x1.dim(); ++i)
+        oss << to_string(x1.stride(i)) << ",";
+    oss << ") dtype:" << c10::str(x1.scalar_type()) <<",";
+
+    oss << "x2 shape(";
+    for (int64_t i = 0; i < x2.dim(); ++i)
+        oss << to_string(x2.size(i)) << ",";
+    oss << ") stride(";
+    for (int64_t i = 0; i < x2.dim(); ++i)
+        oss << to_string(x2.stride(i)) << ",";
+    oss << ") dtype:" << c10::str(x2.scalar_type()) <<",";
+
+    oss << "p:" << to_string(p) << ", compute_mode:" << to_string(compute_mode) << "\n";
+    printf(":%s", oss.str().c_str());
+}
+#endif
+
+
 Tensor cdist(const Tensor& x1, const Tensor& x2, const double p, std::optional<int64_t> compute_mode) {
+#ifdef USE_HPCC
+  if (C10_UNLIKELY(at::hpcc::get_hpcc_enable_print_cdist_info())) {
+    print_cdist_forward_info(x1, x2, p, compute_mode.value_or(0));
+  }
+#endif
+
   TORCH_CHECK(x1.dim() >= 2, "cdist only supports at least 2D tensors, X1 got: ", x1.dim(), "D");
   TORCH_CHECK(x2.dim() >= 2, "cdist only supports at least 2D tensors, X2 got: ", x2.dim(), "D");
   TORCH_CHECK(x1.sym_size(-1) == x2.sym_size(-1), "X1 and X2 must have the same number of columns. X1: ", x1.sym_size(-1), " X2: ", x2.sym_size(-1));
@@ -190,7 +226,58 @@ Tensor _cdist_forward(const Tensor& x1, const Tensor& x2, const double p, std::o
   return result;
 }
 
+#if defined(USE_HPCC)
+void print_cdist_backward_info(
+  const Tensor& _grad, const Tensor& _x1, const Tensor& _x2, const Tensor& _cdist, const double& p
+) {
+    std::ostringstream oss;
+    oss << "cdistbackward info:";
+
+    oss << "_grad shape(";
+    for (int64_t i = 0; i < _grad.dim(); ++i)
+        oss << to_string(_grad.size(i)) << ",";
+    oss << ") stride(";
+    for (int64_t i = 0; i < _grad.dim(); ++i)
+        oss << to_string(_grad.stride(i)) << ",";
+    oss << ") dtype:" << c10::str(_grad.scalar_type()) <<",";
+
+    oss << "_x1 shape(";
+    for (int64_t i = 0; i < _x1.dim(); ++i)
+        oss << to_string(_x1.size(i)) << ",";
+    oss << ") stride(";
+    for (int64_t i = 0; i < _x1.dim(); ++i)
+        oss << to_string(_x1.stride(i)) << ",";
+    oss << ") dtype:" << c10::str(_x1.scalar_type()) <<",";
+
+    oss << "_x2 shape(";
+    for (int64_t i = 0; i < _x2.dim(); ++i)
+        oss << to_string(_x2.size(i)) << ",";
+    oss << ") stride(";
+    for (int64_t i = 0; i < _x2.dim(); ++i)
+        oss << to_string(_x2.stride(i)) << ",";
+    oss << ") dtype:" << c10::str(_x2.scalar_type()) <<",";
+
+    oss << "_cdist shape(";
+    for (int64_t i = 0; i < _cdist.dim(); ++i)
+        oss << to_string(_cdist.size(i)) << ",";
+    oss << ") stride(";
+    for (int64_t i = 0; i < _cdist.dim(); ++i)
+        oss << to_string(_cdist.stride(i)) << ",";
+    oss << ") dtype:" << c10::str(_cdist.scalar_type()) <<",";
+
+    oss << "p:" << to_string(p) << "\n";
+    printf(":%s", oss.str().c_str());
+}
+#endif
+
 Tensor _cdist_backward(const Tensor& _grad, const Tensor& _x1, const Tensor& _x2, const double p, const Tensor& _cdist) {
+
+#ifdef USE_HPCC
+  if (C10_UNLIKELY(at::hpcc::get_hpcc_enable_print_cdist_info())) {
+    print_cdist_backward_info(_grad, _x1, _x2, _cdist, p);
+  }
+#endif
+
   // Broadcasting might generate non-contiguous Tensors, so handle it before doing checks
   int64_t c1 = _x1.size(-1);
   int64_t c2 = _x2.size(-1);

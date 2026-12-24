@@ -69,7 +69,7 @@ extern "C" {{export_declaration}}
     {{ kernel.define_buffer(acc_buf_name, ["Mc_blocks*Mr", "Nc_blocks*Nr"], acc_buf_dtype) }}
     {%- set acc_buf_name_list=acc_buf_name_list.append(acc_buf_name) %}
 {%- endfor %}
-        for (int64_t mc_block_id = 0; mc_block_id < num_Mc_blocks_per_thread; mc_block_id++) {
+        for (int64_t hc_block_id = 0; hc_block_id < num_Hc_blocks_per_thread; hc_block_id++) {
             {{ template.codegen_m_loop_params()|indent(12, false) }}
             for (int64_t nc = n_block_start; nc < n_block_end; nc += Nc_blocks) {
                 {{ template.codegen_n_loop_params()|indent(16, false) }}

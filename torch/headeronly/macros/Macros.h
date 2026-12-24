@@ -267,7 +267,8 @@ using namespace c10::xpu;
 #include <hip/hip_runtime.h>
 #endif
 
-#if defined(__CUDACC__) || defined(__HIPCC__)
+#if defined(__CUDACC__) || defined(__HIPCC__) || \
+    defined(__HPCC_ARCH__) // USE_HPCC
 // Designates functions callable from the host (CPU) and the device (GPU)
 #define C10_HOST_DEVICE __host__ __device__
 #define C10_DEVICE __device__
@@ -411,6 +412,10 @@ static inline int C10_WARP_SIZE_INTERNAL() {
 #define C10_WARP_SIZE_UPPER_BOUND 64
 #endif // __HIPCC__
 #define C10_WARP_SIZE (C10_WARP_SIZE_INTERNAL())
+#elif defined(USE_HPCC)
+#define C10_WARP_SIZE 64
+#define C10_WARP_SIZE_LOWER_BOUND 64
+#define C10_WARP_SIZE_UPPER_BOUND 64
 #else // !USE_ROCM
 #define C10_WARP_SIZE 32
 #define C10_WARP_SIZE_LOWER_BOUND 32
@@ -511,7 +516,8 @@ _Noreturn void __assert_fail(
     int line,
     const char* func);
 #else // __SYCL_DEVICE_ONLY__
-#if (defined(__CUDA_ARCH__) && !(defined(__clang__) && defined(__CUDA__)))
+#if (defined(__CUDA_ARCH__) && !(defined(__clang__) && defined(__CUDA__)) && \
+    !defined(__HPCC_ARCH__)) // USE_HPCC
 // CUDA supports __assert_fail function which are common for both device
 // and host side code.
 __host__ __device__

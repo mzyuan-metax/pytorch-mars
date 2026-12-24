@@ -4,7 +4,16 @@
 #include <c10/util/complex.h>
 #include <c10/util/Half.h>
 
-__device__ __forceinline__ unsigned int ACTIVE_MASK()
+#ifdef USE_HPCC
+#define PYTORCH_UINT_WARP_WIDTH unsigned long long
+#define PYTORCH_WARP_MASK UINT64_MAX
+#else
+#define PYTORCH_UINT_WARP_WIDTH unsigned int
+#define PYTORCH_WARP_MASK UINT32_MAX
+static_assert(0, "Must use -DUSE_HPCC on hpcc platform")
+#endif
+
+__device__ __forceinline__ PYTORCH_UINT_WARP_WIDTH ACTIVE_MASK()
 {
 #if !defined(USE_ROCM)
     return __activemask();
@@ -14,7 +23,7 @@ __device__ __forceinline__ unsigned int ACTIVE_MASK()
 #endif
 }
 
-__device__ __forceinline__ void WARP_SYNC(unsigned mask = 0xffffffff) {
+__device__ __forceinline__ void WARP_SYNC(PYTORCH_UINT_WARP_WIDTH mask = PYTORCH_WARP_MASK) {
 #if !defined(USE_ROCM)
   return __syncwarp(mask);
 #endif
@@ -26,7 +35,7 @@ __device__ __forceinline__ unsigned long long int WARP_BALLOT(int predicate)
 return __ballot(predicate);
 }
 #else
-__device__ __forceinline__ unsigned int WARP_BALLOT(int predicate, unsigned int mask = 0xffffffff)
+__device__ __forceinline__ PYTORCH_UINT_WARP_WIDTH WARP_BALLOT(int predicate, PYTORCH_UINT_WARP_WIDTH mask = PYTORCH_WARP_MASK)
 {
 #if !defined(USE_ROCM)
     return __ballot_sync(mask, predicate);
@@ -37,7 +46,7 @@ __device__ __forceinline__ unsigned int WARP_BALLOT(int predicate, unsigned int 
 #endif
 
 template <typename T>
-__device__ __forceinline__ T WARP_SHFL_XOR(T value, int laneMask, int width = warpSize, unsigned int mask = 0xffffffff)
+__device__ __forceinline__ T WARP_SHFL_XOR(T value, int laneMask, int width = warpSize, PYTORCH_UINT_WARP_WIDTH mask = PYTORCH_WARP_MASK)
 {
 #if !defined(USE_ROCM)
     return __shfl_xor_sync(mask, value, laneMask, width);
@@ -47,7 +56,7 @@ __device__ __forceinline__ T WARP_SHFL_XOR(T value, int laneMask, int width = wa
 }
 
 template <typename T>
-__device__ __forceinline__ T WARP_SHFL(T value, int srcLane, int width = warpSize, unsigned int mask = 0xffffffff)
+__device__ __forceinline__ T WARP_SHFL(T value, int srcLane, int width = warpSize, PYTORCH_UINT_WARP_WIDTH mask = PYTORCH_WARP_MASK)
 {
 #if !defined(USE_ROCM)
     return __shfl_sync(mask, value, srcLane, width);
@@ -57,7 +66,7 @@ __device__ __forceinline__ T WARP_SHFL(T value, int srcLane, int width = warpSiz
 }
 
 template <typename T>
-__device__ __forceinline__ T WARP_SHFL_UP(T value, unsigned int delta, int width = warpSize, unsigned int mask = 0xffffffff)
+__device__ __forceinline__ T WARP_SHFL_UP(T value, unsigned int delta, int width = warpSize, PYTORCH_UINT_WARP_WIDTH mask = PYTORCH_WARP_MASK)
 {
 #if !defined(USE_ROCM)
     return __shfl_up_sync(mask, value, delta, width);
@@ -67,7 +76,7 @@ __device__ __forceinline__ T WARP_SHFL_UP(T value, unsigned int delta, int width
 }
 
 template <typename T>
-__device__ __forceinline__ T WARP_SHFL_DOWN(T value, unsigned int delta, int width = warpSize, unsigned int mask = 0xffffffff)
+__device__ __forceinline__ T WARP_SHFL_DOWN(T value, unsigned int delta, int width = warpSize, PYTORCH_UINT_WARP_WIDTH mask = PYTORCH_WARP_MASK)
 {
 #if !defined(USE_ROCM)
     return __shfl_down_sync(mask, value, delta, width);
@@ -89,13 +98,13 @@ __device__ __forceinline__ int64_t WARP_SHFL_DOWN<int64_t>(int64_t value, unsign
 #endif
 
 template<>
-__device__ __forceinline__ c10::Half WARP_SHFL_DOWN<c10::Half>(c10::Half value, unsigned int delta, int width, unsigned int mask)
+__device__ __forceinline__ c10::Half WARP_SHFL_DOWN<c10::Half>(c10::Half value, unsigned int delta, int width, PYTORCH_UINT_WARP_WIDTH mask)
 {
   return c10::Half(WARP_SHFL_DOWN<unsigned short>(value.x, delta, width, mask), c10::Half::from_bits_t{});
 }
 
 template <typename T>
-__device__ __forceinline__ c10::complex<T> WARP_SHFL_DOWN(c10::complex<T> value, unsigned int delta, int width = warpSize, unsigned int mask = 0xffffffff)
+__device__ __forceinline__ c10::complex<T> WARP_SHFL_DOWN(c10::complex<T> value, unsigned int delta, int width = warpSize, PYTORCH_UINT_WARP_WIDTH mask = PYTORCH_WARP_MASK)
 {
 #if !defined(USE_ROCM)
     return c10::complex<T>(

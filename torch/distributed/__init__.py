@@ -172,6 +172,7 @@ if is_available():
     from .distributed_c10d import *  # noqa: F403
     from .distributed_c10d import (
         _all_gather_base,
+        _all_gather_base_sdma,
         _coalescing_manager,
         _CoalescingManager,
         _create_process_group_wrapper,
@@ -183,6 +184,7 @@ if is_available():
         _reduce_scatter_base,
         _supports_reconfigure,
         _supports_window,
+        _reduce_scatter_base_sdma,
         _time_estimator,
         get_node_local_rank,
     )

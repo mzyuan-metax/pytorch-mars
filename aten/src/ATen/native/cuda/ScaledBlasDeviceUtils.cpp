@@ -10,6 +10,9 @@ namespace at::native::scaled {
 #ifdef USE_ROCM
 // On ROCm, sm90_only/sm100_only are ignored.
 bool scaled_mm_arch_allowed(bool /*sm90_only*/, bool /*sm100_only*/) {
+#ifdef USE_HPCC
+  return true;
+#endif
   static const std::vector<std::string> archs = {
       "gfx942",
 #if ROCM_VERSION >= 60300
@@ -26,6 +29,9 @@ bool scaled_mm_arch_allowed(bool /*sm90_only*/, bool /*sm100_only*/) {
 }
 #else
 bool scaled_mm_arch_allowed(bool sm90_only, bool sm100_only) {
+#ifdef USE_HPCC
+  return true;
+#endif
   auto dprops = at::cuda::getCurrentDeviceProperties();
   if (sm90_only || sm100_only) {
     return (sm90_only && dprops->major == 9) || (sm100_only && dprops->major == 10);

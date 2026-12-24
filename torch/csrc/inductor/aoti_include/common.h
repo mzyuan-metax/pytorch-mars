@@ -1,7 +1,12 @@
 #pragma once
 
 #include <array>
+//When compiling pytorch on arm and hpcc platform, we also use experimental/filesystem header files
+#if defined(USE_HPCC) && ((defined(__GNUC__) && __GNUC__ < 9 && !defined(__HTCC__)) || defined(__aarch64__)
+#include <experimental/filesystem>
+#else
 #include <filesystem>
+#endif
 #include <optional>
 
 #include <torch/csrc/inductor/aoti_runtime/interface.h>

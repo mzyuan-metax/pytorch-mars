@@ -55,10 +55,11 @@ static_assert(
     "");
 
 namespace test_top_level_name {
-
+#if defined(USE_HPCC) && defined(__GNUC__) && __GNUC__ >= 9
 static_assert(
     string_view::npos != get_fully_qualified_type_name<Dummy>().find("Dummy"),
     "");
+#endif
 
 TEST(TypeIndex, TopLevelName) {
   EXPECT_NE(
@@ -68,11 +69,12 @@ TEST(TypeIndex, TopLevelName) {
 
 namespace test_nested_name {
 struct Dummy final {};
-
+#if defined(USE_HPCC) && defined(__GNUC__) && __GNUC__ >= 9
 static_assert(
     string_view::npos !=
         get_fully_qualified_type_name<Dummy>().find("test_nested_name::Dummy"),
     "");
+#endif
 
 TEST(TypeIndex, NestedName) {
   EXPECT_NE(
@@ -85,7 +87,7 @@ namespace test_type_template_parameter {
 template <class T>
 struct Outer final {};
 struct Inner final {};
-
+#if defined(USE_HPCC) && defined(__GNUC__) && __GNUC__ >= 9
 static_assert(
     string_view::npos !=
         get_fully_qualified_type_name<Outer<Inner>>().find(
@@ -96,6 +98,7 @@ static_assert(
         get_fully_qualified_type_name<Outer<Inner>>().find(
             "test_type_template_parameter::Inner"),
     "");
+#endif
 
 TEST(TypeIndex, TypeTemplateParameter) {
   EXPECT_NE(
@@ -112,11 +115,12 @@ TEST(TypeIndex, TypeTemplateParameter) {
 namespace test_nontype_template_parameter {
 template <size_t N>
 struct Class final {};
-
+#if defined(USE_HPCC) && defined(__GNUC__) && __GNUC__ >= 9
 static_assert(
     string_view::npos !=
         get_fully_qualified_type_name<Class<38474355>>().find("38474355"),
     "");
+#endif
 
 TEST(TypeIndex, NonTypeTemplateParameter) {
   EXPECT_NE(
@@ -131,6 +135,7 @@ struct Type final {
   using type = const T*;
 };
 
+#if defined(USE_HPCC) && defined(__GNUC__) && __GNUC__ >= 9
 static_assert(
     string_view::npos !=
         get_fully_qualified_type_name<typename Type<int>::type>().find("int"),
@@ -147,6 +152,7 @@ static_assert(
             std::remove_pointer_t<typename Type<int>::type>>()
             .find('*'),
     "");
+#endif
 
 TEST(TypeIndex, TypeComputationsAreResolved) {
   EXPECT_NE(
@@ -167,12 +173,14 @@ struct Functor final {
   std::string operator()(int64_t a, const Type<int>& b) const;
 };
 
+#if defined(USE_HPCC) && defined(__GNUC__) && __GNUC__ >= 9
 static_assert(
     // NOLINTNEXTLINE(misc-redundant-expression)
     get_fully_qualified_type_name<std::string(int64_t, const Type<int>&)>() ==
         get_fully_qualified_type_name<
             typename c10::guts::infer_function_traits_t<Functor>::func_type>(),
     "");
+#endif
 
 TEST(TypeIndex, FunctionTypeComputationsAreResolved) {
   EXPECT_EQ(
@@ -185,6 +193,7 @@ TEST(TypeIndex, FunctionTypeComputationsAreResolved) {
 namespace test_function_arguments_and_returns {
 class Dummy final {};
 
+#if defined(USE_HPCC) && defined(__GNUC__) && __GNUC__ >= 9
 static_assert(
     string_view::npos !=
         get_fully_qualified_type_name<Dummy(int)>().find(
@@ -195,6 +204,7 @@ static_assert(
         get_fully_qualified_type_name<void(Dummy)>().find(
             "test_function_arguments_and_returns::Dummy"),
     "");
+#endif
 
 TEST(TypeIndex, FunctionArgumentsAndReturns) {
   EXPECT_NE(

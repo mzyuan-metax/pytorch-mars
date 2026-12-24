@@ -1172,6 +1172,16 @@ def gemm_act(
         if device_capacity_override is not None
         else get_device_capacity(A.device)
     )
+
+    local_reduce_ndim = local_reduce_out.ndim if local_reduce_out is not None else 0
+    local_reduce_op_code = {
+        "sum": 0,
+        "amax_abs": 1,
+        "ht_e8m0_scale": 2,
+        "nvfp4_e4m3_scale": 3,
+        "copy": 4,
+    }[local_reduce_op]
+
     assert device_capacity[0] in [8, 9, 10, 11, 12], (
         "Only SM8x, SM90, SM100, SM110, and SM120 are supported"
     )

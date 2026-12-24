@@ -1,4 +1,5 @@
 // #define TORCH_ASSERT_ONLY_METHOD_OPERATORS
+#include <ATen/Context.h>
 #include <ATen/ATen.h>
 #include <ATen/Dispatch.h>
 #include <ATen/Parallel.h>
@@ -254,7 +255,28 @@ Tensor _to_copy(
   // memory_format is handled separately due to MemoryFormat::Preserve logic
   options = self.options().merge_in(options).memory_format(std::nullopt);
   auto memory_format = optional_memory_format.value_or(MemoryFormat::Preserve);
-
+#ifdef USE_HPCC
+  // H2D layout fix: .to()/.cuda() must honor MemoryFormat::Preserve (upstream
+  // PyTorch semantics). The previous hcPyTorch default force-converted every
+  // contiguous 4-D CPU->CUDA transfer to ChannelsLast (NHWC) physical layout,
+  // silently violating the API contract: values stayed logically correct but
+  // the device buffer was physically permuted, so layout-assuming kernels read
+  // out of bounds and trapped (e.g. flashinfer decode/prefill on B=1 4-D
+  // inputs). NHWC-on-H2D is no longer implicit; callers that want it can pass
+  // memory_format=torch.channels_last explicitly. The opt-in 5-D (NDHWC) and
+  // 3-D (NLC) branches below keep their explicit environment gates.
+  auto default_ndhwc = at::hpcc::get_hpcc_default_ndhwc_memory_format();
+  auto default_nlc = at::hpcc::get_hpcc_default_nlc_memory_format();
+  bool channels_last_1d = false;
+  if ((options.layout() == c10::kStrided) && self.is_contiguous() && self.is_cpu() && options.device().is_cuda()
+        && self.dim() >= 3 && self.size(1) > 1) {
+    if (default_ndhwc && self.dim() == 5) {
+      memory_format = MemoryFormat::ChannelsLast3d;
+    } else if (default_nlc && self.dim() == 3) {
+      channels_last_1d = true;
+    }
+  }
+#endif // USE_HPCC
   // TODO: Use the dispatcher for this.
   // Currently there are unenumerated extensibility issues preventing this.
   if (self.layout() == kSparse) {
@@ -357,8 +379,24 @@ Tensor _to_copy(
           r.copy_(self, non_blocking);
           set_quantizer_(r, quantizer);
         } else {
-          r = at::empty_strided(
-              self.sizes(), self.strides(), options.pinned_memory(pin_out));
+#ifdef USE_HPCC
+          if (channels_last_1d) {
+            int64_t self_1 = self.size(1);
+            int64_t self_2 = self.size(2);
+            r = at::empty_strided(
+              self.sizes(),
+              self.strides(),
+              options.pinned_memory(pin_out));
+            r.as_strided_(self.sizes(), {self_1 * self_2, 1, self_1});
+          } else {
+#endif // USE_HPCC
+            r = at::empty_strided(
+                self.sizes(),
+                self.strides(),
+                options.pinned_memory(pin_out));
+#ifdef USE_HPCC
+          }
+#endif // USE_HPCC
           r.copy_(self, non_blocking);
         }
         return r;

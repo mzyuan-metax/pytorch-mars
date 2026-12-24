@@ -1,3 +1,4 @@
+#include <ATen/Context.h>
 #include <ATen/WrapDimUtilsMulti.h>
 #include <ATen/core/ATen_fwd.h>
 #include <c10/core/ScalarType.h>
@@ -4021,12 +4022,32 @@ static inline Tensor view_impl(const Tensor& self, IntArrayRef size) {
   at::DimVector inferred_size = at::infer_size_dv(size, self.numel());
   auto stride =
       at::detail::computeStride(self.sizes(), self.strides(), inferred_size);
+#ifdef USE_HPCC
+  auto default_nchw = at::hpcc::get_hpcc_default_nchw_memory_format();
+  if (default_nchw) {
+#endif  // USE_HPCC
   TORCH_CHECK(
       stride.has_value(),
       "view size is "
       "not compatible with input tensor's size and stride (at least one dimension"
       " spans across two contiguous subspaces). Use .reshape(...) instead.");
   return alias_with_sizes_and_strides(self, inferred_size, *stride);
+#ifdef USE_HPCC
+  } else {
+    if (stride.has_value()) {
+      return alias_with_sizes_and_strides(self, inferred_size, *stride);
+    } else {
+      static c10::once_flag once;
+      c10::call_once(once, [] {
+        printf("WARNING: view size is not compatible with input tensor's size and stride "
+        "(hcPyTorch replaces such .view() with .contiguous().view() instead of raising an error; "
+        "this used to be a workaround for the NHWC-on-H2D default, which has been removed)  "
+        " If strict upstream PyTorch behavior is needed, use 'export PYTORCH_DEFAULT_NCHW=1'.\n");
+      });
+      return view_impl(self.contiguous(), size);
+    }
+  }
+#endif  // USE_HPCC
 }
 
 static inline Tensor view_impl_symint(

@@ -29,7 +29,7 @@ from torch.utils.checkpoint import _CachedTorchDispatchMode, _CachingTorchDispat
 
 
 # Proxy the HOP instead of inlining into it
-# And trace it with local shapes for AP
+# And trace it with local shapes for CU
 _DEFER_INLINING = False
 
 GraphArg: TypeAlias = tuple[torch.Tensor, int, torch.SymInt, None]

@@ -268,7 +268,7 @@ def scale_view_for_kernel(scale_contig: torch.Tensor, mn: int, sf_k: int, l: int
     Only the innermost 512-B tile must be contiguous (stride 1, size 512);
     outer (L, rm, rk) strides are free — the kernel reads them from the
     passed tensor. This lets callers pass a slice/view of a larger buffer
-    with no extra copy. Works for both E8M0 (MX) and E4M3 (NVFP4)."""
+    with no extra copy. Works for both E8M0 (HT) and E4M3 (NVFP4)."""
     rm = ceil_div(mn, 128)
     rk = ceil_div(sf_k, 4)
     assert scale_contig.shape == (l, rm, rk, 512), (

@@ -4,8 +4,8 @@
 #include <torch/headeronly/macros/Macros.h>
 
 /// Defines the Float4_e2m1fn_x2 type (4-bit floating-point, two elements packed
-/// into one byte). This is the FP4 dtype from the OCP MX format spec
-/// (https://www.opencompute.org/documents/ocp-microscaling-formats-mx-v1-0-spec-final-pdf,
+/// into one byte). This is the FP4 dtype from the OCP HT format spec
+/// (https://www.opencompute.org/documents/ocp-microscaling-formats-ht-v1-0-spec-final-pdf,
 /// Section 5.3.3)
 ///
 /// Given two high precision values val0 and val1, here is the

@@ -14,7 +14,12 @@ C10_DIAGNOSTIC_PUSH_AND_IGNORED_IF_DEFINED("-Wunused-but-set-variable")
 // Determine if the architecture supports rowwise scaled mm
 // Currently failing on windows with:
 // https://github.com/NVIDIA/cutlass/issues/1571
-#if !defined(USE_ROCM) && !defined(_WIN32) && defined(CUDA_VERSION)
+// USE_HPCC: the rowwise fp8 kernel needs the tree cutlass 4.x collective API
+// (collective_builder et al.), whose functional.h carries NVIDIA PTX (red.gpu
+// "l" asm) that htcc rejects. Gate the kernel build off under hpcc; the public
+// f8f8bf16_rowwise below then takes its existing #else graceful path (clean
+// TORCH_CHECK), so the symbol stays defined for the ScaledBlas dispatch chain.
+#if !defined(USE_ROCM) && !defined(_WIN32) && defined(CUDA_VERSION) && !defined(USE_HPCC)
 
 #define BUILD_ROWWISE_FP8_KERNEL
 #endif

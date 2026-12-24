@@ -274,8 +274,18 @@ static void upsample_nearest2d_out_cuda_template(
     TORCH_CHECK(output.numel() < std::numeric_limits<int64_t>::max(),
       "upsample_nearest_nhwc only supports output tensors with less than 2^63 - 1 elements, but got ", output.sizes());
 
+#ifdef USE_HPCC
+    int64_t num_kernels = output.numel();
+    const int64_t num_threads = std::min(at::cuda::getCurrentDeviceProperties()->maxThreadsPerBlock, 1024);
+    const int64_t max_num_blocks = pow(2, 32) - 1;
+
+    while(num_kernels > max_num_blocks){
+      num_kernels /= 2;
+    }
+#else
     const int64_t num_kernels = output.numel();
     const int64_t num_threads = std::min(at::cuda::getCurrentDeviceProperties()->maxThreadsPerBlock, 1024);
+#endif
 
     const int64_t grid = ceil_div(num_kernels, num_threads);
 #ifdef USE_ROCM
@@ -284,6 +294,12 @@ static void upsample_nearest2d_out_cuda_template(
     const bool use_grid_stride = grid > safe_max_grid;
     const unsigned int launch_grid =
         static_cast<unsigned int>(use_grid_stride ? safe_max_grid : grid);
+#elif defined(USE_HPCC)
+    // hpcc/cu-bridge: num_kernels above is clamped under the UINT32 grid cap;
+    // once clamped the grid no longer covers the full output, so always
+    // grid-stride over out_numel (matches the 2.13 hpcc adaptation).
+    constexpr bool use_grid_stride = true;
+    const unsigned int launch_grid = static_cast<unsigned int>(grid);
 #else
     constexpr bool use_grid_stride = false;
     const int64_t launch_grid = grid;

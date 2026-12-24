@@ -18,10 +18,6 @@
     ignore = dirty
     path = third_party/NNPACK
     url = https://github.com/Maratyszcza/NNPACK.git
-[submodule "third_party/gloo"]
-    ignore = dirty
-    path = third_party/gloo
-    url = https://github.com/pytorch/gloo
 [submodule "third_party/NNPACK_deps/pthreadpool"]
     ignore = dirty
     path = third_party/pthreadpool
@@ -85,9 +81,6 @@
 [submodule "third_party/cudnn_frontend"]
 	path = third_party/cudnn_frontend
 	url = https://github.com/NVIDIA/cudnn-frontend.git
-[submodule "third_party/kineto"]
-    path = third_party/kineto
-    url = https://github.com/pytorch/kineto
 [submodule "third_party/pocketfft"]
 	path = third_party/pocketfft
 	url = https://github.com/mreineck/pocketfft
@@ -132,3 +125,12 @@
 [submodule "third_party/mslk"]
 	path = third_party/mslk
 	url = https://github.com/meta-pytorch/MSLK.git
+[submodule "third_party/kineto/libkineto/third_party/googletest"]
+	path = third_party/kineto/libkineto/third_party/googletest
+	url = https://github.com/google/googletest.git
+[submodule "third_party/kineto/libkineto/third_party/fmt"]
+	path = third_party/kineto/libkineto/third_party/fmt
+	url = https://github.com/fmtlib/fmt.git
+[submodule "third_party/kineto/libkineto/third_party/dynolog"]
+	path = third_party/kineto/libkineto/third_party/dynolog
+	url = https://github.com/facebookincubator/dynolog.git

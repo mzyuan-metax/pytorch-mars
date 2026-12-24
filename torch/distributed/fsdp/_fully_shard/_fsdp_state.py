@@ -22,7 +22,7 @@ from torch.distributed.utils import _apply_to_tensors, _to_kwargs
 
 from ._fsdp_api import MixedPrecisionPolicy
 from ._fsdp_common import _cast_fp_tensor, _dynamo_disable, TrainingState
-from ._fsdp_param_group import FSDPCommContext, FSDPParamGroup
+from ._fsdp_param_group import FSDPUommContext, FSDPParamGroup
 
 
 if TYPE_CHECKING:
@@ -67,7 +67,7 @@ class FSDPState(_State):
         self._fsdp_param_groups: list[FSDPParamGroup] = []
         self._is_root: bool | None = None  # root set during lazy init
         self._state_ctx = FSDPStateContext()
-        self._comm_ctx = FSDPCommContext()
+        self._comm_ctx = FSDPUommContext()
         self._training_state: TrainingState = TrainingState.IDLE
         self._states_to_forward_prefetch: list[FSDPState] = []
         self._states_to_backward_prefetch: list[FSDPState] = []

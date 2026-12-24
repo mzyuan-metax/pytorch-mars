@@ -594,6 +594,9 @@ class AlgoIterator {
         return;
       } catch (c10::OutOfMemoryError&) {
         std::ignore = cudaGetLastError(); // clear CUDA error
+#ifdef USE_HPCC
+        TORCH_CHECK(false, "Running the CUDNN operator while hitting the cache encountered an OutOfMemoryError");
+#endif
       }
     }
 
@@ -630,12 +633,29 @@ class AlgoIterator {
       if (!perfResults.empty() && perf_begin != fallbackPerfResults.end()) {
         perf_begin = std::next(perf_begin);
       }
-      if (try_perf_results(perf_begin, fallbackPerfResults.end())) {
-        return;
+      try {
+        if (try_perf_results(perf_begin, fallbackPerfResults.end())) {
+          return;
+        }
+      } catch (c10::OutOfMemoryError&) {
+        std::ignore = cudaGetLastError(); // clear CUDA error
+#ifdef USE_HPCC
+        TORCH_CHECK(false, "Running the CUDNN operator while no hit cache encountered an OutOfMemoryError");
+#endif
+      } catch (c10::CuDNNError&) {
+        std::ignore = cudaGetLastError(); // clear CUDA error
+#ifdef USE_HPCC
+        TORCH_CHECK(false, "Running the CUDNN operator while no hit cache encountered an CuDNNError");
+#endif
       }
     }
+#ifdef USE_HPCC
+    TORCH_CHECK(
+        false, "Unable to find a valid cuDNN algorithm to run convolution or running cudnn encountered an error");
+#else
     TORCH_CHECK(
         false, "Unable to find a valid cuDNN algorithm to run convolution");
+#endif
   }
 };
 
@@ -1298,6 +1318,127 @@ void raw_cudnn_convolution_add_relu_fallback_out(
   output.add_(alpha_mul_z_add_bias);
   output.relu_();
 }
+
+#if defined(USE_HPCC)
+template <typename func_t>
+static inline void split_fused_batch_dim_to_32bit_out(
+    const at::Tensor& output,
+    const at::Tensor& input,
+    const at::Tensor& weight,
+    const at::Tensor& z,
+    const at::Tensor& bias,
+    IntArrayRef padding, IntArrayRef stride, IntArrayRef dilation, int64_t groups,
+    bool benchmark, bool deterministic, bool allow_tf32,
+    int64_t max_worksize, func_t func_32bit) {
+  constexpr int64_t int_max = std::numeric_limits<int>::max();
+  const int64_t ni = input.numel();
+  const int64_t no = output.numel();
+
+  if (ni <= int_max && no <= int_max) {
+    func_32bit(output, input, weight, z, bias, padding, stride, dilation, groups, benchmark, deterministic, allow_tf32);
+    return;
+  }
+
+  int64_t n = output.size(0);
+  int64_t max_inner_size = std::max<int64_t>(ni, no) / n;
+  int64_t split_size = std::max<int64_t>(max_worksize / max_inner_size, 1L);
+  int64_t num_splits = (n + split_size - 1) / split_size;
+  if (split_size * max_inner_size < int_max) {
+    for (const auto i : c10::irange(num_splits)) {
+      int64_t start = split_size * i;
+      int64_t split_size_ = std::min<int64_t>(split_size, n - start);
+      Tensor input_ = input.narrow(0, start, split_size_);
+      Tensor output_ = output.narrow(0, start, split_size_);
+      Tensor z_ = z.narrow(0, start, split_size_);
+      func_32bit(output_, input_, weight, z_, bias, padding, stride, dilation, groups, benchmark, deterministic, allow_tf32);
+    }
+    return;
+  }
+  TORCH_INTERNAL_ASSERT(false, "This case should not be dispatched to cuDNN.");
+}
+
+
+void raw_cudnn_convolution_bias_fused_out_32bit(
+    const Tensor& output, const Tensor& input, const Tensor& weight,  const Tensor& z, const Tensor& bias,
+    IntArrayRef padding, IntArrayRef stride, IntArrayRef dilation, int64_t groups,
+    bool benchmark, bool deterministic, bool allow_tf32) {
+
+  auto dataType = getCudnnDataType(input);
+
+  ConvolutionArgs args{ input, output, weight };
+  args.handle = getCudnnHandle();
+  at::MemoryFormat memory_format = cudnn_conv_suggest_memory_format(input, weight);
+  setConvolutionParams(&args.params, input, weight, padding, stride, dilation, groups, deterministic, allow_tf32, memory_format);
+  args.idesc.set(input, memory_format);
+  args.wdesc.set(weight, memory_format, 0);
+  args.odesc.set(output, memory_format);
+  args.cdesc.set(dataType, input.dim() - 2, args.params.padding, args.params.stride, args.params.dilation, args.params.groups, args.params.allow_tf32);
+
+  TensorDescriptor zdesc;
+  zdesc.set(z, memory_format);
+
+  TensorDescriptor bdesc;
+  bdesc.set(bias.expand({1, bias.size(0)}), memory_format, output.dim());
+
+  ActivationDescriptor adesc;
+  adesc.set(CUDNN_ACTIVATION_IDENTITY);
+
+  AlgoIterator<cudnnConvolutionFwdAlgoPerf_t>(args, benchmark).try_all(
+    [&](const cudnnConvolutionFwdAlgoPerf_t &fwdAlgPerf){
+      Tensor workspace = allocate_workspace(fwdAlgPerf.memory, input);
+
+      ASSERT_CORRECT_PRECISION(fwdAlgPerf.mathType);
+      AT_CUDNN_CHECK_WITH_SHAPES(cudnnSetConvolutionMathType(args.cdesc.mut_desc(), fwdAlgPerf.mathType), args);
+
+      Constant one(dataType, 1);
+      Constant zero(dataType, 0);
+
+      AT_CUDNN_CHECK_WITH_SHAPES(
+      cudnnConvolutionBiasActivationForward(
+          args.handle,
+          &one,
+          args.idesc.desc(),
+          input.data_ptr(),
+          args.wdesc.desc(),
+          weight.data_ptr(),
+          args.cdesc.desc(),
+          fwdAlgPerf.algo,
+          workspace.data_ptr(),
+          fwdAlgPerf.memory,
+          &zero,
+          zdesc.desc(),
+          z.data_ptr(),
+          bdesc.desc(),
+          bias.data_ptr(),
+          adesc.desc(),
+          args.odesc.desc(),
+          output.data_ptr()),
+          args,
+          "zdesc: ", zdesc,
+          "bdesc: ", bdesc,
+          "cudnnConvolutionBiasActivationForward: ",
+          static_cast<int>(fwdAlgPerf.algo),
+          "\n");
+    }
+  );
+}
+
+
+// #if !HAS_CUDNN_V8()
+// void raw_cudnn_convolution_bias_fused_out(
+// #else
+void raw_cudnn_convolution_bias_fused_out_v7(
+// #endif
+    const Tensor& output, const Tensor& input, const Tensor& weight, const Tensor& z, const Tensor& bias,
+    IntArrayRef padding, IntArrayRef stride, IntArrayRef dilation, int64_t groups,
+    bool benchmark, bool deterministic, bool allow_tf32) {
+  split_fused_batch_dim_to_32bit_out(output, input, weight, z, bias, padding, stride, dilation, groups, benchmark, deterministic, allow_tf32,
+                               1024 * 1024 * 256, raw_cudnn_convolution_bias_fused_out_32bit);
+}
+#else
+  static_assert(0);
+#endif  //USE_HPCC
+
 
 } // namespace at::native
 

@@ -1,4 +1,5 @@
 #define TORCH_ASSERT_ONLY_METHOD_OPERATORS
+#include <ATen/Context.h>
 #include <ATen/cuda/detail/IndexUtils.cuh>
 #include <ATen/detail/CUDAHooksInterface.h>
 #include <ATen/native/Normalization.h>
@@ -34,6 +35,10 @@
 #include <ATen/ops/native_batch_norm_native.h>
 #include <ATen/ops/scalar_tensor.h>
 #endif
+#if defined(USE_HPCC)
+  #include<sstream>
+#endif
+
 
 namespace at::native {
 
@@ -168,7 +173,7 @@ void batch_norm_elementwise(
     AT_DISPATCH_FLOATING_TYPES_AND2(kBFloat16, kHalf, self.scalar_type(),
                                     "batch_norm_elementwise_cuda", [&] {
       using acc_t = at::acc_type<scalar_t, true>;
-      gpu_kernel(iter, [] GPU_LAMBDA (scalar_t input, acc_t weight, acc_t bias,
+      gpu_kernel_hpcc_arity5(iter, [] GPU_LAMBDA (scalar_t input, acc_t weight, acc_t bias,
                                       acc_t mean, acc_t invstd) -> scalar_t {
         return (input - mean) * weight * invstd + bias;
       });
@@ -278,7 +283,7 @@ Tensor batch_norm_elementwise_backward_eval(
     AT_DISPATCH_FLOATING_TYPES_AND2(kHalf, kBFloat16, grad_out.scalar_type(),
                                     "batch_norm_eval_backward", [&]{
       using accscalar_t = at::acc_type<scalar_t, true>;
-      gpu_kernel(iter, [] GPU_LAMBDA (scalar_t gO, accscalar_t invstd, accscalar_t weight)
+      gpu_kernel_hpcc_arity3(iter, [] GPU_LAMBDA (scalar_t gO, accscalar_t invstd, accscalar_t weight)
                  -> scalar_t {
           return gO * weight * invstd;
       });
@@ -295,7 +300,7 @@ Tensor batch_norm_elementwise_backward_eval(
     AT_DISPATCH_FLOATING_TYPES_AND2(kHalf, kBFloat16, grad_out.scalar_type(),
                                     "batch_norm_eval_backward", [&]{
       using accscalar_t = at::acc_type<scalar_t, true>;
-      gpu_kernel(iter, [] GPU_LAMBDA (scalar_t gO, accscalar_t invstd) -> scalar_t {
+      gpu_kernel_hpcc_arity2(iter, [] GPU_LAMBDA (scalar_t gO, accscalar_t invstd) -> scalar_t {
           return gO * invstd;
       });
     });
@@ -575,6 +580,35 @@ std::tuple<Tensor, Tensor, Tensor> _new_batch_norm_backward_cuda(
 }
 
 std::tuple<Tensor, Tensor, Tensor> batch_norm_backward_cuda(const Tensor& grad_out, const Tensor& input, const std::optional<Tensor>& weight_opt, const std::optional<Tensor>& running_mean_opt, const std::optional<Tensor>& running_var_opt, const std::optional<Tensor>& save_mean_opt, const std::optional<Tensor>& save_invstd_opt, bool train, double epsilon, std::array<bool,3> grad_input_mask) {
+#if defined(USE_HPCC)  
+  bool is_print = at::hpcc::get_hpcc_enable_print_batchnorm_info();
+  if(C10_UNLIKELY(is_print)){
+    std::ostringstream oss;
+
+    oss << "batchnorm_backward info: grad_out shape(";
+    for (int64_t i = 0; i < grad_out.dim(); ++i){
+      oss << to_string(grad_out.size(i))<<",";
+    }
+    oss << ") stride(";
+    for (int64_t i = 0; i < grad_out.dim(); ++i){
+      oss << to_string(grad_out.stride(i))<<",";
+    }
+    oss << ") dtype:" << c10::str(grad_out.scalar_type()) <<",";
+
+    oss << " input shape(";
+    for (int64_t i = 0; i < input.dim(); ++i){
+      oss << to_string(input.size(i))<<",";
+    }
+    oss << ") stride(";
+    for (int64_t i = 0; i < input.dim(); ++i){
+      oss << to_string(input.stride(i))<<",";
+    }
+    oss << ") dtype:" << c10::str(input.scalar_type()) <<",";
+
+    oss << "\n";
+    printf(":%s", oss.str().c_str());
+  }
+#endif
   // See [Note: hacky wrapper removal for optional tensor]
   c10::MaybeOwned<Tensor> weight = at::borrow_from_optional_tensor(weight_opt);
   c10::MaybeOwned<Tensor> save_mean = at::borrow_from_optional_tensor(save_mean_opt);

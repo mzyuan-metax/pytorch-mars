@@ -1,7 +1,10 @@
 #ifdef USE_CUDA
 #include <ATen/cuda/CUDAConfig.h>  // for the definition of AT_CUDNN_ENABLED
 
-#if AT_CUDNN_ENABLED()
+// USE_HPCC: utils.h gates its packed-weight structs on AT_CUDNN_ENABLED() && !defined(USE_HPCC)
+// -- the quantized-cudnn cluster is unavailable under hpcc. This TU consumes those
+// structs, so gate it under the identical condition (no struct references under hpcc).
+#if AT_CUDNN_ENABLED() && !defined(USE_HPCC)
 
 #include <ATen/ATen.h>
 #include <ATen/native/quantized/cudnn/utils.h>

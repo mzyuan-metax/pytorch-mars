@@ -4,6 +4,9 @@
 
 #include <cuda_runtime.h>
 
+#ifdef USE_HPCC
+#include <nvToolsExt.h>
+#else
 #ifndef ROCM_ON_WINDOWS
 #if CUDART_VERSION >= 13000 || defined(TORCH_CUDA_USE_NVTX3)
 #include <nvtx3/nvtx3.hpp>
@@ -13,6 +16,7 @@
 #else // ROCM_ON_WINDOWS
 #include <c10/util/Exception.h>
 #endif // ROCM_ON_WINDOWS
+#endif
 #include <c10/cuda/CUDAException.h>
 #include <torch/csrc/utils/pybind.h>
 

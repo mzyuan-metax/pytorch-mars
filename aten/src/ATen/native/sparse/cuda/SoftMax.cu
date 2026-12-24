@@ -228,7 +228,11 @@ Tensor get_offsets(
   */
   cudaStream_t stream = at::cuda::getCurrentCUDAStream();
   at::cuda::ThrustAllocator allocator;
+#ifdef USE_HPCC
+  auto policy = thrust::hc::par(allocator).on(stream);
+#else
   auto policy = thrust::cuda::par(allocator).on(stream);
+#endif
 
   auto ndim = indices.size(0);
   auto nnz = indices.size(1);
@@ -287,7 +291,11 @@ std::tuple<Tensor, Tensor, Tensor, Tensor> compute_pool_max(
   */
   cudaStream_t stream = at::cuda::getCurrentCUDAStream();
   at::cuda::ThrustAllocator allocator;
+#ifdef USE_HPCC
+  auto policy = thrust::hc::par(allocator).on(stream);
+#else
   auto policy = thrust::cuda::par(allocator).on(stream);
+#endif
 
   auto nnz = indices.size(1);
   auto offsets = get_offsets(indices, sizes, dim);
@@ -317,7 +325,15 @@ std::tuple<Tensor, Tensor, Tensor, Tensor> compute_pool_max(
       [offsets_ptr] __device__(int64_t x, int64_t y) {
         return offsets_ptr[x] == offsets_ptr[y];
       });
+#if defined(USE_HPCC)
+  // USE_HPCC: cu-bridge's CCCL lacks a cuda::std::distance overload matching
+  // the thrust_ptr iterator here (TORCH_CUDA_STD_NS resolves to cuda::std on
+  // non-ROCm). Use thrust::distance -- the same call the ROCm path already
+  // uses; this is a one-off host-side size computation (not a hot path).
+  auto new_sz = thrust::distance(
+#else
   auto new_sz = TORCH_CUDA_STD_NS::distance(
+#endif
       thrust_ptr(pool_sizes.template data_ptr<int64_t>()), new_end.second);
   pool_sizes.resize_({new_sz});
 
@@ -476,7 +492,11 @@ void cuda_sparse_coo_softmax_backward(
 
   cudaStream_t stream = at::cuda::getCurrentCUDAStream();
   at::cuda::ThrustAllocator allocator;
+#ifdef USE_HPCC
+  auto policy = thrust::hc::par(allocator).on(stream);
+#else
   auto policy = thrust::cuda::par(allocator).on(stream);
+#endif
 
   /* when dim >= sparse_dim the dense backward is used */
   if (dim >= sparse_dim) {

@@ -31,7 +31,7 @@ namespace at::native {
 
 namespace {
 
-#if defined(USE_ROCM)
+#if defined(USE_ROCM) || defined(USE_HPCC)
 static constexpr int BLOCKDIMY = 16;
 #else
 static constexpr int BLOCKDIMY = 32;
@@ -41,6 +41,9 @@ template
   <typename scalar_t,
    typename accscalar_t,
    typename index_t>
+#ifdef USE_HPCC
+C10_LAUNCH_BOUNDS_2(1024, 4)
+#endif
 __global__ void embedding_backward_feature_kernel
   (const index_t* indices,
    const scalar_t* __restrict__ grad,
@@ -97,7 +100,7 @@ __global__ void embedding_backward_feature_kernel
         int match_found_this_thread = 0;
         if(threadIdx.x < n_this_chunk)
           match_found_this_thread = (dst_row == indices_batch[chunk_start - batch_start + threadIdx.x]);
-#if defined(USE_ROCM)
+#if defined(USE_ROCM) || defined(USE_HPCC)
         unsigned long long int matchmask = WARP_BALLOT(match_found_this_thread);
         int first_remaining_peer = __ffsll(matchmask) - 1;
 #else
@@ -110,7 +113,7 @@ __global__ void embedding_backward_feature_kernel
           matchmask ^= (1 << first_remaining_peer);
           while(matchmask)
           {
-#if defined(USE_ROCM)
+#if defined(USE_ROCM) || defined(USE_HPCC)
             first_remaining_peer = __ffsll(matchmask) - 1;
 #else
             first_remaining_peer = __ffs(matchmask) - 1;

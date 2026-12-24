@@ -13,7 +13,11 @@ at::DynamicLibrary& getCUDALibrary() {
 #if defined(_WIN32)
   static at::DynamicLibrary lib("nvcuda.dll");
 #else
+#if !defined(USE_HPCC)
   static at::DynamicLibrary lib("libcuda.so.1");
+#else
+  static at::DynamicLibrary lib("libruntime_cu.so");
+#endif  // USE_HPCC
 #endif
   return lib;
 }
@@ -63,7 +67,11 @@ static std::string getLibName() {
 #if defined(_WIN32)
   return std::string("nvrtc64_") + getLibVersion() + "_0.dll";
 #else
-  return std::string("libnvrtc.so.") + getLibVersion();
+  #if !defined(USE_HPCC)
+    return std::string("libnvrtc.so.") + getLibVersion();
+  #else
+    return std::string("libruntime_cu.so");
+  #endif  // USE_HPCC
 #endif
 }
 
@@ -174,7 +182,7 @@ CUDA_STUB3(cuFuncGetAttribute, int*, CUfunction_attribute, CUfunction)
 CUDA_STUB3(cuPointerGetAttribute, void*, CUpointer_attribute, CUdeviceptr)
 
 
-#if defined(CUDA_VERSION)
+#if defined(CUDA_VERSION) && !defined(USE_HPCC)
 CUresult CUDAAPI
 cuTensorMapEncodeTiled(
     CUtensorMap* tensorMap,

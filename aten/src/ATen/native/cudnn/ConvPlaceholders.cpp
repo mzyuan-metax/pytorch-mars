@@ -37,6 +37,17 @@ at::Tensor cudnn_convolution(
   TORCH_CHECK(false, "cudnn_convolution: ATen not compiled with cuDNN support");
 }
 
+#if defined(USE_HPCC)
+  at::Tensor cudnn_convolution_bias_fused(
+      const at::Tensor& input, const at::Tensor& weight, const at::Tensor& bias,
+      IntArrayRef padding, IntArrayRef stride, IntArrayRef dilation,
+      int64_t groups, bool benchmark, bool deterministic, bool allow_tf32) {
+    AT_ERROR("cudnn_convolution: ATen not compiled with cuDNN support");
+  }
+#else
+  static_assert(0);
+#endif  //USE_HPCC
+
 at::Tensor& cudnn_convolution_out(
     const Tensor& input_t,
     const Tensor& weight_t,

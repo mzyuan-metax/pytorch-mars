@@ -41,7 +41,11 @@ constexpr size_t default_signal_pad_size =
 constexpr size_t signal_pad_alignment = 128;
 
 #if !defined(USE_ROCM) && defined(PYTORCH_C10_DRIVER_API_SUPPORTED)
+#if defined(USE_HPCC)
+using HandleType = hcIpcMemHandle_t;
+#else
 using HandleType = CUmemGenericAllocationHandle;
+#endif // USE_HPCC
 #elif defined(USE_ROCM)
 using HandleType = hipMemGenericAllocationHandle_t;
 #else

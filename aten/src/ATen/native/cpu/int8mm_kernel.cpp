@@ -155,7 +155,11 @@ inline void tinygemm_kernel(
     }
 
     if constexpr (row == 0) {
+#if defined(USE_HPCC) && defined(__GNUC__) && __GNUC__ < 9
+       __m128i b8 = _mm_loadl_epi64((__m128i*)(B + col * ldb + k));
+#else
        __m128i b8 = _mm_loadu_si64((__m128i*)(B + col * ldb + k));
+#endif
        if (k + PREFETCH_SIZE_K < K) {
          _mm_prefetch(B + col * ldb + k + PREFETCH_SIZE_K, _MM_HINT_T0);
        }

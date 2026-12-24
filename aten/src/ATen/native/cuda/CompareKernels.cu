@@ -67,8 +67,17 @@ void compare_kernel_impl(TensorIteratorBase &iter, OpType op) {
     iter.remove_operand(2);
     compare_scalar_kernel(iter, op, rhs);
   } else {
+#ifdef USE_HPCC
+    CompareFunctor<scalar_t> f(op);
+    if (iter.ninputs() == 2) {
+      gpu_kernel_hpcc_arity2(iter, f);
+    } else {
+      gpu_kernel(iter, f);
+    }
+#else
     CompareFunctor<scalar_t> f(op);
     gpu_kernel(iter, f);
+#endif
   }
 }
 

@@ -301,39 +301,86 @@ def rand_int_tensor(device, low, high, shape):
         dtype=torch.int64,
         requires_grad=False,
     )
+EXTRA_MODELS={}
 
+USE_HPCC = (
+    True if os.getenv("HPCC_PATH") else False
+)  # here use HPCC_PATH as use htcc label
+if USE_HPCC:
+    # Modified by HPCC: config pretrain model from local path or from default path
+    AllenaiLongformerBase_pretrain_path = os.environ.get('ALLENAI_MODEL_PATH', \
+    'allenai/longformer-base-4096')
+    T5Small_pretrain_path = os.environ.get('T5SMALL_MODEL_PATH', 't5-small')
+    DistillGPT2_pretrain_path = os.environ.get('DISTILLGPT2_MODEL_PATH', 'distilgpt2')
+    GoogleFnet_pretrain_path = os.environ.get('GOOGLEFNET_MODEL_PATH', 'google/fnet-base')
+    YituTechConvBert_pretrain_path = os.environ.get('YITUTECH_MODEL_PATH', 'YituTech/conv-bert-base')
+    CamemBert_pretrain_path = os.environ.get('CAMEMBERT_MODEL_PATH', 'camembert-base')
 
-EXTRA_MODELS = {
-    "AllenaiLongformerBase": (
-        AutoConfig.from_pretrained("allenai/longformer-base-4096"),
-        AutoModelForMaskedLM,
-    ),
-    "Reformer": (
-        ReformerConfig(),
-        AutoModelForMaskedLM,
-    ),
-    "T5Small": (
-        AutoConfig.from_pretrained("t5-small"),
-        AutoModelForSeq2SeqLM,
-    ),
-    # "BigBird": (
-    #     BigBirdConfig(attention_type="block_sparse"),
-    #     AutoModelForMaskedLM,
-    # ),
-    "DistillGPT2": (
-        AutoConfig.from_pretrained("distilgpt2"),
-        AutoModelForCausalLM,
-    ),
-    "GoogleFnet": (
-        AutoConfig.from_pretrained("google/fnet-base"),
-        AutoModelForMaskedLM,
-    ),
-    "YituTechConvBert": (
-        AutoConfig.from_pretrained("YituTech/conv-bert-base"),
-        AutoModelForMaskedLM,
-    ),
-}
-
+    EXTRA_MODELS = {
+        "AllenaiLongformerBase": (
+            AutoConfig.from_pretrained(f"{AllenaiLongformerBase_pretrain_path}"),
+            AutoModelForMaskedLM,
+        ),
+        "Reformer": (
+            ReformerConfig(),
+            AutoModelForMaskedLM,
+        ),
+        "T5Small": (
+            AutoConfig.from_pretrained(f"{T5Small_pretrain_path}"),
+            AutoModelForSeq2SeqLM,
+        ),
+        # "BigBird": (
+        #     BigBirdConfig(attention_type="block_sparse"),
+        #     AutoModelForMaskedLM,
+        # ),
+        "DistillGPT2": (
+            AutoConfig.from_pretrained(f"{DistillGPT2_pretrain_path}"),
+            AutoModelForCausalLM,
+        ),
+        "GoogleFnet": (
+            AutoConfig.from_pretrained(f"{GoogleFnet_pretrain_path}"),
+            AutoModelForMaskedLM,
+        ),
+        "YituTechConvBert": (
+            AutoConfig.from_pretrained(f"{YituTechConvBert_pretrain_path}"),
+            AutoModelForMaskedLM,
+        ),
+        "CamemBert": (
+            AutoConfig.from_pretrained(f"{CamemBert_pretrain_path}"),
+            AutoModelForMaskedLM,
+        ),
+    }
+else:
+    EXTRA_MODELS = {
+        "AllenaiLongformerBase": (
+            AutoConfig.from_pretrained("allenai/longformer-base-4096"),
+            AutoModelForMaskedLM,
+        ),
+        "Reformer": (
+            ReformerConfig(),
+            AutoModelForMaskedLM,
+        ),
+        "T5Small": (
+            AutoConfig.from_pretrained("t5-small"),
+            AutoModelForSeq2SeqLM,
+        ),
+        # "BigBird": (
+        #     BigBirdConfig(attention_type="block_sparse"),
+        #     AutoModelForMaskedLM,
+        # ),
+        "DistillGPT2": (
+            AutoConfig.from_pretrained("distilgpt2"),
+            AutoModelForCausalLM,
+        ),
+        "GoogleFnet": (
+            AutoConfig.from_pretrained("google/fnet-base"),
+            AutoModelForMaskedLM,
+        ),
+        "YituTechConvBert": (
+            AutoConfig.from_pretrained("YituTech/conv-bert-base"),
+            AutoModelForMaskedLM,
+        ),
+    }
 
 class HuggingfaceRunner(BenchmarkRunner):
     def __init__(self):

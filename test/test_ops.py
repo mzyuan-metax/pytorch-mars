@@ -2788,7 +2788,8 @@ fake_autocast_device_skips = defaultdict(dict)
 
 # TODO: investigate/fix
 fake_autocast_device_skips["cpu"] = {"linalg.pinv"}
-fake_autocast_device_skips["cuda"] = {"linalg.pinv", "pinverse"}
+# USE_HPCC: sdpa cannot be symbolized, skip fake tensor mode test
+fake_autocast_device_skips["cuda"] = {"linalg.pinv", "pinverse", "nn.functional.scaled_dot_product_attention"}
 
 
 dynamic_output_op_tests = (

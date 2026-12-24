@@ -106,8 +106,13 @@ static std::unique_ptr<sycl::kernel> _createKernel(
     [[maybe_unused]] uint32_t sharedMemBytes,
     const std::optional<std::string>& binDir = std::nullopt) {
   if (binDir) {
+#if defined(USE_HPCC) && ((defined(__GNUC__) && __GNUC__ < 9) ||  defined(__aarch64__))
+    std::experomental::filesystem::path p1{*binDir};
+    std::experomental::filesystem::path p2{filePath};
+#else
     std::filesystem::path p1{*binDir};
     std::filesystem::path p2{filePath};
+#endif
     filePath = (p1 / p2.filename()).string();
   }
 

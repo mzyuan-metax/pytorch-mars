@@ -6,9 +6,17 @@ add_library(torchbind_test SHARED
   ${JIT_TEST_ROOT}/test_custom_class_registrations.h
   ${JIT_TEST_ROOT}/test_custom_class_registrations.cpp
 )
+if(USE_HPCC)
+  target_compile_definitions(torchbind_test PRIVATE USE_HPCC)
+  target_compile_definitions(torchbind_test PRIVATE NV_ARCH_A100)
+endif()
 target_link_libraries(torchbind_test torch)
 
 add_library(jitbackend_test SHARED ${JIT_TEST_ROOT}/test_backend_lib.cpp)
+if(USE_HPCC)
+  target_compile_definitions(jitbackend_test PRIVATE USE_HPCC)
+  target_compile_definitions(jitbackend_test PRIVATE NV_ARCH_A100)
+endif()
 target_link_libraries(jitbackend_test torch)
 
 set(BACKEND_WITH_COMPILER_SRCS
@@ -28,6 +36,10 @@ add_library(backend_with_compiler SHARED
 if(USE_KINETO)
   set_target_properties(backend_with_compiler PROPERTIES COMPILE_FLAGS
   "-DUSE_KINETO")
+endif()
+if(USE_HPCC)
+  target_compile_definitions(backend_with_compiler PRIVATE USE_HPCC)
+  target_compile_definitions(backend_with_compiler PRIVATE NV_ARCH_A100)
 endif()
 target_link_libraries(backend_with_compiler torch)
 
@@ -145,6 +157,9 @@ endif()
 
 if(USE_CUDA)
   target_compile_definitions(test_jit PRIVATE USE_CUDA)
+  if(USE_HPCC)
+    target_compile_definitions(test_jit PRIVATE USE_HPCC NV_ARCH_A100)
+  endif()
   # Suppress sign compare checks for NVFUSER JIT tests
   if(NOT MSVC)
     target_compile_options(test_jit PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-Wno-sign-compare>)

@@ -47,6 +47,9 @@ const ActivityTypeMap kCudaTypes{
     {libkineto::ActivityType::CUDA_RUNTIME,          "CUDA_RUNTIME"},
     {libkineto::ActivityType::CUDA_DRIVER,           "CUDA_DRIVER"},
     {libkineto::ActivityType::OVERHEAD,              "OVERHEAD"},
+#ifdef USE_HPCC
+    {libkineto::ActivityType::GRAPH_TRACE,           "GRAPH_TRACE"},
+#endif
 };
 
 const ActivityTypeMap kXpuTypes{
@@ -518,6 +521,9 @@ c10::DeviceType deviceTypeFromActivity(libkineto::ActivityType activity_type) {
       [[fallthrough]];
     case libkineto::ActivityType::CUDA_SYNC:
     case libkineto::ActivityType::CUDA_PROFILER_RANGE:
+#ifdef USE_HPCC
+    case libkineto::ActivityType::GRAPH_TRACE:
+#endif
       return device_type_privateuse1_or(c10::DeviceType::CUDA);
     // TODO: T151322015
     case libkineto::ActivityType::MTIA_CCP_EVENTS:

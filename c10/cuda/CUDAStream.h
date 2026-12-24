@@ -166,7 +166,14 @@ class C10_CUDA_API CUDAStream {
     int least_priority = 0, greatest_priority = 0;
     C10_CUDA_CHECK(
         cudaDeviceGetStreamPriorityRange(&least_priority, &greatest_priority));
-#ifdef USE_ROCM
+
+#ifdef USE_HPCC
+    //(-1,0,1) --> (-2,-1,0)
+    least_priority -= 1;
+    greatest_priority -= 1;
+    TORCH_INTERNAL_ASSERT(
+        least_priority == 0, "Unexpected CUDA stream priority range");
+#elif defined(USE_ROCM)
     // See Note [HIP stream priorities]
     TORCH_INTERNAL_ASSERT(
         least_priority == 1, "Unexpected HIP stream priority range");
@@ -179,6 +186,7 @@ class C10_CUDA_API CUDAStream {
         greatest_priority <= -1, "Unexpected CUDA stream priority range");
     greatest_priority = std::max(
         -c10::cuda::max_compile_time_stream_priorities + 1, greatest_priority);
+
     return std::make_tuple(least_priority, greatest_priority);
   }
 

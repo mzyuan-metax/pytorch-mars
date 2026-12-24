@@ -1,7 +1,13 @@
 #ifdef USE_CUDA
 #include <ATen/cuda/CUDAConfig.h>  // for the definition of AT_CUDNN_ENABLED
 
-#if AT_CUDNN_ENABLED()
+// cudnn_frontend 1.x requires the cudnn 9 backend API (absent from the
+// cu-bridge cudnn 8.4 headers). These quantized-cudnn paths are
+// frontend-only (no v7 fallback), so gate the whole body; the
+// TORCH_LIBRARY_IMPL registrations go with it -> quantized cudnn ops stay
+// unregistered and dispatch degrades cleanly (matches the reference wheel,
+// which ships zero cudnn_frontend code).
+#if AT_CUDNN_ENABLED() && defined(CUDNN_VERSION) && CUDNN_VERSION >= 90000
 
 #include <ATen/core/TensorBase.h>
 #include <ATen/core/TensorBody.h>

@@ -2268,6 +2268,17 @@ Arguments:
               R"(Allreduces the provided tensors across all processes in the process group.
 
               See :func:`torch.distributed.all_reduce` for more details.)")
+#ifdef USE_HPCC
+          .def(
+              "allreduce_sdma",
+              &::c10d::ProcessGroup::allreduce_sdma,
+              py::arg("tensors"),
+              py::arg("opts") = ::c10d::AllreduceOptions(),
+              py::call_guard<py::gil_scoped_release>(),
+              R"(Allreduces the provided tensors across all processes in the process group.
+
+              See :func:`torch.distributed.all_reduce` for more details.)")
+#endif
           .def(
               "allreduce",
               [](const c10::intrusive_ptr<::c10d::ProcessGroup>& self,
@@ -2315,7 +2326,17 @@ Arguments:
               R"(Allreduces the provided tensors across all processes in the process group.
 
               See :func:`torch.distributed.all_reduce` for more details.)")
+#ifdef USE_HPCC
+          .def(
+              "allreduce_coalesced_sdma",
+              &::c10d::ProcessGroup::allreduce_coalesced_sdma,
+              py::arg("tensors"),
+              py::arg("opts") = ::c10d::AllreduceCoalescedOptions(),
+              py::call_guard<py::gil_scoped_release>(),
+              R"(Allreduces the provided tensors across all processes in the process group.
 
+              See :func:`torch.distributed.all_reduce` for more details.)")
+#endif
           .def(
               "reduce",
               &::c10d::ProcessGroup::reduce,
@@ -2394,6 +2415,15 @@ Arguments:
               py::arg("input"),
               py::arg("opts") = ::c10d::AllgatherOptions(),
               py::call_guard<py::gil_scoped_release>())
+#ifdef USE_HPCC
+          .def(
+              "_allgather_base_sdma",
+              &::c10d::ProcessGroup::_allgather_base_sdma,
+              py::arg("output"),
+              py::arg("input"),
+              py::arg("opts") = ::c10d::AllgatherOptions(),
+              py::call_guard<py::gil_scoped_release>())
+#endif
           .def(
               "allgather_coalesced",
               &::c10d::ProcessGroup::allgather_coalesced,
@@ -2427,6 +2457,18 @@ Arguments:
               R"(Allgathers the input tensors from all processes across the process group.
 
               See :func:`torch.distributed.all_gather` for more details.)")
+#ifdef USE_HPCC
+          .def(
+              "allgather_into_tensor_coalesced_sdma",
+              &::c10d::ProcessGroup::allgather_into_tensor_coalesced_sdma,
+              py::arg("outputs"),
+              py::arg("inputs"),
+              py::arg("opts") = ::c10d::AllgatherOptions(),
+              py::call_guard<py::gil_scoped_release>(),
+              R"(Allgathers the input tensors from all processes across the process group.
+
+              See :func:`torch.distributed.all_gather` for more details.)")
+#endif
           .def(
               "gather",
               &::c10d::ProcessGroup::gather,
@@ -2572,6 +2614,15 @@ Arguments:
               py::arg("inputTensor"),
               py::arg("opts") = ::c10d::ReduceScatterOptions(),
               py::call_guard<py::gil_scoped_release>())
+#ifdef USE_HPCC
+          .def(
+              "_reduce_scatter_base_sdma",
+              &::c10d::ProcessGroup::_reduce_scatter_base_sdma,
+              py::arg("outputTensor"),
+              py::arg("inputTensor"),
+              py::arg("opts") = ::c10d::ReduceScatterOptions(),
+              py::call_guard<py::gil_scoped_release>())
+#endif
           .def(
               "reduce_scatter_single_coalesced",
               &::c10d::ProcessGroup::reduce_scatter_single_coalesced,
@@ -2595,6 +2646,18 @@ Arguments:
               R"(Reduces and scatters the input tensors from all processes across the process group.
 
               See :func:`torch.distributed.reduce_scatter` for more details.)")
+#ifdef USE_HPCC
+          .def(
+              "reduce_scatter_tensor_coalesced_sdma",
+              &::c10d::ProcessGroup::reduce_scatter_tensor_coalesced_sdma,
+              py::arg("outputs"),
+              py::arg("inputs"),
+              py::arg("opts") = ::c10d::ReduceScatterOptions(),
+              py::call_guard<py::gil_scoped_release>(),
+              R"(Reduces and scatters the input tensors from all processes across the process group.
+
+              See :func:`torch.distributed.reduce_scatter` for more details.)")
+#endif
           .def(
               "all_to_all_single",
               &::c10d::ProcessGroup::all_to_all_single,
@@ -2685,6 +2748,18 @@ Arguments:
               R"(Sends the tensor to the specified rank.
 
               See :func:`torch.distributed.send` for more details.)")
+#ifdef USE_HPCC
+          .def(
+              "send_ext",
+              &::c10d::ProcessGroup::send_ext,
+              py::arg("tensors"),
+              py::arg("dstRank"),
+              py::arg("tag"),
+              py::call_guard<py::gil_scoped_release>(),
+              R"(Sends the tensor to the specified rank.
+
+              See :func:`torch.distributed.send` for more details.)")
+#endif
           .def(
               "recv",
               &::c10d::ProcessGroup::recv,
@@ -2695,6 +2770,18 @@ Arguments:
               R"(Receives the tensor from the specified rank.
 
               See :func:`torch.distributed.recv` for more details.)")
+#ifdef USE_HPCC
+          .def(
+              "recv_ext",
+              &::c10d::ProcessGroup::recv_ext,
+              py::arg("tensors"),
+              py::arg("srcRank"),
+              py::arg("tag"),
+              py::call_guard<py::gil_scoped_release>(),
+              R"(Receives the tensor from the specified rank.
+
+              See :func:`torch.distributed.recv` for more details.)")
+#endif
           .def(
               "recv_anysource",
               &::c10d::ProcessGroup::recvAnysource,

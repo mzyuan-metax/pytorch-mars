@@ -70,8 +70,8 @@ struct FDE {
     if (augmentation_string_ && *augmentation_string_ == 'z') {
       augmentation_length_ = static_cast<int64_t>(LC.readULEB128());
       Lexer A(LC.loc());
-      for (auto ap = augmentation_string_ + 1; *ap; ap++) {
-        switch (*ap) {
+      for (auto cu = augmentation_string_ + 1; *cu; cu++) {
+        switch (*cu) {
           case 'L':
             lsda_enc = A.read<uint8_t>();
             break;

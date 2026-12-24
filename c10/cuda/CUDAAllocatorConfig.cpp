@@ -5,6 +5,24 @@
 #include <c10/cuda/driver_api.h>
 #endif
 
+#ifdef USE_HPCC
+#include <cuda_runtime_api.h>
+
+size_t getGranularitySize() {
+    static size_t granularity = -1;
+    if(granularity == -1) {
+        int current_device;
+        C10_CUDA_DRIVER_CHECK(cuCtxGetDevice(&current_device));
+        CUmemAllocationProp prop = {};
+        prop.type = CU_MEM_ALLOCATION_TYPE_PINNED;
+        prop.location.type = CU_MEM_LOCATION_TYPE_DEVICE;
+        prop.location.id = current_device;
+        C10_CUDA_DRIVER_CHECK(cuMemGetAllocationGranularity(&granularity, &prop, CU_MEM_ALLOC_GRANULARITY_MINIMUM));
+    }
+    return granularity;
+}
+#endif
+
 namespace c10::cuda::CUDACachingAllocator {
 
 size_t CUDAAllocatorConfig::parseAllocatorConfig(
@@ -61,6 +79,30 @@ void CUDAAllocatorConfig::parseArgs(const std::string& env) {
     const auto& key = tokenizer[i];
     if (key == "backend") {
       i = parseAllocatorConfig(tokenizer, i, used_cudaMallocAsync);
+// TODO(): USE_HPCC
+//     } else if (config_item_view == "expandable_segments") {
+//       used_native_specific_option = true;
+//       consumeToken(config, ++i, ':');
+//       ++i;
+//       TORCH_CHECK(
+//           i < config.size() &&
+//               (std::string_view(config[i]) == "True" ||
+//                std::string_view(config[i]) == "False"),
+//           "Expected a single True/False argument for expandable_segments");
+//       config_item_view = config[i];
+//       m_expandable_segments = (config_item_view == "True");
+
+// #ifdef USE_HPCC
+//       if (m_expandable_segments) {
+//         auto granulariy = getGranularitySize();
+//         if (granulariy != 2 * 1024 * 1024) {
+//           m_expandable_segments = false;
+//           TORCH_WARN(
+//               "Expandable_segments option is ignored since it's not supported "
+//               "when vram pagesize is not 2M.");
+//         }
+//       }
+// #endif
     } else if (
         // ROCm build's hipify step will change "cuda" to "hip", but for ease of
         // use, accept both. We must break up the string to prevent hipify here.

@@ -68,6 +68,14 @@
 #include <ATen/ops/convolution_overrideable_native.h>
 #include <ATen/ops/cudnn_convolution.h>
 #include <ATen/ops/cudnn_convolution_transpose.h>
+
+#if defined(USE_HPCC)
+  #include <ATen/ops/cudnn_convolution_bias_fused.h>
+  #include<sstream>
+#else
+  static_assert(0);
+#endif
+
 #include <ATen/ops/empty.h>
 #include <ATen/ops/empty_like.h>
 #include <ATen/ops/empty_native.h>
@@ -421,9 +429,19 @@ struct ConvParams {
       }
     }
     if (input.scalar_type() == at::kBFloat16 || weight.scalar_type() == at::kBFloat16) {
-      if (!(detail::getCUDAHooks().supportsBFloat16ConvolutionWithCuDNNv8() && at::native::cudnnv8_enabled_check_debug())) {
-        return false;
+
+#ifdef USE_HPCC
+      if (!at::hpcc::get_hpcc_enable_conv_bf16_enter_origin_logic()) {
+        return true;
+      } else {
+#endif
+        if (!(detail::getCUDAHooks().supportsBFloat16ConvolutionWithCuDNNv8() && at::native::cudnnv8_enabled_check_debug())) {
+          return false;
+        }
+#ifdef USE_HPCC
       }
+#endif
+
     }
     if (cudnn_conv_suggest_memory_format(input, weight) == at::MemoryFormat::Contiguous) {
       if (is_dilated()) {
@@ -438,6 +456,11 @@ struct ConvParams {
 
   // Use cudnn for FP16 depthwise convolutions
   bool use_cudnn_depthwise(const at::Tensor& input, const at::Tensor& weight) const  {
+    #ifdef USE_HPCC
+      if (at::hpcc::get_hpcc_enable_cudnn_depthwise_backend()) {
+        return true;
+      }
+    #endif
     if (!cudnn_enabled || !detail::getCUDAHooks().compiledWithCuDNN() || !input.is_cuda()) {
       return false;
     }
@@ -1541,11 +1564,78 @@ at::MemoryFormat _determine_backend_memory_format(
   return determine_backend_memory_format(input, weight, backend);
 }
 
+#if defined(USE_HPCC)
+void print_conv_forward_info(
+    const Tensor& input_r, const Tensor& weight_r, const std::optional<Tensor>& bias_r_opt,
+    IntArrayRef& stride_, IntArrayRef& padding_, IntArrayRef& dilation_,
+    bool& transposed_, IntArrayRef& output_padding_, int64_t& groups_,
+    bool& benchmark, bool& deterministic, bool& cudnn_enabled, bool& allow_tf32
+) {
+    std::ostringstream oss;
+    oss << "convforward info:";
+
+    oss << "input_r shape(";
+    for (int64_t i = 0; i < input_r.dim(); ++i)
+        oss << to_string(input_r.size(i)) << ",";
+    oss << ") stride(";
+    for (int64_t i = 0; i < input_r.dim(); ++i)
+        oss << to_string(input_r.stride(i)) << ",";
+    oss << ") dtype:" << c10::str(input_r.scalar_type()) <<",";
+
+    oss << "weight_r shape(";
+    for (int64_t i = 0; i < weight_r.dim(); ++i)
+        oss << to_string(weight_r.size(i)) << ",";
+    oss << ") stride(";
+    for (int64_t i = 0; i < weight_r.dim(); ++i)
+        oss << to_string(weight_r.stride(i)) << ",";
+    oss << ") dtype:" << c10::str(weight_r.scalar_type()) <<",";
+
+    oss << " stride_(";
+    for (int64_t i = 0; i < stride_.size(); ++i) {
+      oss << to_string(stride_[i]) << ",";
+    }
+    oss << ");";
+
+    oss << " padding_(";
+    for (int64_t i = 0; i < padding_.size(); ++i) {
+      oss << to_string(padding_[i]) << ",";
+    }
+    oss << ");";
+
+    oss << " dilation_(";
+    for (int64_t i = 0; i < dilation_.size(); ++i) {
+      oss << to_string(dilation_[i]) << ",";
+    }
+    oss << ");";
+
+    oss << " output_padding_(";
+    for (int64_t i = 0; i < output_padding_.size(); ++i) {
+      oss << to_string(output_padding_[i]) << ",";
+    }
+    oss << ");";
+
+    oss << "transposed_:" << to_string(transposed_) << ", groups_:" << to_string(groups_)
+        << ", benchmark:" << to_string(benchmark) << ", deterministic:" << to_string(deterministic)
+        << ", cudnn_enabled:" << to_string(cudnn_enabled) << ", allow_tf32:" << to_string(allow_tf32) << "\n";
+    printf(":%s", oss.str().c_str());
+}
+#endif
+
 at::Tensor _convolution(
     const Tensor& input_r, const Tensor& weight_r, const std::optional<Tensor>& bias_r_opt,
     IntArrayRef stride_, IntArrayRef padding_, IntArrayRef dilation_,
     bool transposed_, IntArrayRef output_padding_, int64_t groups_,
     bool benchmark, bool deterministic, bool cudnn_enabled, bool allow_tf32) {
+
+#if defined(USE_HPCC)
+  bool is_print = at::hpcc::get_hpcc_enable_print_conv_info();
+  if (C10_UNLIKELY(is_print)) {
+    print_conv_forward_info(
+      input_r, weight_r, bias_r_opt, stride_, padding_, dilation_, transposed_,
+      output_padding_, groups_, benchmark, deterministic, cudnn_enabled, allow_tf32);
+  }
+#endif
+
   // See [Note: hacky wrapper removal for optional tensor]
   c10::MaybeOwned<Tensor> bias_r_maybe_owned = at::borrow_from_optional_tensor(bias_r_opt);
   const Tensor& bias_r = *bias_r_maybe_owned;
@@ -1576,12 +1666,57 @@ at::Tensor _convolution(
 
   // Expand 1d -> 2d.
   // This is only done for backends that don't natively support 1d spatial input.
+#ifdef USE_HPCC
+  auto default_nlc = at::hpcc::get_hpcc_default_nlc_memory_format();
+#endif
   if (k == 3 && !input.is_mkldnn() && !input.is_xpu()) {
     // avoid accidentally going through NHWC for permuted 3d input.
-    input = input.contiguous();
-    params.view1d_as_2d();
-    input = view4d(input);
-    weight = view4d(weight);
+#ifdef USE_HPCC
+    if (default_nlc) {
+      bool is_input_nlc = false;
+      bool is_weight_nlc = false;
+      auto input_shape = input.sizes();
+      auto input_strides = input.strides();
+      auto weight_shape = weight.sizes();
+      auto weight_strides = weight.strides();
+      std::vector<int64_t> weight_nlc_strides = {weight.size(1) * weight.size(2), 1, weight.size(1)};
+      std::vector<int64_t> input_nlc_strides = {input.size(1) * input.size(2), 1, input.size(1)};
+      if (input_strides.equals(input_nlc_strides)) {
+        is_input_nlc = true;
+      }
+      if (weight_strides.equals(weight_nlc_strides)) {
+        is_weight_nlc = true;
+      }
+      if (is_input_nlc && !is_weight_nlc) {
+        // trans weight to nlc
+        weight = weight.transpose(1, 2);
+        weight = weight.contiguous();
+        weight = weight.as_strided(weight_shape, weight_nlc_strides);
+
+      } else if (!is_input_nlc && is_weight_nlc) {
+        // trans input to nlc
+        input = input.transpose(1, 2);
+        input = input.contiguous();
+        input = input.as_strided(input_shape, input_nlc_strides);
+      } else if (!is_input_nlc && !is_weight_nlc) {
+        // using ncl kernel
+        input = input.contiguous();
+        weight = weight.contiguous();
+      }
+
+      params.view1d_as_2d();
+      input = view4d(input);
+      weight = view4d(weight);
+
+    } else {
+#endif
+      input = input.contiguous();
+      params.view1d_as_2d();
+      input = view4d(input);
+      weight = view4d(weight);
+#ifdef USE_HPCC
+    }
+#endif
   }
 
   // Select appropriate backend to use.
@@ -1590,6 +1725,10 @@ at::Tensor _convolution(
       (input.requires_grad() || weight.requires_grad() || (bias.defined() && bias.requires_grad()));
   ConvBackend backend = _select_conv_backend(input, weight, bias, c10::OptionalIntArrayRef(bias_sizes_opt), need_backward, params);
   at::MemoryFormat backend_memory_format = determine_backend_memory_format(input, weight, backend);
+
+#if defined(USE_HPCC)
+  bool disable_bias_fusion = at::hpcc::get_hpcc_disable_hcdnn_bias_fusion();
+#endif
 
   // Call the backend.
   Tensor output;
@@ -1605,6 +1744,14 @@ at::Tensor _convolution(
       break;
     case ConvBackend::Cudnn:
       check_input_same_type_as_parameters(input, weight, bias);
+    #if defined(USE_HPCC)
+      if (bias.defined() && !disable_bias_fusion && input.scalar_type() == ScalarType::Half) {
+        output = at::cudnn_convolution_bias_fused(
+            input.contiguous(backend_memory_format), weight, bias, params.padding, params.stride,
+            params.dilation, params.groups, params.benchmark, params.deterministic, params.allow_tf32);
+        break;
+      } else {
+    #endif
       output = at::cudnn_convolution(
           input.contiguous(backend_memory_format), weight, params.padding, params.stride,
           params.dilation, params.groups, params.benchmark, params.deterministic, params.allow_tf32);
@@ -1612,6 +1759,9 @@ at::Tensor _convolution(
         output.add_(reshape_bias(input.dim(), bias));
       }
       break;
+    #if defined(USE_HPCC)
+      }
+    #endif
     case ConvBackend::CudnnTranspose:
       check_input_same_type_as_parameters(input, weight, bias);
       output = at::cudnn_convolution_transpose(
@@ -2030,6 +2180,68 @@ static std::tuple<at::Tensor, at::Tensor, at::Tensor> _convolution_backward_nogr
   }
 }
 
+#if defined(USE_HPCC)
+void print_conv_backward_info(
+   const Tensor& grad_output_, const Tensor& input_, const Tensor& weight_,
+    const at::OptionalIntArrayRef& bias_sizes_opt,
+    IntArrayRef& stride, IntArrayRef& padding, IntArrayRef& dilation, bool& transposed, IntArrayRef& output_padding,
+    int64_t& groups, std::array<bool, 3>& output_mask
+) {
+    std::ostringstream oss;
+    oss << "convbackward info: ";
+
+    oss << "input_ shape(";
+    for (int64_t i = 0; i < input_.dim(); ++i)
+        oss << to_string(input_.size(i)) << ",";
+    oss << ") stride(";
+    for (int64_t i = 0; i < input_.dim(); ++i)
+        oss << to_string(input_.stride(i)) << ",";
+    oss << ") dtype:" << c10::str(input_.scalar_type()) <<",";
+
+    oss << "weight_ shape(";
+    for (int64_t i = 0; i < weight_.dim(); ++i)
+        oss << to_string(weight_.size(i)) << ",";
+    oss << ") stride(";
+    for (int64_t i = 0; i < weight_.dim(); ++i)
+        oss << to_string(weight_.stride(i)) << ",";
+    oss << ") dtype:" << c10::str(weight_.scalar_type()) <<",";
+
+    oss << "grad_output_ shape(";
+    for (int64_t i = 0; i < grad_output_.dim(); ++i)
+        oss << to_string(grad_output_.size(i)) << ",";
+    oss << ") stride(";
+    for (int64_t i = 0; i < grad_output_.dim(); ++i)
+        oss << to_string(grad_output_.stride(i)) << ",";
+    oss << ") dtype:" << c10::str(grad_output_.scalar_type()) <<",";
+
+    oss << " stride(";
+    for (int64_t i = 0; i < stride.size(); ++i) {
+      oss << to_string(stride[i]) << ",";
+    }
+    oss << ");";
+
+    oss << " padding(";
+    for (int64_t i = 0; i < padding.size(); ++i) {
+      oss << to_string(padding[i]) << ",";
+    }
+    oss << ");";
+
+    oss << " dilation(";
+    for (int64_t i = 0; i < dilation.size(); ++i) {
+      oss << to_string(dilation[i]) << ",";
+    }
+    oss << ");";
+
+    oss << " output_padding(";
+    for (int64_t i = 0; i < output_padding.size(); ++i) {
+      oss << to_string(output_padding[i]) << ",";
+    }
+    oss << ");";
+
+    oss << "transposed_:" << to_string(transposed) << ", groups_:" << to_string(groups) << "\n";
+    printf(":%s", oss.str().c_str());
+}
+#endif
 // Backward pass for convolution. Computes gradients for input, weight, and bias depending on the
 // output_mask setting. This function supports 1D, 2D, or 3D spatial convolution and currently requires
 // a single batch dimension to be present.
@@ -2056,6 +2268,16 @@ std::tuple<Tensor, Tensor, Tensor> convolution_backward(
     const at::OptionalIntArrayRef bias_sizes_opt,
     IntArrayRef stride, IntArrayRef padding, IntArrayRef dilation, bool transposed, IntArrayRef output_padding,
     int64_t groups, std::array<bool, 3> output_mask) {
+
+#if defined(USE_HPCC)
+  bool is_print = at::hpcc::get_hpcc_enable_print_conv_info();
+  if (C10_UNLIKELY(is_print)) {
+    print_conv_backward_info(
+      grad_output_, input_, weight_, bias_sizes_opt, stride, padding, dilation,
+      transposed, output_padding, groups, output_mask);
+  }
+#endif
+
   auto grad_output = grad_output_;
   auto input = input_;
   auto weight = weight_;

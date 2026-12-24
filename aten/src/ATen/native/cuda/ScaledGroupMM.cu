@@ -1,3 +1,29 @@
+// USE_HPCC transitional stub (documented feature gap, NOT final release):
+// ScaledGroupMM.cu needs tree cutlass 4.4.2 (red.gpu 'l' asm) that htcc rejects.
+// Pending the cutlass htcc adaptation source. f8f8bf16_grouped_mm is reached
+// from the _scaled_grouped_mm dispatch chain (GroupedBlas.cpp) via lazy PLT, so
+// it needs a stub definition (clean runtime TORCH_CHECK error, not a crash).
+// Real implementation under #else.
+#ifdef USE_HPCC
+#include <ATen/Tensor.h>
+#include <ATen/native/cuda/ScaledGroupMM.h>
+#include <c10/util/Exception.h>
+namespace at::cuda::detail {
+void f8f8bf16_grouped_mm(
+    at::Tensor mat_a,
+    at::Tensor mat_b,
+    at::Tensor scale_a,
+    at::Tensor scale_b,
+    std::optional<at::Tensor> offs,
+    std::optional<at::Tensor> bias,
+    bool use_fast_accum,
+    at::Tensor& out) {
+  TORCH_CHECK(false,
+      "f8f8bf16_grouped_mm unavailable under hpcc: pending the cutlass htcc "
+      "adaptation source (transitional build, not final)");
+}
+}  // namespace at::cuda::detail
+#else
 #define TORCH_ASSERT_ONLY_METHOD_OPERATORS
 #include <ATen/Dispatch.h>
 #include <ATen/core/Tensor.h>
@@ -550,3 +576,4 @@ void f8f8bf16_grouped_mm(
 }
 
 } // namespace at::cuda::detail
+#endif  // USE_HPCC
