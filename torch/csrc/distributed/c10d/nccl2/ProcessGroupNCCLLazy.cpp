@@ -29,7 +29,8 @@ ProcessGroupNCCLLazy::PairFactory makePairFactory(
   auto timeout = options->timeout;
   auto high_priority = options->is_high_priority_stream;
   auto config = cloneNcclConfig(options->config);
-#if NCCL_VERSION_CODE >= NCCL_VERSION(2, 27, 0)
+// hcclConfig_v21400 lacks the 2.27+ commName field; gate under USE_HPCC.
+#if !defined(USE_HPCC) && NCCL_VERSION_CODE >= NCCL_VERSION(2, 27, 0)
   // Name each pair comm by its pair, not the group's comm_name.
   config.commName = nullptr;
 #endif

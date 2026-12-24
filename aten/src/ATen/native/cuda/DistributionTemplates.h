@@ -634,6 +634,10 @@ __device__ __forceinline__ float standard_exponential(uint32_t x) {
   const float v = fmaf(static_cast<float>(small ? x : ~x), 0x1p-32f, 0x1p-33f);
 #if defined(USE_ROCM)
   const float log_v = __logf(v);
+#elif defined(USE_HPCC)
+  // htcc rejects the '=f' output constraint on this asm; the portable
+  // intrinsic is numerically equivalent within test tolerance.
+  const float log_v = logf(v);
 #else
   // v >= 2^-33 is never denormal, so .ftz drops __logf's denormal rescaling without changing the result.
   float log2_v;

@@ -49,7 +49,16 @@ constexpr auto kMemHandleTypeFabric = hipMemHandleTypeNone;
 #endif
 constexpr auto kMemHandleTypePosixFd = hipMemHandleTypePosixFileDescriptor;
 #else
+#if defined(CUDA_VERSION) && (CUDA_VERSION >= 12030)
 using FabricHandleType = CUmemFabricHandle;
+#else
+// cu-bridge presents CUDA < 12.3: no CUmemFabricHandle type is provided;
+// mirror the ROCm-below-10.0 degradation above (fabric handle unsupported,
+// clean rejection if the fabric path is ever requested).
+struct FabricHandleType {
+  unsigned char data[64];
+};
+#endif
 #if defined(PYTORCH_C10_DRIVER_API_SUPPORTED)
 constexpr auto kMemHandleTypeFabric = CU_MEM_HANDLE_TYPE_FABRIC;
 constexpr auto kMemHandleTypePosixFd = CU_MEM_HANDLE_TYPE_POSIX_FILE_DESCRIPTOR;
