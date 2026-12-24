@@ -368,7 +368,7 @@ c10::intrusive_ptr<::c10d::Backend> ProcessGroupNCCL::split(
   const std::string& name = ncclOpts->group_name;
   ncclConfig_t config =
       newRank == -1 ? ncclOpts->config : cloneNcclConfig(ncclOpts->config);
-#if NCCL_VERSION_CODE >= NCCL_VERSION(2, 27, 0)
+#if NCCL_VERSION_CODE >= NCCL_VERSION(2, 27, 0) && !defined(USE_HPCC)
   config.commName = name.c_str();
 #endif
 
@@ -402,7 +402,7 @@ c10::intrusive_ptr<::c10d::Backend> ProcessGroupNCCL::split(
   auto childOpts = Options::create(ncclOpts->is_high_priority_stream);
   childOpts->timeout = ncclOpts->timeout;
   childOpts->config = config;
-#if NCCL_VERSION_CODE >= NCCL_VERSION(2, 27, 0)
+#if NCCL_VERSION_CODE >= NCCL_VERSION(2, 27, 0) && !defined(USE_HPCC)
   // commName above borrows `name`, which belongs to the Options handed to
   // split() -- a clone that dies with the caller's frame. Every consumer of a
   // stored config assigns commName from a live string before passing it to

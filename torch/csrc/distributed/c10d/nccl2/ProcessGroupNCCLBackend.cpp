@@ -99,7 +99,11 @@ ProcessGroupNCCL::ProcessGroupNCCL(
   name_ = options_c10d_->group_name.empty() ? std::string(kBackendName)
                                             : options_c10d_->group_name;
 
+#ifdef USE_HPCC
+  if (options_c10d_->config.blocking == HCCL_CONFIG_UNDEF_INT) {
+#else
   if (options_c10d_->config.blocking == NCCL_CONFIG_UNDEF_INT) {
+#endif
     auto nonblocking = c10::utils::check_env("TORCH_NCCL_USE_COMM_NONBLOCKING");
     options_c10d_->config.blocking = nonblocking.value_or(false) ? 0 : 1;
   }

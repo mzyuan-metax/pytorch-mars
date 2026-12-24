@@ -246,7 +246,7 @@ c10::intrusive_ptr<::c10d::Work> ProcessGroupNCCL::reconfigure(
   c10::cuda::CUDAGuard gpuGuard(device_);
 
   ncclConfig_t config = options_c10d_->config;
-#if NCCL_VERSION_CODE >= NCCL_VERSION(2, 27, 0)
+#if NCCL_VERSION_CODE >= NCCL_VERSION(2, 27, 0) && !defined(USE_HPCC)
   config.commName = name_.c_str();
 #endif
   populateNcclConfigFromHints(config, opts.hints, name_);
