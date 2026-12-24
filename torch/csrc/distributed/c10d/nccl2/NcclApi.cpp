@@ -67,7 +67,8 @@ ncclResult_t DefaultNcclApi::commRevoke(ncclComm_t comm) {
   std::lock_guard<std::mutex> lock(api_mutex_);
 // RCCL advertises NCCL_VERSION_CODE >= 2.28 but does not provide
 // ncclCommRevoke; on ROCm fall through to the unsupported path.
-#if NCCL_VERSION_CODE >= NCCL_VERSION(2, 28, 0) && !defined(USE_ROCM)
+// hccl likewise advertises a newer NCCL version code without the 2.28+ API.
+#if NCCL_VERSION_CODE >= NCCL_VERSION(2, 28, 0) && !defined(USE_ROCM) && !defined(USE_HPCC)
   return ncclCommRevoke(comm, 0);
 #else
   std::ignore = comm;
@@ -118,7 +119,7 @@ ncclResult_t DefaultNcclApi::commGetUniqueId(
     ncclComm_t comm,
     ncclUniqueId* uniqueId) {
   std::lock_guard<std::mutex> lock(api_mutex_);
-#if NCCL_VERSION_CODE >= NCCL_VERSION(2, 29, 0)
+#if NCCL_VERSION_CODE >= NCCL_VERSION(2, 29, 0) && !defined(USE_HPCC)
   return ncclCommGetUniqueId(comm, uniqueId);
 #else
   std::ignore = std::tie(comm, uniqueId);
@@ -136,7 +137,7 @@ ncclResult_t DefaultNcclApi::commGrow(
     ncclComm_t* newcomm,
     ncclConfig_t* config) {
   std::lock_guard<std::mutex> lock(api_mutex_);
-#if NCCL_VERSION_CODE >= NCCL_VERSION(2, 29, 0)
+#if NCCL_VERSION_CODE >= NCCL_VERSION(2, 29, 0) && !defined(USE_HPCC)
   return ncclCommGrow(comm, nRanks, uniqueId, rank, newcomm, config);
 #else
   std::ignore = std::tie(comm, nRanks, uniqueId, rank, newcomm, config);
