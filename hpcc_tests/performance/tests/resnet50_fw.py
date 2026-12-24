@@ -32,7 +32,7 @@ class Resnet50Test(PyTorchReporter):
     @launch_prof(args.path, warmup_num=1, active_num=1, max_repeat_num=1)
     def resnet50_test(self, shape, dtype, is_optim=True, func_name="", feature=""):
         cur_dir = os.path.abspath(os.curdir)
-        command  = "bash " + cur_dir + "/../../../hpcc_samples/resnet50_ngc/scripts_resnet50/fw_" + func_name + "_" + str(shape) + ".sh"
+        command  = "bash " + cur_dir + "/../../../mars/samples/resnet50_ngc/scripts_resnet50/fw_" + func_name + "_" + str(shape) + ".sh"
         try:
             result = subprocess.run(command, shell=True, capture_output=True, text=True)
             print(result.stdout)

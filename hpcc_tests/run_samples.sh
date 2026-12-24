@@ -15,7 +15,7 @@ sample_tests=(
 # run cpp extension and libtorch test
 for file in "${sample_tests[@]}";do
     shell_name="run_${file}.sh"
-    pushd ${PYTORCH_ROOT}/hpcc_samples/${file}
+    pushd ${PYTORCH_ROOT}/mars/samples/${file}
     testStartTime=$(date +%s)
     bash ${shell_name}
     ret=$?

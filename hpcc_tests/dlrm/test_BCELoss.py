@@ -3,7 +3,7 @@ import torch
 import torch.nn as nn
 import os
 cur_dir = os.path.dirname(os.path.abspath(__file__))
-sys.path.append("{}/../../hpcc_samples/dlrm".format(cur_dir))
+sys.path.append("{}/../../mars/samples/dlrm".format(cur_dir))
 import configs.config_dlrm as config_dlrm
 
 

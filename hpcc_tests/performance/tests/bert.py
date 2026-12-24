@@ -32,7 +32,7 @@ class BertTest(PyTorchReporter):
     @launch_prof(args.path, warmup_num=1, active_num=1, max_repeat_num=1)
     def bert_test(self, shape, dtype, is_optim=True, func_name="", feature=""):
         cur_dir = os.path.abspath(os.curdir)
-        command  = "bash " + cur_dir + "/../../../hpcc_samples/LanguageModeling/BERT/spd_" + func_name + ".sh"
+        command  = "bash " + cur_dir + "/../../../mars/samples/LanguageModeling/BERT/spd_" + func_name + ".sh"
         try:
             result = subprocess.run(command, shell=True, capture_output=True, text=True)
             print(result.stdout)

@@ -6,7 +6,7 @@ cur_dir = os.path.dirname(os.path.abspath(__file__))
 sys.path.append("{}/../".format(cur_dir))
 sys.path.append("{}/../hpcc_tests".format(cur_dir))
 from utils import RunCpuAndGpuTest
-sys.path.append("{}/../../hpcc_samples/dlrm".format(cur_dir))
+sys.path.append("{}/../../mars/samples/dlrm".format(cur_dir))
 import configs.config_dlrm as config_dlrm
 
 
