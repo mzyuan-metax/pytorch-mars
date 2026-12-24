@@ -1,3 +1,4 @@
+#include <ATen/Context.h>
 #include <ATen/core/TensorBody.h>
 #define TORCH_ASSERT_ONLY_METHOD_OPERATORS
 #include <ATen/core/Tensor.h>

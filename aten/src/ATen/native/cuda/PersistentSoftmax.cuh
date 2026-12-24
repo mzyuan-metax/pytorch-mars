@@ -1,5 +1,6 @@
 #pragma once
 
+#include <ATen/Context.h>
 #include <cfloat>
 #include <limits>
 #include <stdint.h>

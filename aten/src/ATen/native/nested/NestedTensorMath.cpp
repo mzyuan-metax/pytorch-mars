@@ -1,3 +1,4 @@
+#include <ATen/Context.h>
 #include <ATen/native/nested/NestedTensorMath.h>
 
 #include <ATen/AccumulateType.h>
