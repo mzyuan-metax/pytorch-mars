@@ -1089,7 +1089,7 @@ c10::intrusive_ptr<CUDAPeerAllocInfo> make_peer_alloc_info(
   // The CUDA symmetric-memory backend needs the driver-API handle
   // export/import flow (cuMemExportToShareableHandle /
   // cuMemImportFromShareableHandle), which hcpti does not provide, and
-  // MetaX 2.13's cudaIpcOpenMemHandle IPC flow does not match 2.15's
+  // The 2.13 cudaIpcOpenMemHandle IPC flow does not match 2.15's
   // driver-API allocation path. Degrade cleanly; symm_mem is out of the
   // hpcc validation scope (documented).
   TORCH_CHECK(

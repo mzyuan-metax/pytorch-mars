@@ -1,6 +1,6 @@
 // USE_HPCC transitional stub (documented feature gap, NOT final release):
 // ScaledGroupMM.cu needs tree cutlass 4.4.2 (red.gpu 'l' asm) that htcc rejects.
-// Pending MetaX cutlass htcc adaptation source. f8f8bf16_grouped_mm is reached
+// Pending the cutlass htcc adaptation source. f8f8bf16_grouped_mm is reached
 // from the _scaled_grouped_mm dispatch chain (GroupedBlas.cpp) via lazy PLT, so
 // it needs a stub definition (clean runtime TORCH_CHECK error, not a crash).
 // Real implementation under #else.
@@ -19,7 +19,7 @@ void f8f8bf16_grouped_mm(
     bool use_fast_accum,
     at::Tensor& out) {
   TORCH_CHECK(false,
-      "f8f8bf16_grouped_mm unavailable under hpcc: pending MetaX cutlass htcc "
+      "f8f8bf16_grouped_mm unavailable under hpcc: pending the cutlass htcc "
       "adaptation source (transitional build, not final)");
 }
 }  // namespace at::cuda::detail

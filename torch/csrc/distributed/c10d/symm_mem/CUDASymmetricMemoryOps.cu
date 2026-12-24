@@ -23,15 +23,16 @@
 #include <torch/csrc/distributed/c10d/symm_mem/GroupStreamGuard.hpp>
 
 #ifdef USE_HPCC
-// USE_HPCC: AsyncMM.cu stays excluded. Definitive evaluation (2026-12-17,
-// ai-engineer) concluded this is a platform-level gap, not something a MetaX
-// port can fix: async_input_mm is deeply tied to the sm90 TMA warp-specialized
+// USE_HPCC: AsyncMM.cu stays excluded. Definitive evaluation (2026-12-17)
+// concluded this is a platform-level gap, not something a port can fix:
+// async_input_mm is deeply tied to the sm90 TMA warp-specialized
 // cooperative gemm with chunk_signals embedded in the sm90 kernel scheduler;
-// Mars X201 is sm80 (no sm90 TMA / clusters / warp-specialization), so the
-// compute side cannot be ported. On the communication side, Mars hccl has
-// symm_mem window registration and GDAKI/gpunetio but lacks NCCL-style
-// fine-grained chunk-signal/wait primitives. User decision 2026-12-17: accept
-// the documented gap (no port/rewrite attempts). The stubs below keep the
+// the Mars GPU target is sm80-class (no sm90 TMA / clusters /
+// warp-specialization), so the compute side cannot be ported. On the
+// communication side, Mars hccl has symm_mem window registration and
+// GDAKI/gpunetio but lacks NCCL-style fine-grained chunk-signal/wait
+// primitives. Decision 2026-12-17: accept the documented gap (no port/rewrite
+// attempts). The stubs below keep the
 // _async_input_mm op registration linking (schema preserved for CA-2.1) and
 // degrade with a clean error at runtime. Signatures match AsyncMM.cuh exactly.
 #include <c10/util/Exception.h>  // TORCH_CHECK

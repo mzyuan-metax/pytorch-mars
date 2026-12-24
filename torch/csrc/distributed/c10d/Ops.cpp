@@ -304,7 +304,7 @@ IMPL_ALLREDUCE_COALESCED_SDMA(CPU)
 IMPL_ALLREDUCE_COALESCED_SDMA(CUDA)
 IMPL_ALLREDUCE_COALESCED_SDMA(PrivateUse1)
 
-// MetaX SDMA ops (restored: registrations exist in 2.15-merged Ops.cpp but
+// SDMA ops (restored: registrations exist in 2.15-merged Ops.cpp but
 // these impls were lost in merge resolution; same pattern as surviving SDMA impls).
 #define IMPL_ALLREDUCE_SDMA(DEV)                                                 \
   std::tuple<std::vector<at::Tensor>, c10::intrusive_ptr<Work>>             \

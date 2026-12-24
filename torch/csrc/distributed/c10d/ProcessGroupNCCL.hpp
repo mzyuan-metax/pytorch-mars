@@ -895,7 +895,7 @@ int split_color{NCCL_SPLIT_NOCOLOR - 1};
       const AllreduceOptions& opts = AllreduceOptions()) override;
 
 #ifdef USE_HPCC
-  // MetaX 2.13 SDMA flag (2.13 ProcessGroupNCCL.hpp:1544; the merge brought
+  // 2.13 SDMA flag (2.13 ProcessGroupNCCL.hpp:1544; the merge brought
   // the SDMA .cpp users but dropped this declaration).
   bool avoidRecordStreams_ = false;
   c10::intrusive_ptr<Work> allreduce_sdma(
