@@ -1307,17 +1307,21 @@ void launch_vectorized_layer_norm_kernel(
   int max_threads_per_row = num_threads()
 ) {
     #ifdef USE_HPCC
-      if (!rms_norm && layernorm::IsOpt_launch_vectorized_layer_norm_kernel(
-          N,
-          M,
-          eps,
-          X_data,
-          gamma_data,
-          beta_data,
-          Y_data,
-          mean_data,
-          rstd_data
-      )) {return;}
+      // Same param_t guard as the non-vectorized opt path above: the hpcc opt
+      // kernel takes gamma/beta as T, so only attempt it when param_t == T.
+      if constexpr (!rms_norm && std::is_same_v<param_t, T>) {
+        if (layernorm::IsOpt_launch_vectorized_layer_norm_kernel(
+            N,
+            M,
+            eps,
+            X_data,
+            gamma_data,
+            beta_data,
+            Y_data,
+            mean_data,
+            rstd_data
+        )) {return;}
+      }
     #endif
 
     //constexpr int alignment = 16; //currently unused to make sure float and half results are bw accurate
@@ -1454,17 +1458,24 @@ void LayerNormKernelImplInternal(
     launch_vectorized_layer_norm_kernel<T, T_ACC, rms_norm, param_t>(static_cast<int>(N), M, eps, X_data, gamma_data, beta_data, Y_data, mean_data, rstd_data);
   } else {
 #ifdef USE_HPCC
-  if (!rms_norm && layernorm::IsOpt_launch_layer_norm_kernel(
-      N,
-      M,
-      eps,
-      X_data,
-      gamma_data,
-      beta_data,
-      Y_data,
-      mean_data,
-      rstd_data
-  )) {return;}
+  // Upstream 2.17 added a param_t template parameter (gamma/beta may differ
+  // from T, e.g. float params for Half inputs); the hpcc opt kernel takes
+  // gamma/beta as T, so only attempt the opt path when param_t == T and this
+  // is not the rms_norm path (compile-time guard: the opt signature cannot
+  // express mixed param types).
+  if constexpr (!rms_norm && std::is_same_v<param_t, T>) {
+    if (layernorm::IsOpt_launch_layer_norm_kernel(
+        N,
+        M,
+        eps,
+        X_data,
+        gamma_data,
+        beta_data,
+        Y_data,
+        mean_data,
+        rstd_data
+    )) {return;}
+  }
 #endif
   cudaStream_t cuda_stream = at::cuda::getCurrentCUDAStream();
 #ifdef USE_ROCM
