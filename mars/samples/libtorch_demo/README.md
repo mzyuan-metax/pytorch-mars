@@ -1,12 +1,32 @@
-# Instruction for running libtorch_demo
+# libtorch_demo — libtorch C++ API 最小示例
 
-本示例要求具备在 hpcc 平台上利用 cu-bridge 进行编译的环境，因此除去 hpcc 平台运行环境之外，运行本示例之前还需检查以下环境：
+验证通过 cu-bridge 编译链（`cmake_hpcc` / `make_hpcc`）构建并运行 libtorch
+C++ 程序：设备探测、张量创建与 GPU 执行。
 
-- 检查是否安装了 CUDA 环境 (包括 cuda-toolkit、cudnn 和 nccl， 建议版本 cuda11.6 + cudnn8.5 + nccl 2.12)
-- 确认 /usr/local/cuda 文件夹是否存在，如果没有，需要软链接到 cuda 的安装目录
+## 前置条件
 
-以上环境如果没有问题，在 cpp_extension_cuda_demo 目录下执行：
+- 已安装 pytorch-mars wheel（`import torch` 可用，`torch.cuda.is_available()` 为 True）
+- Mars HTHPCC 软件栈就绪：`HPCC_PATH` 已设置，cu-bridge 在
+  `$HPCC_PATH/tools/cu-bridge/`（`cmake_hpcc` / `make_hpcc` 在 PATH）
+- GPU 设备节点可用（`/dev/htcd`，用户在 video 组）
+
+## 运行
+
+```bash
+bash run_libtorch_demo.sh
+```
+
+脚本流程：清理并创建 `build/` → `cmake_hpcc` 配置（CMAKE_PREFIX_PATH 取
+`torch.utils.cmake_prefix_path`）→ `make_hpcc` 编译 → 运行 `libtorch_demo`。
+
+## 预期输出
+
+编译无错误；运行输出设备信息与张量运算结果，最后打印：
 
 ```
-bash run_cpp_extension_cuda_demo.sh
+Libtorch_demo passed
 ```
+
+失败时打印 `Libtorch_demo failed` 并以非零码退出。
+
+> 环境口径与排错见 [../../QUICK_START.md](../../QUICK_START.md) 与 [../../ENV.md](../../ENV.md)。

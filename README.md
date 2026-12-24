@@ -1,89 +1,126 @@
-PyTorch 是一款流行的开源机器学习库，被广泛用于深度学习、自然语言处理、计算机视觉等任务，并已成为许多研究人员和开发人员在人工智能和机器学习领域的首选工具之一。
+# pytorch-mars
 
-本工程在 PyTorch 2.10.0 的基础上增加了对 Mars GPU 的支持。
+## 1. 概述
 
-## 1 获取构建和运行镜像
+PyTorch 是一个 Python 包，提供两大高级功能：张量计算（类 NumPy，具备强 GPU
+加速）与构建在 tape-based autograd 系统上的深度神经网络。本工程是 PyTorch 的
+Mars HTHPCC 支持版本：基于 PyTorch 2.10.0 基线源码适配 Mars HTHPCC 软件栈
+（htcc 编译器、hccl 通信库、cu-bridge CUDA 兼容层；基线为 2.10.0-hpcc 适配
+基线树导入，非纯官方 tag 基线，如实标注），并已在 Mars GPU 真机完成构建、
+算子精度、框架测试与分布式验证的全链闭环。设备命名空间保留标准 PyTorch
+`torch.cuda` API（CUDA 兼容语义）。
 
-构建和运行需要首先完成 Mars 软件栈的环境准备，包括驱动，编译器和算子库，推荐直接前往 Mars 开发者社区下载 pytorch 镜像（例如 hpcc-pytorch:3.8.0.11-torch2.10-py312-ubuntu24.04-amd64），镜像中已经集成了 Mars 软件栈基础环境。
+> 上游源：[pytorch/pytorch](https://github.com/pytorch/pytorch)（BSD 风格许可，见 [LICENSE](LICENSE)）。
 
-加载镜像时请额外指定 "--device=/dev/dri --device=/dev/htcd --group-add video" 选项，否则在容器内无法使用 Mars GPU。
+### 版本
 
-## 2 基本环境检查
+| 分支 | 版本 | 特性要点 |
+|---|---|---|
+| `2.10` | 2.10.0 | 本分支：全量构建 + 功能 27/27 + 分布式（hccl 双卡）5/5 |
 
-运行前需要设置环境变量（镜像环境中已设置）：
+> 版本线与发布标识（含 SDK 版本）见 [AGENTS.md](AGENTS.md) 与 tags；本节只记上游版本。
 
-```shell
-export HPCC_PATH=/opt/hpcc
-export LD_LIBRARY_PATH=${HPCC_PATH}/lib:${HPCC_PATH}/htgpu_llvm/lib:${HPCC_PATH}/ompi/lib:${LD_LIBRARY_PATH}
+## 2. 特性
+
+**支持**：
+
+- 张量计算与 autograd（fp32/fp16/bf16；GPU 经 hpcc 后端，`torch.cuda` 命名空间保留）
+- 核心算子精度矩阵：add/matmul/conv2d/softmax/layer_norm/reduce/cat/embedding/relu/silu 等 × fp32/fp16（GPU vs CPU 真机对照）
+- 混合精度：fp16/bf16 autocast（`torch.autocast("cuda", ...)`）
+- 分布式：传统 ProcessGroupNCCL 后端（hccl）——all_reduce/all_gather/broadcast/双卡训练参数同步
+- 训练循环、checkpoint 位精确往返
+- CUDA extension 两套路径（setuptools 打包 + JIT compile）与 libtorch C++ API（见 [mars/samples/](mars/samples/)）
+
+**不支持 / 已知限制**（细节见 [AGENTS.md](AGENTS.md) §7 与 [mars/reports/](mars/reports/)）：
+
+- fp8×fp8 GEMM（RowwiseScaledMM/ScaledGroupMM）：Mars 硬件不支持（上游 sm90 专用路径），运行时干净报错
+- GroupMM bf16 fast path：SDK 能力缺口，fallback 路径数值正确、性能降级
+- AsyncMM 等 sm90 级特性（TMA/CUtensorMap）：架构不匹配，USE_HPCC 门控关闭
+- torch.compile / AOTInductor：支持面不完整（triton 生态包未随核心 wheel 分发）；eager 主路径不受影响
+- jiterator 关闭：special 函数走传统 gpu_kernel 路径
+
+## 3. 功能
+
+- 训练/推理主路径（eager）：张量运算、nn 模块、优化器、损失函数
+- 混合精度训练（autocast fp16/bf16）
+- 分布式数据并行与参数同步（hccl 后端，torchrun 启动）
+- cpp_extension / libtorch 生态（CUDA extension JIT 与打包两条路径）
+
+**测试覆盖**：
+
+| 覆盖类别 | 覆盖率 | 清单 |
+|---|---|---|
+| 算子 | 验证口径内 13 精度项 × fp32/fp16 全过 + torch.where 位精确 | [ops-coverage.md](mars/reports/ops-coverage.md) |
+| 函数 API | 32/32（功能 27 + 分布式 5），支持率 100% | [api-coverage.md](mars/reports/api-coverage.md) |
+
+> 不涉及的类别不列行。不支持项与原因见各清单文件；逐项数据与方法见 [AGENTS.md](AGENTS.md) §6。
+
+## 4. 提示词
+
+复制以下提示词给 AI agent（完整版与约束见 [mars/PROMPT.md](mars/PROMPT.md)）：
+
+```text
+在 Mars HTHPCC 真机环境安装并验证 pytorch-mars，按序执行、每步报告结果、失败即止：
+1. 检测运行环境：ht-smi 确认 Mars GPU；htcc --version 与 libhccl.so 在位（SDK 布局见 mars/ENV.md）；
+2. 下载源码：git clone 本仓库 + 目标版本分支，初始化子模块（离线环境注意 gitlink 占位子模块）；
+3. 编译：设置 HPCC_PATH 与 cu-bridge 环境，bash mars/scripts/build.sh <版本> <jobs> direct；
+4. 安装：pip install --no-index --no-deps dist/<wheel>；
+5. 运行验证：import torch CUDA 冒烟 + python mars/tests/functional_test.py <版本> + torchrun 双卡 dist_test。
 ```
 
-然后执行：
+## 5. 编译
 
-```shell
-python -c "import torch; print(torch.ones(2).cuda())"
+```bash
+git submodule sync && git submodule update --init --recursive
+python setup.py bdist_wheel
 ```
 
-会得到如下打印输出：
+> 详细步骤、环境与注意事项见 [mars/QUICK_START.md](mars/QUICK_START.md)；依赖见第 8 节。
 
-```shell
-tensor([1., 1.], device='cuda:0')
+## 6. 验证
+
+```bash
+pip install --no-index --no-deps dist/torch-2.10.0+mars3.10.2.6-cp312-cp312-linux_x86_64.whl
+python -c "import torch; print(torch.__version__); print(torch.ones(2).cuda())"
+python mars/tests/functional_test.py 2.10.0
+torchrun --nproc_per_node=2 mars/tests/dist_test.py
 ```
 
-表明基本环境检查通过。
+> 详细验证条件与用法见 [mars/QUICK_START.md](mars/QUICK_START.md)；逐项清单见 [mars/reports/](mars/reports/)。
 
-## 3 源码编译
+## 7. 运行（Demo）
 
-### 3.1 代码准备
-
-拉取 hcPytorch 代码后需要先同步 submodule。
-```shell
-git submodule sync
-git submodule update --init --recursive
+```bash
+bash mars/samples/libtorch_demo/run_libtorch_demo.sh
+bash mars/samples/cpp_extension_cuda_demo/run_cpp_extension_cuda_demo.sh
 ```
 
-### 3.2 编译环境
+> 详细运行说明见 [mars/QUICK_START.md](mars/QUICK_START.md)；Demo 案例见 [mars/samples/](mars/samples/)。
 
-本工程借助 [cuBridge ](https://gitee.com/p4ul/cu-bridge)项目以最小成本完成 Mars Pytorch 的构建，开始构建前用户需要参考 cuBridge 文档准备好 cuBridge 使用环境（镜像环境中已配置）。
+## 8. Requirements
 
-推荐使用 Python3.10 + Ubuntu20.04及以上版本环境构建。执行构建脚本时会通过 pip 源拉取安装相关依赖 python 包，请确保网络可用。
+**硬件**：Mars GPU（验证环境 2× 64GB；单卡即可功能验证，分布式需双卡）。
 
-#### 3.2.1 镜像环境（推荐）
+**软件门槛**：HTHPCC SDK ≥ 3.10.2.6（含 htcc 编译器、cu-bridge、hccl/hcdnn/hcblas/hcpti）；Linux x86_64；GPU 驱动（KMD）已装且 `/dev/htcd` 设备节点可用（用户在 video 组）。
 
-获取镜像进入容器后：
+**关键依赖**（完整精确版本见 [mars/DEPS.md](mars/DEPS.md)，安装见 `mars/scripts/install_deps.sh`）：
 
-- 检查  hpcc sdk 环境
+| 依赖 | 版本 | 说明 |
+|---|---|---|
+| Python | 3.12（cp312） | 构建与运行（本分支 wheel 对应 cp312） |
+| HTHPCC SDK（hpcc） | ≥ 3.10.2.6 | 编译器 / cu-bridge / 通信与数学库 |
+| gcc/g++ + make | 11.4 / 4.3（Ubuntu 22.04 基线） | 宿主编译 |
+| numpy/cmake/setuptools 等构建依赖 | 见 DEPS.md | 47 个离线 wheel（wheelhouse） |
 
-  进入容器后，确保 hc_runtime.h/libhcruntime.so、hcdnn.h/libhcdnn.so、hccl.h/libhccl.so 存在。这几个文件分别对应 hpcc sdk 中运行时库、数学库和通信库。
+## 9. Release 情况
 
-- 检查 cu-bridge 基础环境
+各版本以 tag 发布，预编译 wheel 见附件；见 [Releases](../../releases) 页（本分支
+发布标识与 wheel 校验见 [AGENTS.md](AGENTS.md) §1 与 [mars/docs/PORT-HISTORY.md](mars/docs/PORT-HISTORY.md)）。
+许可与引用：见 [LICENSE](LICENSE)（BSD 风格）；若对您的研究有帮助，请引用原始工作
+（上游 bibtex 见 [README_PYTORCH.md](README_PYTORCH.md)）。
 
-  cu-bridge 是 hcPytorch 源码构建中的重要组件，镜像中已经预装了 cu-bridge 基础环境，请确保 /opt/hpcc/tools/ 下 cu-bridge 目录的存在。
+## Disclaimer / 免责声明
 
-- python环境检测
+本仓库代码基于上游开源项目适配修改，仅供研究测试使用。运行产生的任何系统异常、GPU 硬件损坏、数据丢失等风险，均由使用者自行承担，仓库维护者不承担相关责任。使用即表示同意本声明。联系邮箱：labelnet@foxmail.com。
 
-  镜像内自带 python 环境，可以通过一下命令获得版本号信息，确认 python 可用。
-
-    ``` shell
-  python --version
-    ```
-
-### 3.3 编译
-
-执行
-
-``` shell
-cd hcPytorch
-bash hpcc_tools/build_and_run.sh  \
-    --hpcc_path /opt/hpcc/             \  # 指定安装的 Mars 软件栈
-    --py_setup_cmd bdist_wheel            # 生成安装包，也可以使用 --py_set_cmd install 在构建成功后直接安装 PyTorch 到当前 Python 环境
-```
-
-更多选项可以参考：
-
-```shell
-bash hpcc_tools/build_and_run.sh --help
-```
-
-进行构建。构建成功结束后，可以在 hcPytorch/dist 目录下找到 wheel 包安装文件。
-
-
+The code in this repository is adapted from upstream open-source projects for research and testing only. Users shall bear all risks including system exceptions, GPU hardware damage, data loss, etc. The maintainers are not liable for any damages. By using this code, you agree to this disclaimer. Contact: labelnet@foxmail.com.
