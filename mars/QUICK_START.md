@@ -56,14 +56,16 @@ bash mars/scripts/install_deps.sh <wheelhouse目录>
 ### 1.5 构建
 
 ```bash
-# 方式一（推荐，含产物门禁：日志级 Error 检测 + wheel 内容校验）：
-bash mars/scripts/build.sh 2.13 <jobs> direct
+# 方式一（推荐，含产物门禁：日志级 Error 检测 + wheel 内容校验 + 产物名门禁）：
+bash mars/scripts/build.sh 2.14 <jobs> direct
 # 方式二（直接）：
 python setup.py bdist_wheel
 ```
 
-产物：`dist/torch-<version.txt>+mars3.10.2.6-cp312-cp312-linux_x86_64.whl`
-（当前 version.txt=2.13.1；已验证发布产物版本段为 2.13.0，见 §2.1 与 AGENTS.md §1/§6）。
+产物：`dist/torch-2.14.0a0+torch2.14.0a0.hpcc3.10.2.6-cp312-cp312-linux_x86_64.whl`
+（version.txt=2.14.0a0；本地段为 mars 版本标识 `torch2.14.0a0-hpcc3.10.2.6`
+连字符式口径经 PEP 427/440 归一化的点号式，双口径并记见 AGENTS.md §1；
+build.sh 产物名门禁按归一化点号式 `+torch<ver>.hpcc<SDK>` 校验）。
 
 ### 1.6 构建门禁（防假 PASS 三件）
 
@@ -87,9 +89,10 @@ cu-bridge `cmake_hpcc` 会吞掉 make 的退出码（BUILD_RC 假 0 真实发生
 ### 2.1 安装与冒烟
 
 ```bash
-pip install --no-index --no-deps dist/torch-2.13.0+mars3.10.2.6-cp312-cp312-linux_x86_64.whl
+pip install --no-index --no-deps dist/torch-2.14.0a0+torch2.14.0a0.hpcc3.10.2.6-cp312-cp312-linux_x86_64.whl
 python -c "import torch; print(torch.__version__); print(torch.cuda.is_available(), torch.cuda.device_count()); print(torch.ones(2).cuda())"
-# 期望：2.13.0+mars3.10.2.6 / True 2 / tensor([1., 1.], device='cuda:0')
+# 期望：2.14.0a0 + 本地段（torch2.14.0a0.hpcc3.10.2.6 点号式，见 AGENTS.md §1）
+#       / True 2 / tensor([1., 1.], device='cuda:0')
 ```
 
 > `HPCC_PATH` 是部署契约：未设置则走 CPU 回退路径（USE_HPCC=False），
@@ -98,29 +101,32 @@ python -c "import torch; print(torch.__version__); print(torch.cuda.is_available
 ### 2.2 功能测试（单卡）
 
 ```bash
-python mars/tests/functional_test.py 2.13.0
-# 期望：全 PASS（退出码 0）：版本/CUDA 元数据、torch.where 位精确回归、
-# 算子精度、训练循环、checkpoint 位精确往返、autocast
+python mars/tests/functional_test.py 2.14.0a0
+# 期望：全 PASS（退出码 0，27/27）：冒烟/版本元数据 5 + torch.where 位精确 4 +
+# 算子精度 13 + 训练循环 2 + checkpoint 位精确 2 + autocast 1
 ```
 
 ### 2.3 分布式测试（hccl 双卡）
 
 ```bash
 torchrun --nproc_per_node=2 mars/tests/dist_test.py
-# 期望：全 PASS：hccl init、all_reduce、all_gather、broadcast、双卡训练参数同步
+# 期望：全 PASS（每 rank 5/5）：hccl init、all_reduce、all_gather、broadcast、
+# 双卡训练参数同步
 ```
 
-### 2.4 算子精度矩阵与稳定性（G2 口径）
+### 2.4 CA-1 冒烟与 wheel 自检
 
 ```bash
-# 算子精度矩阵（GPU vs CPU，容差分级 T1/T1e/T2/T3/T4，TF32 关闭）：
-python mars/tests/accuracy_test.py --report report.json
-# 运行稳定性（大 tensor 压力 / 连续迭代 / 显存粗检 / 双卡并行 / 分布式冒烟）：
-python mars/tests/stability_test.py --report stability.json
+# CA-1 wheel 自检（参数化 verify_wheel.py：文件名/METADATA/WHEEL 标签/
+# torch/version.py 字段/functorch 在位——SDK 版本与版本段按 AGENTS.md §1 口径传入）：
+python3 <verify_wheel.py 路径> dist/torch-2.14.0a0+torch2.14.0a0.hpcc3.10.2.6-cp312-cp312-linux_x86_64.whl
 ```
 
-> 本分支 G2 实测口径：精度矩阵 445 PASS / 0 FAIL（450 测量点，另有
-> 3 SKIP / 2 WARN）；判读与参数详见 [tests/README.md](tests/README.md)。
+> 本分支真卡实测口径（2026-12-25 远程实跑）：功能 27/27 + 分布式 5/5 +
+> CA-1 冒烟 14/14（含 special.i1/i1e CUDA Half/BFloat16 干净报错断言，
+> ACL-12239 既有处置）；CA-1 wheel 自检全过。CA-1 冒烟与 wheel 自检为
+> 会话级脚本（未随仓分发）；判读详见 [tests/README.md](tests/README.md)
+> 与 AGENTS.md §6。2.14 未重跑 2.13 的 G2 445 / G3 152 深度套件。
 
 ### 2.5 运行注意
 

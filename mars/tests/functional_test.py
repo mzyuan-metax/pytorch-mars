@@ -1,8 +1,16 @@
 #!/usr/bin/env python3
-"""Cross-version functional test for pytorch-mars wheels (2.0/2.4/2.10).
+"""Functional test for the pytorch-mars 2.14 branch (upstream v2.14.0
+baseline, version.txt 2.14.0a0, wheel torch-2.14.0a0+torch2.14.0a0.hpcc3.10.2.6-...).
+
+Run conditions (mars/tests/ runner reproducibility gate):
+  - run inside the venv with the built wheel installed;
+  - HPCC_PATH must be set (deployment contract: unset -> torch falls back to
+    CPU and results must NOT be treated as GPU verification);
+  - CUDA_VISIBLE_DEVICES controls visible GPUs (default expects 2 visible;
+    the device_count check asserts exactly 2).
 
 Usage: python functional_test.py [expected_version_base]
-  e.g.  python functional_test.py 2.10.0
+  e.g.  python functional_test.py 2.14.0a0
 
 Runs on real Mars GPU (HTHPCC). Covers:
   1. smoke / version metadata (CA-1 style)
@@ -11,6 +19,9 @@ Runs on real Mars GPU (HTHPCC). Covers:
   4. training loop (loss decrease, backward, optimizer)
   5. checkpoint round-trip (bit-exact)
   6. autocast (version-aware API)
+
+实跑记录：2026-12-25 远程实跑（Mars GPU 双卡，HTHPCC 3.10.2.6）27/27 PASS；
+远程实跑命令与结果见 AGENTS.md §6 验证状态。
 
 Exit code: 0 = all pass, 1 = any fail.
 """
@@ -56,9 +67,12 @@ print(f"  torch.__version__ = {v}")
 print(f"  torch.version.cuda = {torch.version.cuda}")
 print(f"  torch.backends.cudnn.version() = {torch.backends.cudnn.version()}")
 check("version_base", EXPECTED_BASE is None or v.startswith(EXPECTED_BASE), v)
-# mars version identifier: legacy "+mars<SDK>" (2.0–2.15 line) or new
-# "<framework><ver>-hpcc<SDK>" (e.g. "+torch2.13.1-hpcc3.10.2.6", 2.13.1+).
-check("mars_suffix", ("+mars3.10.2.6" in v) or ("-hpcc3.10.2.6" in v), v)
+# mars version identifier: hyphen form "<framework><ver>-hpcc<SDK>" (2.14
+# line, e.g. torch2.14.0a0-hpcc3.10.2.6); the wheel filename/METADATA local
+# segment is normalized by PEP 427/440 to dot form
+# ("+torch2.14.0a0.hpcc3.10.2.6"), so match the SDK-suffixed token rather
+# than the separator. Legacy "+mars<SDK>" kept for older branches (2.0-2.13).
+check("mars_suffix", ("+mars3.10.2.6" in v) or ("hpcc3.10.2.6" in v), v)
 check("cuda_available", torch.cuda.is_available())
 check("cuda_version_11_6", torch.version.cuda == "11.6", str(torch.version.cuda))
 check("device_count_2", torch.cuda.device_count() == 2,

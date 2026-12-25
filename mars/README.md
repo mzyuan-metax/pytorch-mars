@@ -16,7 +16,7 @@
 | `README.orig.md` | 上游 README 备份（官方 PyTorch README，防覆盖丢失） |
 | `docs/` | 项目文档：逐项支持/不支持清单、`PORT-HISTORY.md`（版本移植记录 + 转支持记录）、`KNOWN-ISSUES.md`（已知问题与规避）、`PORT-DIFF.md`（相对上游差异）、`UPSTREAM-TRACK.md`（上游同步追踪） |
 | `reports/` | 测试报告与覆盖率清单（`ops-coverage.md` 算子、`api-coverage.md` 函数 API；四态：支持 / 不支持 / 初判不支持 / 转支持） |
-| `tests/` | 移植验证测试代码（可复现：functional / dist / 算子精度矩阵 / 稳定性） |
+| `tests/` | 移植验证测试代码（可复现：functional / dist；文件头注明运行条件与实跑记录） |
 | `scripts/` | 构建 / 依赖安装 / 打包脚本（`install_deps.sh` 离线感知、`build.sh` 构建包装含产物门禁） |
 | `samples/` | Demo 案例（一案例一文件夹：libtorch_demo、cpp_extension_cuda_demo；总述见 `samples/README.md`） |
 | `benchmarks/` | 性能基准脚本与原始结果数据（当前状态见其 README） |

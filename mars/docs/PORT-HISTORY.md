@@ -14,15 +14,17 @@
 | 2026-12-18 | v2.8.0（2.8.0-hpcc 基线树导入，SDK 3.8.0 时代基线、重适配 3.10.2.6） | 3.10.2.6 | 命名空间迁移 + 工具链适配（`__builtin_htc_*`/thrust::hc 命名统一、`-mllvm` 移除、**Shape.cu 静默失败开关源码级关闭**、kineto hcpti、cpp_extension SDK 头目录、torch_cpu cu-bridge libcuda、nccl/ProcessGroupNCCL hccl*Ext 接口、NCCLUtils 能力门控、fmt `_BitInt` 关闭） | — | 全量编译通过；功能与分布式全绿（同 2.10 口径）；wheel sha256 `ef191d7c…aad0d5` | `2.8` / `2.8.0-mars3.10.2.6` |
 | 2026-12-18 | v2.6.0（官方 tag + 前代 2.4 适配层三方合并） | 3.10.2.6 | 前代适配层三方合并注入官方基线 + 命名空间替换 + 工具链适配（CUDALoops 2.6 API 对齐、symm_mem/NCCL USE_HPCC 门控、Indexing 类型对齐、policies elems_per_thread、curand 常量更名、include 恢复等 13 文件） | — | 全量编译通过；功能 27/27 + 分布式 5/5；wheel sha256 `e087a6f4…a7ef` | `2.6` / `2.6.0-mars3.10.2.6` |
 | 2026-12-19 | v2.15.0（官方 tag，commit `31a77fc9c0a`） | 3.10.2.6 | 2.13 适配层三方合并（base=官方 v2.13.0 / ours=官方 v2.15.0 / theirs=2.13 适配树；691 新增、294 修改、68 冲突全人工解决）+ 恢复 setup.py + tools/setup_helpers 构建链对接 cu-bridge cmake_hpcc（上游 2.15 迁移至 scikit-build-core）+ `_C.so` 非 SKBUILD install 规则（r19→r20）+ **分布式启用**（传统 ProcessGroupNCCL 后端 + hccl，r22–r27：NcclApi 2.27/2.28 分支门控、SDMA 注册一致性、symm_mem 干净降级）+ r1–r20 真机构建修复（kineto CUPTI→HCPTI、c10 DynamicCast、htcc 兼容等） | — | r27 wheel：功能 27/27 + 分布式 5/5（hccl 双卡）+ CA-1 14/14；防假 PASS（hc* 352 / mc* 0 / ldd 0）；wheel 281 MB sha256 `d907caa1…cc29` | `2.15` / `2.15.0-mars3.10.2.6` |
+| 2026-12-25 | v2.14.0（官方 tag，基线提交 `da3d98745c4`；version.txt=2.14.0a0 为上游约定） | 3.10.2.6 | 2.13 适配层三方合并（theirs=2.13 适配树；44 冲突全人工解决）+ 构建链恢复对齐 + 2.14 线构建修复：kineto 改回 gitlink 子模块（pin `15f4784a`）世代对齐（KINETO_DEFINITIONS 传播 + CuptiActivity 字段级降级 + 嵌套依赖 fmt/googletest/json/dynolog 按 pin 物化）、nccl2 新后端 hccl 版本缺口（2.27+/2.28+/2.29+ API 与 config 字段 `!defined(USE_HPCC)` 门控或映射 hccl 对应物）、GRAPH_TRACE 引用移除、c10::array_of→std::array、CUtensorMap/TMA 描述符 case 'M' 门控、DynamicCast 限定宏与 DispatchKeyExtractor 括号修复（见 KNOWN-ISSUES A.10/A.11、B.10–B.13） | — | 远程真卡（2026-12-25，Mars GPU 双卡）：功能 27/27 + 分布式 5/5（hccl torchrun 双卡）+ CA-1 冒烟 14/14；CA-1 wheel 自检全过；wheel 329,830,077 B sha256 `d753f015…c6f` | `2.14`（未发布） |
 
 > 2.13 分支 version.txt 为 2.13.1（基线上传自官方 v2.13.0，后续按 2.13.1 口径
-> 打 tag）；其余分支 version.txt 与上游 tag 一致。
+> 打 tag）；2.14 分支 version.txt 为 2.14.0a0（官方 v2.14.0 tag 的 version.txt
+> 本就是 2.14.0a0，上游约定，非矛盾）；其余分支 version.txt 与上游 tag 一致。
 
 ## 转支持记录（初判不支持 → 转支持）
 
 | 项名 | 初判日期/版本 | 转支持日期/版本 | 根因 | 适配方案 | 验证结果 | 提交 |
 |---|---|---|---|---|---|---|
-| int4mm（W4A16，`_weight_int4pack_mm` / `_convert_weight_to_int4pack_mm`） | 2026-12-15 / 2.13（参照包 int4mm 本身即缺口：运行时报错 "not available for build" fallback） | 2026-12-16 / 2.13（G2） | 上游 NVIDIA 路径携 mma.sync PTX 被 htcc 拒绝；参照实现未交付可用 kernel | hctlass `hctlassGemmScale` WQUANT4 groupwise 实做（GEMM_W4A16_GROUPWISE_TN_16x64x128），nibble bias flip（XOR 0x88）编码桥接 + fp32 zero-point 修正项；ground truth = CPU 参考实现（int4mm_kernel.cpp，语义与上游一致） | 真卡 24/24 通过（2.13 G2）；限制 `qGroupSize ≤ 128`、K%128==0、尾部 N tile 完整（越界干净报错）；2.15 代码继承（未单独真机复测） | 2.13 分支 int4mm 适配提交 |
+| int4mm（W4A16，`_weight_int4pack_mm` / `_convert_weight_to_int4pack_mm`） | 2026-12-15 / 2.13（参照包 int4mm 本身即缺口：运行时报错 "not available for build" fallback） | 2026-12-16 / 2.13（G2） | 上游 NVIDIA 路径携 mma.sync PTX 被 htcc 拒绝；参照实现未交付可用 kernel | hctlass `hctlassGemmScale` WQUANT4 groupwise 实做（GEMM_W4A16_GROUPWISE_TN_16x64x128），nibble bias flip（XOR 0x88）编码桥接 + fp32 zero-point 修正项；ground truth = CPU 参考实现（int4mm_kernel.cpp，语义与上游一致） | 真卡 24/24 通过（2.13 G2）；限制 `qGroupSize ≤ 128`、K%128==0、尾部 N tile 完整（越界干净报错）；2.14/2.15 代码继承（未单独真机复测） | 2.13 分支 int4mm 适配提交 |
 
 > 状态四态与「初判不支持→转支持」机制见 mars-hpcc-github §5A；本表与
 > ../reports/ 清单、KNOWN-ISSUES.md 互相引用。

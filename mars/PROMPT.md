@@ -36,7 +36,7 @@
 
 5. 运行验证（按 mars/QUICK_START.md §2）：
    - 冒烟：python -c "import torch; print(torch.__version__); print(torch.ones(2).cuda())"
-     期望版本段与 mars/AGENTS 口径一致、输出 cuda:0 张量；
+     期望版本段与 AGENTS.md §1 口径一致、输出 cuda:0 张量；
    - 功能：python mars/tests/functional_test.py <版本>（期望全过）；
    - 分布式（双卡）：torchrun --nproc_per_node=2 mars/tests/dist_test.py（期望全过）；
    - Demo：bash mars/samples/libtorch_demo/run_libtorch_demo.sh（期望 passed）。

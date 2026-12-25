@@ -15,7 +15,9 @@ HPCC_SDK=${HPCC_PATH:-/opt/hpcc}
 
 export PATH="$VENV/bin:$PATH"
 export HPCC_PATH="$HPCC_SDK"
-# 版本注入：PEP 440 本地版本段（+mars<SDK>）；新产物标识口径见 AGENTS.md §1
+# 版本注入：mars 版本标识 torch2.14.0a0-hpcc3.10.2.6（连字符式）→ PEP 440 本地段；
+# wheel 文件名/METADATA 经 PEP 427/440 归一化为点号式 +torch2.14.0a0.hpcc3.10.2.6；
+# 口径详见 AGENTS.md §1（仓内唯一载体）
 export PYTORCH_HPCC_VERSION=${PYTORCH_HPCC_VERSION:-3.10.2.6}
 export HPCC_VERSION=${HPCC_VERSION:-3.10.2.6}
 export BUILD_TEST=0
@@ -59,7 +61,9 @@ fi
 echo "BUILD_RC=$RC LOG=$LOG"
 # ---- 产物门禁（防假 PASS）----
 CPTAG=$("$VENV/bin/python" -c 'import sys; print("cp%d%d" % sys.version_info[:2])' 2>/dev/null || echo cp312)
-EXPECTED="torch-${VERBASE}+mars${PYTORCH_HPCC_VERSION}-${CPTAG}-${CPTAG}-linux_x86_64.whl"
+# 产物名门禁按 PEP 427/440 归一化点号式：+torch<ver>.hpcc<SDK>（连字符式标识
+# torch<ver>-hpcc<SDK> 在 wheel 名中归一化为点号式，见 AGENTS.md §1）
+EXPECTED="torch-${VERBASE}+torch${VERBASE}.hpcc${PYTORCH_HPCC_VERSION}-${CPTAG}-${CPTAG}-linux_x86_64.whl"
 WHL=$(ls -t dist/torch-*.whl 2>/dev/null | head -1)
 if [ -z "$WHL" ]; then echo "GATE: FAIL no wheel"; exit 1; fi
 BN=$(basename "$WHL")

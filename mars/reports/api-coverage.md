@@ -1,37 +1,51 @@
-# 函数 API 覆盖清单（api-coverage）— pytorch-mars 2.13
+# 函数 API 覆盖清单（api-coverage）— pytorch-mars 2.14
 
-> 四态口径同 ops-coverage.md。本清单对应 G3 框架测试与配套真机验证
-> （测试代码与用法见 ../tests/）。
+> 四态口径同 ops-coverage.md。本清单对应功能测试 / 分布式测试 / CA-1 冒烟
+> 三套真机验证（功能与分布式测试代码见 ../tests/，一键可复现；CA-1 冒烟为
+> 会话级脚本 ca1-smoke.py，未随仓分发，结论以远程实跑为证）。
 
-**结论：152/152 通过，支持率 100%（验证口径内）**——G3 框架测试 152/152
-（P0 102/102、P1 50/50，P0/P1 100%），Mars GPU 双卡真机；G4 签署
-2026-12-16（qa 独立复算一致，P0 102 条全量复跑通过）。
+**结论：46/46 通过，支持率 100%（验证口径内）**——功能 27/27 + 分布式 5/5 +
+CA-1 冒烟 14/14（Mars GPU 双卡真机，2026-12-25 远程实跑；wheel
+`torch-2.14.0a0+torch2.14.0a0.hpcc3.10.2.6-cp312-cp312-linux_x86_64.whl`，
+329,830,077 B，sha256 `d753f015…c6f` 全值见 AGENTS.md §6）。
 
 ## ✅ 支持（真卡实测）
 
-### G3 框架测试 — 152/152
+### 功能测试（functional_test.py 2.14.0a0）— 27/27
 
-| 优先级 | 项数 | 结果 | 内容口径 |
-|---|---|---|---|
-| P0（核心功能） | 102 | 102/102（100%） | 版本/CUDA 元数据、基础张量与算子语义、训练主路径等核心面；逐条 outcome=passed、nodeid 无缺失（qa 原始日志核对 + 全量复跑） |
-| P1（扩展功能） | 50 | 50/50（100%） | 扩展 API 面（如 collate/matmul bmm/grouped 与 depthwise conv/bytesio 往返/view 错误分支等，qa ≥10% 分层抽样复跑通过） |
-| 合计 | 152 | 152/152 | nodeid 全局唯一、duration 在案 |
-
-### 配套验证（同口径）
-
-| 项 | 结果 | 说明 |
+| 分组 | 项数 | 内容 |
 |---|---|---|
-| G2 算子精度矩阵 | 445 PASS / 0 FAIL | 见 ops-coverage.md（GPU vs CPU，TF32 关闭） |
-| int4mm（W4A16） | 24/24 | ⬆️ 转支持（CPU 参考 ground truth） |
-| 分布式 | torchrun 2-rank hccl all_reduce 数值正确 | G2 stability 套件（CA-3.6 分布式达成） |
-| 一致性对照（CA-2.1） | torch.ops schema 4362=4362 全等 | 与参照构建对照，verdict=pass / unclassified=0 / defects=0 |
+| smoke / 版本元数据 | 5 | `torch.__version__` 版本段、`torch.version.cuda`=11.6（cu-bridge 呈现）、cudnn 版本面、双卡枚举、基础 CUDA 张量 |
+| torch.where P0 | 4 | 位精确（GPU vs CPU 位级一致；2.13 分派语义修复回归） |
+| 算子精度 | 13 | 11 个 GPU vs CPU 对照项（add/matmul/conv2d/softmax/layer_norm/sum_reduce/mean_reduce/cat/embedding/relu/silu）+ 2 个 fp16 抽查项（matmul_fp16/softmax_fp16，CPU fp32 参考） |
+| 训练循环 | 2 | loss 下降、无 NaN |
+| checkpoint | 2 | 位精确往返（save/load 一致） |
+| autocast | 1 | fp16 autocast 输出 |
+
+### 分布式测试（dist_test.py，torchrun --nproc_per_node=2）— 5/5
+
+| 项 | 内容 |
+|---|---|
+| hccl 后端 init | 进程组初始化（传统 ProcessGroupNCCL 后端 → hccl） |
+| all_reduce | 数值正确 |
+| all_gather | 数值正确 |
+| broadcast | 数值正确 |
+| 双卡训练参数同步 | 参数一致性 |
+
+### CA-1 冒烟（ca1-smoke.py，会话级脚本）— 14/14
+
+| 项 | 内容 |
+|---|---|
+| special.i0 / i0e | 全 dtype 正常 + GPU↔CPU 一致 |
+| special.i1 / i1e | float/double 正常；CUDA Half/BFloat16 干净报错 `not implemented`（ACL-12239 既有处置，schema 保持）——**报错行为本身即断言项** |
 
 ## ❌ 不支持（原因具体）
 
 | 项 | 原因 | 处置 |
 |---|---|---|
-| AsyncMM 家族（async_input_mm 等对称内存异步算子） | sm90 TMA warp-specialized 架构不匹配；hccl 缺 chunk-signal/wait 原语 | USE_HPCC 排除 + stub 保 schema（决策：接受文档化缺口） |
-| fp8 GEMM 家族（`_scaled_mm` fp8 路径等） | Mars 硬件不支持 fp8×fp8 GEMM（上游 sm90 专用） | `!USE_HPCC` 门控，运行时干净报错 |
+| torchcomms/nccl2 新后端（2.14 上游分布式重构） | hccl 缺新后端引用的 NCCL 2.27+/2.28+/2.29+ API 与 config 字段（hcclConfig_v21400 仅 11 字段） | `!defined(USE_HPCC)` 门控或映射 hccl 对应物；默认 ProcessGroupNCCL 后端不受影响（分布式 5/5） |
+| symm_mem NCCL/CUDA 后端子集（2.13 适配层继承） | hccl 缺设备侧信号原语 / 驱动 API 句柄流与 hcpti 不兼容 | stub / 干净降级 |
+| TMA 描述符路径（inductor static_launcher，CUtensorMap） | CUDA 11.6 兼容运行时无 sm90 TMA 驱动类型 | `!defined(USE_HPCC)` 门控 + 调用点干净报错 |
 | torch.compile / AOTInductor 完整面 | triton 生态包未随核心 wheel 分发 | eager 主路径不受影响；口径外如实标注 |
 
 ## ⏳ 初判不支持（待深挖）
@@ -40,6 +54,5 @@
 
 ## 覆盖率结论
 
-验证口径内（G3 框架测试 152 + G2 算子矩阵 + int4mm）：**152/152，支持率
-100%**；不支持项均为硬件/架构/SDK/上游缺陷定性项（原因见上表），不计入
-口径内分母。
+验证口径内（功能 + 分布式 + CA-1）：**46/46，支持率 100%**；不支持项均为
+SDK/硬件/架构/上游缺陷定性项（原因见上表），不计入口径内分母。

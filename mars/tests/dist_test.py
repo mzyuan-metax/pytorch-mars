@@ -1,10 +1,21 @@
 #!/usr/bin/env python3
-"""Distributed smoke test (hccl) for pytorch-mars wheels.
+"""Distributed smoke test (hccl) for the pytorch-mars 2.14 branch
+(upstream v2.14.0 baseline, traditional ProcessGroupNCCL backend).
+
+Run conditions (mars/tests/ runner reproducibility gate):
+  - run inside the venv with the built wheel installed; HPCC_PATH must be
+    set (deployment contract: unset -> CPU fallback, not a GPU verification);
+  - CUDA_VISIBLE_DEVICES must expose at least 2 GPUs (torchrun splits per
+    rank; device_count must be >= nproc_per_node).
 
 Usage: torchrun --nproc_per_node=2 dist_test.py
 
 Covers: process group init (hccl backend), all_reduce bit-exactness,
 all_gather, broadcast, basic 2-rank training step sync.
+
+实跑记录：2026-12-25 远程实跑（Mars GPU 双卡，hccl，HTHPCC 3.10.2.6）
+分布式 5/5 PASS（每 rank 5 项）；远程实跑命令与结果见 AGENTS.md §6。
+
 Exit code: 0 = all pass, 1 = any fail.
 """
 import os
