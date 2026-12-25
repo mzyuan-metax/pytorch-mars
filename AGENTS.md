@@ -11,7 +11,9 @@
 - **目标栈**：Mars HTHPCC（hpcc SDK 3.10.2.6），GPU 架构 `htcore1000`（`CUCC_TARGETS` 口径）；cu-bridge 呈现 CUDA 11.6 接口（`torch.version.cuda` = 11.6，CUDA 兼容语义保留）；通信库 hccl。
 - **迁移概要**：2.13 适配层三方合并（theirs=2.13 适配树，44 冲突全人工解决）+ 构建链恢复对齐（setup.py + tools/setup_helpers 链对接 cu-bridge cmake_hpcc）+ USE_HPCC 设备门控 + 2.14 线构建修复（kineto 世代对齐、nccl2 hccl 版本缺口门控、GRAPH_TRACE/array_of/CUtensorMap/DynamicCast 合并伪影等，见 §5）；非重写。
 - **分支**：`main`（跟上游 main 迭代，上游 main 基线 2.17.0a0，全英文 README + 全版本支持矩阵）+ 上游 tag 版本分支（本分支 `2.14` 及其他版本分支各自承载该版本的适配/优化，增量提交）。
-- **tag**：未发布（本分支已完成适配与真卡验证；tag / Release 待发布决策后按 §3 标识规范打出）。
+- **tag**：`2.14.0-mars3.10.2.6`（GitHub/Gitee 双仓；Release 附件 wheel
+  `torch-2.14.0a0+torch2.14.0a0.hpcc3.10.2.6-cp312-cp312-linux_x86_64.whl`，
+  329,830,077 B，sha256 `d753f015…c6f`——Gitee 附件超限，正文挂 GitHub 下载链接）。
 
 ## 2. 迁移规则与工具（固化在技能，本文件不赘列）
 
