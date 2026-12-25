@@ -29,7 +29,7 @@ semantics).
 | 2.10.0 | `2.10` | Released | Historical baseline re-adaptation |
 | 2.13.0 | `2.13` | Released | G0–G4 full-chain gate; int4mm converted to supported |
 | 2.13.1 | `2.13` | Released | 2.13-line patch baseline |
-| 2.14 | `2.14` | In porting | — |
+| 2.14.0 | `2.14` | Released | 2.13 adaptation-layer three-way merge; functional 27/27 + distributed 5/5 + CA-1 14/14 |
 | 2.15.0 | `2.15` | Released | Distributed enabled; functional 27/27 + distributed 5/5 + CA-1 14/14 |
 | 2.17.0a0 (upstream main) | `main` | This branch | Upstream main baseline + Mars HTHPCC adaptation (unreleased) |
 
