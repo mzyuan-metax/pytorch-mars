@@ -110,7 +110,7 @@ CUdeviceptr getPointer(PyObject* obj) {
   return dev_ptr;
 }
 
-#if !defined(USE_ROCM)
+#if !defined(USE_ROCM) && !defined(USE_HPCC)
 // CUtensorMap is a fixed 128-byte CUDA driver ABI type passed to the kernel by
 // value; catch a header change to its size at compile time.
 static_assert(
@@ -403,7 +403,7 @@ void parseKernelArgs(
         break;
       }
       case 'M': { // host-side TMA descriptor (CUtensorMap, 128-byte by-value)
-#if defined(USE_ROCM)
+#if defined(USE_ROCM) || defined(USE_HPCC)
         TORCH_CHECK(false, "tensordesc kernel args are not supported on ROCm");
 #else
         // Point the kernel arg at the descriptor's 128 bytes; no 8-byte slot,
@@ -921,7 +921,7 @@ static PyObject* fast_launcher_vectorcall(
         break;
       }
       case 'M': {
-#if defined(USE_ROCM)
+#if defined(USE_ROCM) || defined(USE_HPCC)
         TORCH_CHECK(false, "tensordesc kernel args are not supported on ROCm");
 #else
         // Override the pre-bound slot to point at the descriptor's 128 bytes.
