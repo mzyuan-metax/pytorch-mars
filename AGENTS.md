@@ -7,10 +7,10 @@
 ## 1. 仓库概述
 
 - **项目**：PyTorch（上游官方 tag `v2.15.0`，基线 commit `31a77fc9c0a7c6fff15a1ff58c743f53b1a9d457`；版本文件 `version.txt` = 2.15.0）。
-- **Mars 版本**：`torch2.15-hpcc3.10.2.6`（新标识口径）；存量发布产物版本段 `2.15.0+mars3.10.2.6`（旧标识，存量保留不回填；PEP 440 本地段）。
+- **Mars 版本**：`torch2.15-hpcc3.10.2.6`（新标识口径）；存量发布产物版本段 `2.15.0+mars3.10.2.6`（旧标识，存量保留不回填；PEP 440 本地段）。main 线构建经 `tools/generate_torch_version.py` 注入新标识本地段（`+torch<全版本>-hpcc<SDK>`，2026-12-31 对齐携带）；`2.15` 分支未携带、维持旧口径。
 - **目标栈**：Mars HTHPCC（hpcc SDK 3.10.2.6），GPU 架构 `htcore1000`（`CUCC_TARGETS` 口径）；cu-bridge 呈现 CUDA 11.6 接口（`torch.version.cuda` = 11.6，CUDA 兼容语义保留）；通信库 hccl。
 - **迁移概要**：系统化命名适配（源栈命名空间 → hc/ht/hpcc/Mars 目标命名空间，边界感知替换；`torch.cuda` 设备命名空间保留不改）+ 构建链对齐（恢复 setup.py + tools/setup_helpers 链对接 cu-bridge cmake_hpcc）+ 2.13 适配层三方合并（base=官方 v2.13.0 / ours=官方 v2.15.0 / theirs=2.13 适配树；691 新增、294 修改、68 冲突全人工解决）+ USE_HPCC 设备门控；非重写。
-- **分支**：`main`（上游 main 基线，全英文 README + 全版本支持矩阵）+ 上游 tag 版本分支（本分支 `2.15` 及其他版本分支各自承载该版本的适配/优化，增量提交）。
+- **分支**：`main`（本分支：2.15.0 线＝最新移植版本线，中英双版 README + 全版本支持矩阵；2026-12-31 老板裁决定向，原上游 main 基线 2.17.0a0 线归档于 `main-2.17-archive`，回退锚点）+ 上游 tag 版本分支（`2.15` 等各自承载对应版本的适配/优化，增量提交；`2.15` 与 `main` 当前同源，`2.15` 线暂不携带新 wheel 标识）。
 
 ## 2. 迁移规则与工具（固化在技能，本文件不赘列）
 

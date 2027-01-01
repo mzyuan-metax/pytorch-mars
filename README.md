@@ -22,9 +22,19 @@ repository is the Mars HTHPCC port of PyTorch:
 
 ### Versions
 
-| Branch | Upstream version | Highlights |
-|---|---|---|
-| `2.15` | 2.15.0 | This branch: full build + functional 27/27 + distributed (traditional ProcessGroupNCCL backend + hccl, dual GPU) 5/5 + CA-1 smoke 14/14; int4mm (W4A16) hctlass implementation inherited |
+| Upstream version | Branch | Status | Highlights |
+|---|---|---|---|
+| 2.0.0 | `2.0` | Released | cp310 historical baseline |
+| 2.4.0 | `2.4` | Released | Functional 27/27 + distributed 5/5 |
+| 2.6.0 | `2.6` | Released | 2.4 adaptation-layer three-way merge |
+| 2.8.0 | `2.8` | Released | Toolchain re-adaptation |
+| 2.10.0 | `2.10` | Released | Historical baseline re-adaptation |
+| 2.13.0 | `2.13` | Released | G0–G4 full-chain gate; int4mm converted to supported |
+| 2.13.1 | `2.13` | Released | 2.13-line patch baseline |
+| 2.14.0 | `2.14` | Released | 2.13 adaptation-layer three-way merge; functional 27/27 + distributed 5/5 + CA-1 14/14 |
+| 2.15.0 | `2.15` | Released | Distributed enabled; functional 27/27 + distributed 5/5 + CA-1 14/14 |
+| 2.15.0 | `main` | This branch | main = latest ported version line: carries the 2.15.0 adaptation (aligned 2026-12-31 per owner decision) |
+| 2.17.0a0 (upstream main) | `main-2.17-archive` | Archived | Former main line (upstream-main baseline, unreleased); archived 2026-12-31 as the alignment rollback anchor |
 
 > Version lines and release identifiers (including SDK versions) are carried
 > by [AGENTS.md](AGENTS.md) and tags; this section lists upstream versions
