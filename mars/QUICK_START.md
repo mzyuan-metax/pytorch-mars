@@ -4,6 +4,9 @@
 环境、注意事项与排错统一在本文件。环境事实快照（SDK/驱动/工具链版本、
 wheelhouse）见 [ENV.md](ENV.md)；依赖清单见 [DEPS.md](DEPS.md)。
 
+> **2.16 线状态**：代码移植完成，以下步骤待真机环境可用后执行
+> （待真机验证清单；2.15 线 r27 真机数据为参照基线）。
+
 ## 1. 编译
 
 ### 1.1 前置条件
@@ -57,12 +60,13 @@ bash mars/scripts/install_deps.sh <wheelhouse目录>
 
 ```bash
 # 方式一（推荐，含产物门禁：日志级 Error 检测 + wheel 内容校验）：
-bash mars/scripts/build.sh 2.15 <jobs> direct
+bash mars/scripts/build.sh 2.16 <jobs> direct
 # 方式二（直接）：
 python setup.py bdist_wheel
 ```
 
-产物：`dist/torch-2.15.0+mars3.10.2.6-cp312-cp312-linux_x86_64.whl`（约 281 MB）。
+产物：`dist/torch-2.16.0+torch2.16.0.hpcc3.10.2.6-cp312-cp312-linux_x86_64.whl`
+（文件名归一化形态；体积待真机构建后回填，2.15 线参考约 281 MB）。
 
 ### 1.6 构建门禁（防假 PASS 三件）
 
@@ -86,9 +90,9 @@ cu-bridge `cmake_hpcc` 会吞掉 make 的退出码（BUILD_RC 假 0 真实发生
 ### 2.1 安装与冒烟
 
 ```bash
-pip install --no-index --no-deps dist/torch-2.15.0+mars3.10.2.6-cp312-cp312-linux_x86_64.whl
+pip install --no-index --no-deps dist/torch-2.16.0+torch2.16.0.hpcc3.10.2.6-cp312-cp312-linux_x86_64.whl
 python -c "import torch; print(torch.__version__); print(torch.cuda.is_available(), torch.cuda.device_count()); print(torch.ones(2).cuda())"
-# 期望：2.15.0+mars3.10.2.6 / True 2 / tensor([1., 1.], device='cuda:0')
+# 期望：2.16.0+torch2.16.0-hpcc3.10.2.6（安装后版本保留原始连字符形态）/ True 2 / tensor([1., 1.], device='cuda:0')
 ```
 
 > `HPCC_PATH` 是部署契约：未设置则走 CPU 回退路径（USE_HPCC=False），
@@ -97,7 +101,7 @@ python -c "import torch; print(torch.__version__); print(torch.cuda.is_available
 ### 2.2 功能测试（单卡）
 
 ```bash
-python mars/tests/functional_test.py 2.15.0
+python mars/tests/functional_test.py 2.16.0
 # 期望：27/27（版本/CUDA 元数据、torch.where 位精确、13 算子精度项 fp32/fp16、
 # 训练循环、checkpoint 位精确往返、autocast）
 ```
@@ -112,7 +116,7 @@ torchrun --nproc_per_node=2 mars/tests/dist_test.py
 ### 2.4 CA-1 冒烟（special 函数 dtype 面）
 
 ```bash
-python mars/tests/ca1-smoke-2.15.py
+python mars/tests/ca1-smoke-2.16.py
 # 期望：14/14（i0/i0e 全 dtype；i1/i1e float/double 正常，CUDA Half/BFloat16
 # 干净报错 not implemented——上游潜在缺陷 ACL-12239 处置，schema 保持）
 ```

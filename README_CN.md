@@ -8,11 +8,11 @@ PyTorch 是一个开源机器学习框架，提供两大高级能力：张量计
 GPU 加速）与构建在 tape-based autograd 系统上的深度神经网络。本工程是 PyTorch
 的 Mars HTHPCC 移植版本：
 
-1. **基线**：基于官方 PyTorch v2.15.0 源码树适配。
+1. **基线**：基于官方 PyTorch v2.16.0 源码树适配。
 2. **目标栈**：Mars HTHPCC 软件栈——htcc 编译器、hccl 通信库、cu-bridge CUDA
    兼容层。
-3. **验证**：已在 Mars GPU 真机完成全链闭环——全量构建、算子精度、框架测试、
-   分布式训练。
+3. **验证**：2.16 基线代码移植完成，构建与真机验证待补；2.15 线已在
+   Mars GPU 真机完成全链闭环（见版本矩阵）。
 4. **兼容性**：保留标准 PyTorch `torch.cuda` 设备命名空间（CUDA 兼容语义）。
 
 > 上游源：[pytorch/pytorch](https://github.com/pytorch/pytorch)（BSD 风格许可，
@@ -31,7 +31,8 @@ GPU 加速）与构建在 tape-based autograd 系统上的深度神经网络。�
 | 2.13.1 | `2.13` | 已发布 | 2.13 线补丁口径 |
 | 2.14.0 | `2.14` | 已发布 | 2.13 适配层三方合并；功能 27/27 + 分布式 5/5 + CA-1 14/14 |
 | 2.15.0 | `2.15` | 已发布 | 分布式启用；功能 27/27 + 分布式 5/5 + CA-1 14/14 |
-| 2.15.0 | `main` | 本分支 | main＝最新移植版本线：承载 2.15.0 适配（2026-12-31 老板裁决定向对齐） |
+| 2.15.0 | `main` | 现 main | main＝最新移植版本线：承载 2.15.0 适配（2026-12-31 老板裁决定向对齐） |
+| 2.16.0 | `2.16` | 本分支 | 2.15 适配线三方合并移植至官方 v2.16.0 基线；构建/真机验证待补 |
 | 2.17.0a0（上游 main） | `main-2.17-archive` | 已归档 | 原 main 线（上游 main 基线，未发布）；2026-12-31 归档为对齐回退锚点 |
 
 > 版本线与发布标识（含 SDK 版本）见 [AGENTS.md](AGENTS.md) 与 tags；本节只记
@@ -48,8 +49,9 @@ GPU 加速）与构建在 tape-based autograd 系统上的深度神经网络。�
 - int4mm（W4A16，`_weight_int4pack_mm`）：hctlass WQUANT4 groupwise 实做
   （超参照基线的净新增益；限制 `qGroupSize ≤ 128`）
 - 混合精度：fp16/bf16 autocast（`torch.autocast("cuda", ...)`）
-- 分布式：传统 ProcessGroupNCCL 后端（hccl）——all_reduce / all_gather /
-  broadcast / 双卡训练参数同步
+- 分布式：hccl NCCL 后端（2.15 线：传统 ProcessGroupNCCL 后端已验证——
+  all_reduce / all_gather / broadcast / 双卡训练参数同步；2.16 基线上游
+  移除传统后端，nccl2 后端携 hpcc 门控，真机可用性待验证）
 - 训练循环、checkpoint 位精确往返
 - CUDA extension 两套路径（setuptools 打包 + JIT compile）与 libtorch C++
   API（见 [mars/samples/](mars/samples/)）
@@ -61,8 +63,9 @@ GPU 加速）与构建在 tape-based autograd 系统上的深度神经网络。�
   sm90 专用路径），运行时干净报错
 - GroupMM bf16 fast path：SDK 能力缺口，fallback 路径数值正确、性能降级
 - AsyncMM 等 sm90 级特性（TMA/CUtensorMap）：架构不匹配，USE_HPCC 门控关闭
-- torchcomms/nccl2 新后端、symm_mem NCCL/CUDA 后端：hccl 缺信号原语/驱动
-  API 句柄流不兼容（干净降级）
+- symm_mem NCCL/CUDA 后端：hcpti 缺驱动 API 句柄导出/导入——干净降级
+  （不变）；nccl2 后端（2.16 基线唯一 NCCL 后端）携 hpcc config 字段
+  门控，真机可用性待验证
 - torch.compile / AOTInductor：支持面不完整（triton 生态包未随核心 wheel
   分发）；eager 主路径不受影响
 - special.i1/i1e CUDA Half/BFloat16：干净报错（上游潜在缺陷 ACL-12239 +
@@ -85,7 +88,8 @@ GPU 加速）与构建在 tape-based autograd 系统上的深度神经网络。�
 | 函数 API | 46/46（功能 27 + 分布式 5 + CA-1 14），支持率 100% | [api-coverage.md](mars/reports/api-coverage.md) |
 
 > 不涉及的类别不列行。不支持项与原因见各清单文件；逐项数据与方法见
-> [AGENTS.md](AGENTS.md) §6。
+> [AGENTS.md](AGENTS.md) §6。覆盖率为 2.15 线真机基线（r27）；2.16 线
+> 待真机验证。
 
 ## 4. 提示词
 
@@ -114,9 +118,9 @@ python setup.py bdist_wheel
 ## 6. 验证
 
 ```bash
-pip install --no-index --no-deps dist/torch-2.15.0+mars3.10.2.6-cp312-cp312-linux_x86_64.whl
+pip install --no-index --no-deps dist/torch-2.16.0+torch2.16.0.hpcc3.10.2.6-cp312-cp312-linux_x86_64.whl
 python -c "import torch; print(torch.__version__); print(torch.ones(2).cuda())"
-python mars/tests/functional_test.py 2.15.0
+python mars/tests/functional_test.py 2.16.0
 torchrun --nproc_per_node=2 mars/tests/dist_test.py
 ```
 
@@ -154,7 +158,8 @@ hccl/hcdnn/hcblas/hcpti）；Linux x86_64；GPU 驱动（KMD）已装且 `/dev/h
 ## 9. Release 情况
 
 各版本以 tag 发布，预编译 wheel 见附件；见 [Releases](../../releases) 页。
-本分支发布标识与 wheel 校验见 [AGENTS.md](AGENTS.md) §1 与
+2.16 线暂无发布（待真机验证）。本分支发布标识与 wheel 校验见
+[AGENTS.md](AGENTS.md) §1 与
 [mars/docs/PORT-HISTORY.md](mars/docs/PORT-HISTORY.md)。
 
 许可与引用：见 [LICENSE](LICENSE)（BSD 风格）；若对您的研究有帮助，请引用

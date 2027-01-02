@@ -14,6 +14,7 @@
 | 2026-12-18 | v2.8.0（2.8.0-hpcc 基线树导入，SDK 3.8.0 时代基线、重适配 3.10.2.6） | 3.10.2.6 | 命名空间迁移 + 工具链适配（`__builtin_htc_*`/thrust::hc 命名统一、`-mllvm` 移除、**Shape.cu 静默失败开关源码级关闭**、kineto hcpti、cpp_extension SDK 头目录、torch_cpu cu-bridge libcuda、nccl/ProcessGroupNCCL hccl*Ext 接口、NCCLUtils 能力门控、fmt `_BitInt` 关闭） | — | 全量编译通过；功能与分布式全绿（同 2.10 口径）；wheel sha256 `ef191d7c…aad0d5` | `2.8` / `2.8.0-mars3.10.2.6` |
 | 2026-12-18 | v2.6.0（官方 tag + 前代 2.4 适配层三方合并） | 3.10.2.6 | 前代适配层三方合并注入官方基线 + 命名空间替换 + 工具链适配（CUDALoops 2.6 API 对齐、symm_mem/NCCL USE_HPCC 门控、Indexing 类型对齐、policies elems_per_thread、curand 常量更名、include 恢复等 13 文件） | — | 全量编译通过；功能 27/27 + 分布式 5/5；wheel sha256 `e087a6f4…a7ef` | `2.6` / `2.6.0-mars3.10.2.6` |
 | 2026-12-19 | v2.15.0（官方 tag，commit `31a77fc9c0a`） | 3.10.2.6 | 2.13 适配层三方合并（base=官方 v2.13.0 / ours=官方 v2.15.0 / theirs=2.13 适配树；691 新增、294 修改、68 冲突全人工解决）+ 恢复 setup.py + tools/setup_helpers 构建链对接 cu-bridge cmake_hpcc（上游 2.15 迁移至 scikit-build-core）+ `_C.so` 非 SKBUILD install 规则（r19→r20）+ **分布式启用**（传统 ProcessGroupNCCL 后端 + hccl，r22–r27：NcclApi 2.27/2.28 分支门控、SDMA 注册一致性、symm_mem 干净降级）+ r1–r20 真机构建修复（kineto CUPTI→HCPTI、c10 DynamicCast、htcc 兼容等） | — | r27 wheel：功能 27/27 + 分布式 5/5（hccl 双卡）+ CA-1 14/14；防假 PASS（hc* 352 / mc* 0 / ldd 0）；wheel 281 MB sha256 `d907caa1…cc29` | `2.15` / `2.15.0-mars3.10.2.6` |
+| 2027-01-02 | v2.16.0（官方 tag，commit `27e20e8715c`） | 3.10.2.6 | 2.15 适配层三方合并（base=官方 v2.15.0 / ours=官方 v2.16.0 / theirs=2.15 适配树；415 冲突全人工分类解决）+ kineto hcpti 适配迁移至新址（torch/csrc/profiler/kineto：USE_HPCC 定义传播 + cudaEventId 占位宏 + OCC_LIMIT_BARRIERS 门控）+ nccl2 后端 USE_HPCC 门控迁移（commName/2.27-2.28 config 字段、commConfig/split/shrink/lazy 路径）+ GroupMM 快路径门控迁移（selector 强制 Fallback + case 门控，hctlass bf16 缺口结论不变）+ symm_mem 整体降级分支保留 + MX/DPC++ 更名误伤修复（mx_gemm/_to_mx_rceil/DPC++ 恢复上游名）+ 传统 ProcessGroupNCCL 后端随上游移除（SDMA 实现 hcclAllReduceExt 系随迁，缺口入待真机清单） | — | **待真机验证**（构建/功能 27 项/分布式 5 项/CA-1 14 项；2.15 r27 数据为参照基线） | `2.16` / tag 待真机验证后打 |
 
 > 2.13 分支 version.txt 为 2.13.1（基线上传自官方 v2.13.0，后续按 2.13.1 口径
 > 打 tag）；其余分支 version.txt 与上游 tag 一致。
@@ -26,6 +27,12 @@
 
 > 状态四态与「初判不支持→转支持」机制见 mars-hpcc-github §5A；本表与
 > ../reports/ 清单、KNOWN-ISSUES.md 互相引用。
+
+## 审计记录
+
+| 日期 | 场景 | 对象 | 结论 | 命中/误报定性 | 处理 |
+|---|---|---|---|---|---|
+| 2027-01-02 | 全树红线审计（audit.sh） | `2.16` 分支移植树 | PASS（零真命中） | ① `torch/testing/_internal/torchci/populate_clickhouse_owners.py:65` `password=password` —— 误报：上游 2.16 新文件，Python 关键字参数同名变量传递（clickhouse_connect.get_client 调用），非凭据；② `tools/linter/adapters/flake8_linter.py:186` `X000` —— 误报：上游 flake8 超时错误占位码（判例库在案，2026-12-24 全版本分支复现在案） | 定性留痕；audit.sh 过滤清单加白建议待用户审批（规则性改动） |
 
 ## 反哺去向（经验沉淀记录）
 

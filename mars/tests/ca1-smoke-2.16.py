@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CA-1 smoke extras for torch 2.15.0+mars: special.i0/i1/i1e dtype behavior.
+"""CA-1 smoke extras for torch 2.16.0+mars: special.i0/i1/i1e dtype behavior.
 
 Context: UnarySpecialOpsKernel.ci i1/i1e dispatch narrowed to
 AT_DISPATCH_FLOATING_TYPES under USE_HPCC (upstream latent defect ACL-12239:
