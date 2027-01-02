@@ -12,12 +12,18 @@ from torch.utils._triton import has_triton_package
 from torch._utils_internal import USE_HPCC
 
 
+# The python wrapper global mapping a module-level kernel's name to the config it
+# launches with (written by _KernelConfigs in codegen/wrapper.py, read by
+# cached_autotune).
+KERNEL_CONFIGS_NAME = "KERNEL_CONFIGS"
+
+
 # The following maximums only apply to runtime autotuning, when using FixedTritonConfig one may see larger values
 # NOTE: if these fail asserts submit a PR to increase them
 TRITON_MAX_BLOCK = {
     "X": 8192 if torch.version.hip else 4096,
     "Y": 1024,
-    "Z": 1024,
+    "Z0_": 1024,
     "R0_": 4096 * 16,  # * 16 is multi-kernel only
     "R1_": 2048 * 16,  # * 16 is multi-kernel only
     "R2_": 2048 * 16,  # * 16 is multi-kernel only
@@ -29,7 +35,7 @@ TRITON_DOT_MIN_BLOCK = 16
 TRITON_DEFAULT_BLOCK_SIZES = {
     "XBLOCK": 128,
     "YBLOCK": 1,
-    "ZBLOCK": 1,
+    "Z0_BLOCK": 1,
     "R0_BLOCK": 1,
 }
 TRITON_DEFAULT_RSPLIT = 1
@@ -88,7 +94,7 @@ def native_matmul_block_numel(
     return (
         kwargs.get("XBLOCK", 1)
         * kwargs.get("YBLOCK", 1)
-        * kwargs.get("ZBLOCK", 1)
+        * kwargs.get("Z0_BLOCK", 1)
         * (kwargs.get("R0_BLOCK", 1) if r0_block is None else r0_block)
     )
 
@@ -231,6 +237,7 @@ class DeviceProperties(typing.NamedTuple):
     max_threads_per_multi_processor: int | None = None
     max_threads_per_block: int | None = None
     warp_size: int | None = None
+    xcc_count: int | None = None
 
     @property
     def warp_size_or_default(self) -> int:
@@ -267,6 +274,7 @@ class DeviceProperties(typing.NamedTuple):
             ),
             max_threads_per_block=getattr(props, "max_threads_per_block", 1024),
             warp_size=getattr(props, "warp_size", None),
+            xcc_count=getattr(props, "xcc_count", None),
         )
 
 
@@ -337,8 +345,11 @@ class InductorMeta(typing.TypedDict, total=False):
     force_disable_caches: bool
     dynamic_scale_rblock: bool
     incremental_autotune: bool
+    incremental_autotune_reduction: bool
+    incremental_autotune_max_dispatches: int
     max_autotune: bool
     max_autotune_pointwise: bool
+    max_autotune_reduction: bool
     min_split_scan_rblock: int
     spill_threshold: int
     store_cubin: bool
@@ -349,6 +360,7 @@ class InductorMeta(typing.TypedDict, total=False):
     dynamic_disable_pipelining: bool
     are_deterministic_algorithms_enabled: bool
     is_hip: bool | None
+    sm100_outer_reduction_r0_block_8: bool
     is_fbcode: bool
     profile_bandwidth: bool
     profile_bandwidth_regex: str
@@ -370,6 +382,7 @@ class InductorMeta(typing.TypedDict, total=False):
     tma_min_block_sizes: dict[str, int]
     uses_tma: bool
     uses_device_tma: bool
+    asserts_need_real_inputs: bool
     host_tma_descriptor_args: dict[str, dict[str, typing.Any]]
     tiling_scores: typing.Any
     min_xblock: int
@@ -384,6 +397,8 @@ class InductorMeta(typing.TypedDict, total=False):
 
     # Kernel identity / launch (codegen_kernel literal)
     grid_type: str
+    # Number of pointwise axes, excluding reductions, used by GridND.
+    rank: int
     kernel_name: str
     mutated_arg_names: typing.Any
     optimize_mem: bool
@@ -401,6 +416,7 @@ class InductorMeta(typing.TypedDict, total=False):
     extra_launcher_args: typing.Any
     fixed_grid: typing.Any
     precomputed_grids: typing.Any
+    declared_constexpr_names: list[str]
     config_args: typing.Any
     use_fast_triton_launcher: bool
 

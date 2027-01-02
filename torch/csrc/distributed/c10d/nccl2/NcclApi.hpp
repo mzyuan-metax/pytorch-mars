@@ -4,11 +4,15 @@
 
 #ifdef USE_C10D_NCCL
 
+#include <cstdint>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <string_view>
 
 #include <nccl.h>
+
+#include <torch/csrc/distributed/c10d/Types.hpp>
 
 // NCCL_SHRINK_ABORT was introduced in NCCL 2.27 alongside ncclCommShrink.
 // Define a fallback so dependents compile against older NCCL headers; the
@@ -52,6 +56,16 @@ typedef struct ncclWindow_vidmem* ncclWindow_t;
 #endif
 
 namespace c10d::nccl2 {
+
+struct MaterializedCollectiveConfig {
+  const void* data = nullptr;
+  // Keeps the native config and its strings alive while NCCL uses them.
+  std::shared_ptr<const void> owner;
+};
+
+TORCH_API MaterializedCollectiveConfig
+materializeCollConfig(const OptionalCollectiveConfig& config);
+
 /**
  * Abstract interface for NCCL API operations.
  * This allows for dependency injection and testing by providing
@@ -157,7 +171,8 @@ class NcclApi {
       ncclDataType_t datatype,
       int root,
       ncclComm_t comm,
-      cudaStream_t stream) = 0;
+      cudaStream_t stream,
+      const MaterializedCollectiveConfig& config = {}) = 0;
 
   [[nodiscard]] virtual ncclResult_t bcast(
       void* buff,
@@ -165,7 +180,8 @@ class NcclApi {
       ncclDataType_t datatype,
       int root,
       ncclComm_t comm,
-      cudaStream_t stream) = 0;
+      cudaStream_t stream,
+      const MaterializedCollectiveConfig& config = {}) = 0;
 
   [[nodiscard]] virtual ncclResult_t allReduce(
       const void* sendbuff,
@@ -174,7 +190,8 @@ class NcclApi {
       ncclDataType_t datatype,
       ncclRedOp_t op,
       ncclComm_t comm,
-      cudaStream_t stream) = 0;
+      cudaStream_t stream,
+      const MaterializedCollectiveConfig& config = {}) = 0;
 
   [[nodiscard]] virtual ncclResult_t reduce(
       const void* sendbuff,
@@ -184,7 +201,8 @@ class NcclApi {
       ncclRedOp_t op,
       int root,
       ncclComm_t comm,
-      cudaStream_t stream) = 0;
+      cudaStream_t stream,
+      const MaterializedCollectiveConfig& config = {}) = 0;
 
   [[nodiscard]] virtual ncclResult_t allGather(
       const void* sendbuff,
@@ -192,7 +210,8 @@ class NcclApi {
       size_t sendcount,
       ncclDataType_t datatype,
       ncclComm_t comm,
-      cudaStream_t stream) = 0;
+      cudaStream_t stream,
+      const MaterializedCollectiveConfig& config = {}) = 0;
 
   [[nodiscard]] virtual ncclResult_t reduceScatter(
       const void* sendbuff,
@@ -201,7 +220,8 @@ class NcclApi {
       ncclDataType_t datatype,
       ncclRedOp_t op,
       ncclComm_t comm,
-      cudaStream_t stream) = 0;
+      cudaStream_t stream,
+      const MaterializedCollectiveConfig& config = {}) = 0;
 
   [[nodiscard]] virtual ncclResult_t allToAll(
       const void* sendbuff,
@@ -209,7 +229,21 @@ class NcclApi {
       size_t count,
       ncclDataType_t datatype,
       ncclComm_t comm,
-      cudaStream_t stream) = 0;
+      cudaStream_t stream,
+      const MaterializedCollectiveConfig& config = {}) = 0;
+
+  // Not pure so existing NcclApi implementations keep compiling.
+  [[nodiscard]] virtual ncclResult_t gather(
+      const void* /*sendbuff*/,
+      void* /*recvbuff*/,
+      size_t /*count*/,
+      ncclDataType_t /*datatype*/,
+      int /*root*/,
+      ncclComm_t /*comm*/,
+      cudaStream_t /*stream*/,
+      const MaterializedCollectiveConfig& /*config*/ = {}) {
+    return ncclInvalidUsage;
+  }
 
   // Group operations
   [[nodiscard]] virtual ncclResult_t groupStart() = 0;
@@ -236,6 +270,10 @@ class NcclApi {
 
   [[nodiscard]] virtual ncclResult_t memAlloc(void** buff, size_t size) = 0;
   [[nodiscard]] virtual ncclResult_t memFree(void* buff) = 0;
+
+  // Process-global PSK for TLS on NCCL's TCP sockets; nullptr disables it.
+  // Available on NCCL 2.32.3+ (older NCCL returns ncclInvalidUsage).
+  [[nodiscard]] virtual ncclResult_t setEncryptionPsk(const char* psk) = 0;
 
   // Memory offload (suspend/resume) operations.
   // Available on NCCL 2.29.7+ (older NCCL returns ncclInvalidUsage).
@@ -375,6 +413,8 @@ class DefaultNcclApi : public NcclApi {
   [[nodiscard]] ncclResult_t commDeregister(ncclComm_t comm, void* handle)
       override;
 
+  [[nodiscard]] ncclResult_t setEncryptionPsk(const char* psk) override;
+
   [[nodiscard]] ncclResult_t commSuspend(ncclComm_t comm, int flags) override;
   [[nodiscard]] ncclResult_t commResume(ncclComm_t comm) override;
   [[nodiscard]] ncclResult_t commMemStats(
@@ -407,7 +447,8 @@ class DefaultNcclApi : public NcclApi {
       ncclDataType_t datatype,
       int root,
       ncclComm_t comm,
-      cudaStream_t stream) override;
+      cudaStream_t stream,
+      const MaterializedCollectiveConfig& config = {}) override;
 
   [[nodiscard]] ncclResult_t bcast(
       void* buff,
@@ -415,7 +456,8 @@ class DefaultNcclApi : public NcclApi {
       ncclDataType_t datatype,
       int root,
       ncclComm_t comm,
-      cudaStream_t stream) override;
+      cudaStream_t stream,
+      const MaterializedCollectiveConfig& config = {}) override;
 
   [[nodiscard]] ncclResult_t allReduce(
       const void* sendbuff,
@@ -424,7 +466,8 @@ class DefaultNcclApi : public NcclApi {
       ncclDataType_t datatype,
       ncclRedOp_t op,
       ncclComm_t comm,
-      cudaStream_t stream) override;
+      cudaStream_t stream,
+      const MaterializedCollectiveConfig& config = {}) override;
 
   [[nodiscard]] ncclResult_t reduce(
       const void* sendbuff,
@@ -434,7 +477,8 @@ class DefaultNcclApi : public NcclApi {
       ncclRedOp_t op,
       int root,
       ncclComm_t comm,
-      cudaStream_t stream) override;
+      cudaStream_t stream,
+      const MaterializedCollectiveConfig& config = {}) override;
 
   [[nodiscard]] ncclResult_t allGather(
       const void* sendbuff,
@@ -442,7 +486,8 @@ class DefaultNcclApi : public NcclApi {
       size_t sendcount,
       ncclDataType_t datatype,
       ncclComm_t comm,
-      cudaStream_t stream) override;
+      cudaStream_t stream,
+      const MaterializedCollectiveConfig& config = {}) override;
 
   [[nodiscard]] ncclResult_t reduceScatter(
       const void* sendbuff,
@@ -451,7 +496,8 @@ class DefaultNcclApi : public NcclApi {
       ncclDataType_t datatype,
       ncclRedOp_t op,
       ncclComm_t comm,
-      cudaStream_t stream) override;
+      cudaStream_t stream,
+      const MaterializedCollectiveConfig& config = {}) override;
 
   [[nodiscard]] ncclResult_t allToAll(
       const void* sendbuff,
@@ -459,7 +505,18 @@ class DefaultNcclApi : public NcclApi {
       size_t count,
       ncclDataType_t datatype,
       ncclComm_t comm,
-      cudaStream_t stream) override;
+      cudaStream_t stream,
+      const MaterializedCollectiveConfig& config = {}) override;
+
+  [[nodiscard]] ncclResult_t gather(
+      const void* sendbuff,
+      void* recvbuff,
+      size_t count,
+      ncclDataType_t datatype,
+      int root,
+      ncclComm_t comm,
+      cudaStream_t stream,
+      const MaterializedCollectiveConfig& config = {}) override;
 
   // Group operations
   [[nodiscard]] ncclResult_t groupStart() override;
