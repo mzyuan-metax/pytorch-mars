@@ -16,7 +16,7 @@
 |---|---|---|---|
 | `functional_test.py` | `python functional_test.py 2.15.0` | 27/27 | 版本/CUDA 元数据、torch.where 位精确、13 算子精度项（fp32/fp16）、训练循环、checkpoint 位精确、autocast |
 | `dist_test.py` | `torchrun --nproc_per_node=2 dist_test.py` | 5/5 | hccl 后端 init、all_reduce sum/mean、all_gather、broadcast、双卡训练参数同步 |
-| `ca1-smoke-2.15.py` | `python ca1-smoke-2.15.py` | 14/14 | special.i0/i0e 全 dtype、i1/i1e float/double + CUDA Half/BFloat16 干净报错断言、GPU↔CPU 一致性 |
+| `ca1-smoke-2.16.py` | `python ca1-smoke-2.16.py` | 14/14 | special.i0/i0e 全 dtype、i1/i1e float/double + CUDA Half/BFloat16 干净报错断言、GPU↔CPU 一致性 |
 
 ## 参数说明
 

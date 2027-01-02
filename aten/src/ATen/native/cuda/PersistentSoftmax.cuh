@@ -32,6 +32,14 @@ struct Max {
 
 #include <ATen/native/cuda/hpcc_kernels/PersistentSoftmax_hpcc.cuh>
 
+// The gradient of log_softmax: grad_output - exp(output) * grad_sum.
+// (warp_reduce comes from the hpcc kernel header above -- identical definition;
+// the upstream copy is omitted to avoid redefinition.)
+template <typename acc_t>
+__device__ __forceinline__ acc_t log_softmax_backward_element(acc_t grad_output, acc_t output, acc_t grad_sum) {
+  return grad_output - std::exp(output) * grad_sum;
+}
+
 // The softmax_warp_* methods perform softmax forward and backward propagation on samples spanning the fast dimension.
 // Each sample contains element_count scalar elements. Forward supports values up to 2048; backward supports values up to 1024.
 // The template arguments have the following meaning:
@@ -408,13 +416,14 @@ __global__ void softmax_warp_backward(output_t *gradInput, const input_t *grad, 
         }
     }
 
-    acc_t sum[WARP_BATCH];
+    acc_t sum[WARP_BATCH] { 0.0f };
     #pragma unroll
     for (int i = 0;  i < WARP_BATCH;  ++i) {
-        sum[i] = 0.0f;
+        int batch_element_count = (i >= local_batches) ? 0 : element_count;
         #pragma unroll
         for (int it = 0;  it < WARP_ITERATIONS;  ++it) {
-            if (!is_masked || !mask[i*element_count+it*WARP_SIZE]) {
+            int element_index = local_idx + it * WARP_SIZE;
+            if (!is_masked || (element_index < batch_element_count && !mask[i*element_count+it*WARP_SIZE])) {
                 sum[i] += grad_reg[i][it];
             }
         }
@@ -435,7 +444,7 @@ __global__ void softmax_warp_backward(output_t *gradInput, const input_t *grad, 
                 }
                 // compute gradients
                 else if (is_log_softmax) {
-                    gradInput[i*element_count+it*WARP_SIZE] = (grad_reg[i][it] - std::exp(output_reg[i][it]) * sum[i]);
+                    gradInput[i*element_count+it*WARP_SIZE] = log_softmax_backward_element(grad_reg[i][it], output_reg[i][it], sum[i]);
                 } else {
                     gradInput[i*element_count+it*WARP_SIZE] = (grad_reg[i][it] - output_reg[i][it] * sum[i]);
                 }

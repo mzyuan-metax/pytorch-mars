@@ -15,7 +15,7 @@ HPCC_SDK=${HPCC_PATH:-/opt/hpcc}
 
 export PATH="$VENV/bin:$PATH"
 export HPCC_PATH="$HPCC_SDK"
-# 版本注入：PEP 440 本地版本段（+mars<SDK>）；新产物标识口径见 AGENTS.md §1
+# 版本注入：PEP 440 本地版本段（+torch<全版本>-hpcc<SDK>，新标识口径）；见 AGENTS.md §1
 export PYTORCH_HPCC_VERSION=${PYTORCH_HPCC_VERSION:-3.10.2.6}
 export HPCC_VERSION=${HPCC_VERSION:-3.10.2.6}
 export BUILD_TEST=0
@@ -36,7 +36,7 @@ fi
 export CUCC_CMAKE_ENTRY=2 CUCC_USE_GOPENMP=1 CUCC_TARGETS=htcore1000
 export TORCH_CUDA_ARCH_LIST=8.0 BUILD_CAFFE2_OPS=0 BUILD_CAFFE2=0 USE_OPENMP=1
 export USE_NNPACK=0 USE_QNNPACK=0 USE_SYSTEM_NCCL=1 USE_MPI=0 USE_GLOO=1 USE_CCACHE=0
-# 分布式：传统 ProcessGroupNCCL 路径（hccl）；symm_mem/torchcomms 缺口门控见 KNOWN-ISSUES
+# 分布式：nccl2 后端（hccl）；2.16 传统后端移除与门控面见 AGENTS.md §7 / KNOWN-ISSUES
 export USE_DISTRIBUTED=1
 export MAX_JOBS=$MAX_JOBS
 export USE_NINJA=$NINJA
@@ -59,7 +59,7 @@ fi
 echo "BUILD_RC=$RC LOG=$LOG"
 # ---- 产物门禁（防假 PASS）----
 CPTAG=$("$VENV/bin/python" -c 'import sys; print("cp%d%d" % sys.version_info[:2])' 2>/dev/null || echo cp312)
-EXPECTED="torch-${VERBASE}+mars${PYTORCH_HPCC_VERSION}-${CPTAG}-${CPTAG}-linux_x86_64.whl"
+EXPECTED="torch-${VERBASE}+torch${VERBASE}.hpcc${PYTORCH_HPCC_VERSION}-${CPTAG}-${CPTAG}-linux_x86_64.whl"
 WHL=$(ls -t dist/torch-*.whl 2>/dev/null | head -1)
 if [ -z "$WHL" ]; then echo "GATE: FAIL no wheel"; exit 1; fi
 BN=$(basename "$WHL")

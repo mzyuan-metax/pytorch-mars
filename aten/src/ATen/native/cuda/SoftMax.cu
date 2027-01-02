@@ -60,7 +60,8 @@ struct LogSoftMaxBackwardEpilogue {
 #ifdef USE_HPCC
     return static_cast<T>(gradOutput - __expf(static_cast<float>(output)) * sum);
 #else
-    return static_cast<T>(gradOutput - std::exp(static_cast<AccumT>(output)) * sum);
+    return static_cast<T>(log_softmax_backward_element(
+        static_cast<AccumT>(gradOutput), static_cast<AccumT>(output), sum));
 #endif
   }
 

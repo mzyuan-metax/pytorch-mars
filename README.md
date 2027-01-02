@@ -9,11 +9,12 @@ capabilities: tensor computation (NumPy-like, with strong GPU acceleration)
 and deep neural networks built on a tape-based autograd system. This
 repository is the Mars HTHPCC port of PyTorch:
 
-1. **Baseline**: adapted from the official PyTorch v2.15.0 source tree.
+1. **Baseline**: adapted from the official PyTorch v2.16.0 source tree.
 2. **Target stack**: the Mars HTHPCC software stack — htcc compiler, hccl
    communication library, cu-bridge CUDA compatibility layer.
-3. **Verification**: full-chain closed loop completed on real Mars GPUs —
-   full build, operator accuracy, framework tests, distributed training.
+3. **Verification**: code port completed on the 2.16 baseline; build and
+   real-hardware verification are pending. The 2.15 line completed the
+   full-chain closed loop on real Mars GPUs (see the version matrix).
 4. **Compatibility**: the standard PyTorch `torch.cuda` device namespace is
    preserved (CUDA-compatible semantics).
 
@@ -33,7 +34,8 @@ repository is the Mars HTHPCC port of PyTorch:
 | 2.13.1 | `2.13` | Released | 2.13-line patch baseline |
 | 2.14.0 | `2.14` | Released | 2.13 adaptation-layer three-way merge; functional 27/27 + distributed 5/5 + CA-1 14/14 |
 | 2.15.0 | `2.15` | Released | Distributed enabled; functional 27/27 + distributed 5/5 + CA-1 14/14 |
-| 2.15.0 | `main` | This branch | main = latest ported version line: carries the 2.15.0 adaptation (aligned 2026-12-31 per owner decision) |
+| 2.15.0 | `main` | Current main | main = latest ported version line: carries the 2.15.0 adaptation (aligned 2026-12-31 per owner decision) |
+| 2.16.0 | `2.16` | This branch | Ported from the 2.15 adaptation line (three-way merge onto the official v2.16.0 baseline); build/real-hardware verification pending |
 | 2.17.0a0 (upstream main) | `main-2.17-archive` | Archived | Former main line (upstream-main baseline, unreleased); archived 2026-12-31 as the alignment rollback anchor |
 
 > Version lines and release identifiers (including SDK versions) are carried
@@ -53,8 +55,11 @@ repository is the Mars HTHPCC port of PyTorch:
   implementation (net gain beyond the reference baseline; constraint
   `qGroupSize ≤ 128`)
 - Mixed precision: fp16/bf16 autocast (`torch.autocast("cuda", ...)`)
-- Distributed: traditional ProcessGroupNCCL backend (hccl) — all_reduce /
-  all_gather / broadcast / dual-GPU training parameter sync
+- Distributed: NCCL backend via hccl (2.15 line: traditional
+  ProcessGroupNCCL backend verified — all_reduce / all_gather / broadcast /
+  dual-GPU training parameter sync; on the 2.16 baseline upstream removed
+  the traditional backend — the nccl2 backend carries the hpcc gating,
+  real-hardware availability pending verification)
 - Training loops and bit-exact checkpoint round-trips
 - CUDA extensions via two paths (setuptools packaging + JIT compile) and the
   libtorch C++ API (see [mars/samples/](mars/samples/))
@@ -68,9 +73,10 @@ and [mars/reports/](mars/reports/)):
   numerically correct with degraded performance
 - sm90-class features such as AsyncMM (TMA/CUtensorMap): architecture
   mismatch, gated off under USE_HPCC
-- torchcomms / nccl2 new backend and the symm_mem NCCL/CUDA backend: hccl
-  lacks signal primitives / driver API handle streams are incompatible
-  (clean degradation)
+- symm_mem NCCL/CUDA backend: hcpti lacks driver API handle
+  export/import — clean degradation (unchanged); the nccl2 backend (the
+  only NCCL backend on the 2.16 baseline) carries hpcc config-field
+  gating — real-hardware availability pending verification
 - torch.compile / AOTInductor: incomplete support surface (the triton
   ecosystem is not distributed with the core wheel); the eager main path is
   unaffected
@@ -99,7 +105,9 @@ and [mars/reports/](mars/reports/)):
 
 > Categories not covered by this project are not listed as rows. See each
 > list file for unsupported items and their reasons; see
-> [AGENTS.md](AGENTS.md) §6 for per-item data and methodology.
+> [AGENTS.md](AGENTS.md) §6 for per-item data and methodology. Coverage
+> numbers are the 2.15 line real-hardware baseline (r27); the 2.16 line is
+> pending real-hardware verification.
 
 ## 4. Prompt
 
@@ -135,9 +143,9 @@ python setup.py bdist_wheel
 ## 6. Verify
 
 ```bash
-pip install --no-index --no-deps dist/torch-2.15.0+mars3.10.2.6-cp312-cp312-linux_x86_64.whl
+pip install --no-index --no-deps dist/torch-2.16.0+torch2.16.0.hpcc3.10.2.6-cp312-cp312-linux_x86_64.whl
 python -c "import torch; print(torch.__version__); print(torch.ones(2).cuda())"
-python mars/tests/functional_test.py 2.15.0
+python mars/tests/functional_test.py 2.16.0
 torchrun --nproc_per_node=2 mars/tests/dist_test.py
 ```
 
@@ -177,7 +185,8 @@ install via `mars/scripts/install_deps.sh`):
 ## 9. Release status
 
 Each version is released per tag with the prebuilt wheel attached; see the
-[Releases](../../releases) page. This branch's release identifier and wheel
+[Releases](../../releases) page. The 2.16 line has no release yet (pending
+real-hardware verification). This branch's release identifier and wheel
 checksum: [AGENTS.md](AGENTS.md) §1 and
 [mars/docs/PORT-HISTORY.md](mars/docs/PORT-HISTORY.md).
 

@@ -6,11 +6,11 @@
 
 ## 1. 仓库概述
 
-- **项目**：PyTorch（上游官方 tag `v2.15.0`，基线 commit `31a77fc9c0a7c6fff15a1ff58c743f53b1a9d457`；版本文件 `version.txt` = 2.15.0）。
-- **Mars 版本**：`torch2.15-hpcc3.10.2.6`（新标识口径）；存量发布产物版本段 `2.15.0+mars3.10.2.6`（旧标识，存量保留不回填；PEP 440 本地段）。main 线构建经 `tools/generate_torch_version.py` 注入新标识本地段（`+torch<全版本>-hpcc<SDK>`，2026-12-31 对齐携带）；`2.15` 分支未携带、维持旧口径。
+- **项目**：PyTorch（上游官方 tag `v2.16.0`，基线 commit `27e20e8715c941909a0fabc8d9efb408936a04b1`；版本文件 `version.txt` = 2.16.0）。
+- **Mars 版本**：`torch2.16-hpcc3.10.2.6`（新标识口径）；wheel 本地版本段 `+torch2.16.0-hpcc3.10.2.6`（文件名/METADATA 归一化形态 `+torch2.16.0.hpcc3.10.2.6`，PEP 440 本地段；安装后 `torch.__version__` 保留原始连字符形态）。构建经 `tools/generate_torch_version.py` 注入（`PYTORCH_HPCC_VERSION`）；2.15 线存量产物（`2.15.0+mars3.10.2.6` 等旧标识）存量保留不回填。
 - **目标栈**：Mars HTHPCC（hpcc SDK 3.10.2.6），GPU 架构 `htcore1000`（`CUCC_TARGETS` 口径）；cu-bridge 呈现 CUDA 11.6 接口（`torch.version.cuda` = 11.6，CUDA 兼容语义保留）；通信库 hccl。
-- **迁移概要**：系统化命名适配（源栈命名空间 → hc/ht/hpcc/Mars 目标命名空间，边界感知替换；`torch.cuda` 设备命名空间保留不改）+ 构建链对齐（恢复 setup.py + tools/setup_helpers 链对接 cu-bridge cmake_hpcc）+ 2.13 适配层三方合并（base=官方 v2.13.0 / ours=官方 v2.15.0 / theirs=2.13 适配树；691 新增、294 修改、68 冲突全人工解决）+ USE_HPCC 设备门控；非重写。
-- **分支**：`main`（本分支：2.15.0 线＝最新移植版本线，中英双版 README + 全版本支持矩阵；2026-12-31 老板裁决定向，原上游 main 基线 2.17.0a0 线归档于 `main-2.17-archive`，回退锚点）+ 上游 tag 版本分支（`2.15` 等各自承载对应版本的适配/优化，增量提交；`2.15` 与 `main` 当前同源，`2.15` 线暂不携带新 wheel 标识）。
+- **迁移概要**：系统化命名适配（源栈命名空间 → hc/ht/hpcc/Mars 目标命名空间，边界感知替换；`torch.cuda` 设备命名空间保留不改）+ 构建链对齐（恢复 setup.py + tools/setup_helpers 链对接 cu-bridge cmake_hpcc）+ USE_HPCC 设备门控；非重写。版本升级链：2.13 适配层三方合并注入官方 v2.15.0（68 冲突人工解决）→ **2.15→2.16 三方合并**（base=官方 v2.15.0 / ours=官方 v2.16.0 / theirs=2.15 适配树；415 冲突全人工分类解决：治理文件保持删除 / kineto 迁址适配重落（third_party/kineto → torch/csrc/profiler/kineto）/ nccl2 门控迁移（commName 与 2.27/2.28 config 字段）/ GroupMM 快路径门控迁移至 kernel selector / MX·DPC++ 更名误伤修复）；2.16 上游结构变化：传统 ProcessGroupNCCL 后端移除（nccl2 为唯一 NCCL 后端）、kineto 子树迁址、dynolog_headers 顶层内联。
+- **分支**：`2.16`（本分支：2.16.0 线版本分支，承载 2.16 适配/优化；代码移植完成、待真机验证，main 晋升不在本线范围——待真机验证通过后另批）+ `main`（2.15.0 线＝最新移植版本线，中英双版 README + 全版本支持矩阵；原上游 main 基线 2.17.0a0 线归档于 `main-2.17-archive`，回退锚点）+ 其他上游 tag 版本分支（`2.15` 等各自承载对应版本的适配/优化，增量提交）。
 
 ## 2. 迁移规则与工具（固化在技能，本文件不赘列）
 
@@ -49,7 +49,7 @@ export CUCC_CMAKE_ENTRY=2 CUCC_USE_GOPENMP=1 CUCC_TARGETS=htcore1000
 export TORCH_CUDA_ARCH_LIST=8.0 BUILD_TEST=0 USE_NINJA=0 MAX_JOBS=<核数>
 export USE_DISTRIBUTED=1 USE_SYSTEM_NCCL=1 USE_GLOO=1 USE_MPI=0
 export CUBRIDGE_HOME=<每次构建独立目录>   # 避免并行构建竞态
-# 版本注入（PEP 440 本地段 +mars<SDK>）：
+# 版本注入（PEP 440 本地段 +torch<全版本>-hpcc<SDK>，新标识口径）：
 export PYTORCH_HPCC_VERSION=3.10.2.6 HPCC_VERSION=3.10.2.6
 ```
 
@@ -61,9 +61,10 @@ cucc 包装器转调 htcc）。`cmake_hpcc` / `make_hpcc` 为 CMake 构建入口
 ### 4.4 构建步骤（命令 + 产物）
 
 ```bash
-bash mars/scripts/build.sh 2.15 <jobs> direct   # 推荐：含产物门禁
+bash mars/scripts/build.sh 2.16 <jobs> direct   # 推荐：含产物门禁
 # 或直接：python setup.py bdist_wheel
-# 产物：dist/torch-2.15.0+mars3.10.2.6-cp312-cp312-linux_x86_64.whl（约 281 MB）
+# 产物：dist/torch-2.16.0+torch2.16.0.hpcc3.10.2.6-cp312-cp312-linux_x86_64.whl
+#（文件名归一化形态；体积待真机构建后回填，2.15 线参考约 281 MB）
 ```
 
 产物硬门槛（防假 PASS）：wheel 存在 + 体积下限（>100MB）+ 名称匹配 + `torch/_C*.so`
@@ -91,7 +92,13 @@ bash mars/scripts/build.sh 2.15 <jobs> direct   # 推荐：含产物门禁
 11. **htcc 静默失败开关**（`-htgpu-hoist-else-arrive` 类：静默 exit 0 不产 .o，链接期才暴露）→ 可疑开关逐 TU 隔离验证（2.8 Shape.cu 源码级关闭）。
 12. **hctlass 头包含顺序**：cu-bridge `cuda_bf16.h` 无条件 `#define __HPCC_NO_BFLOAT16_CONVERSIONS__` → hctlass 头必须先于 ATen/cuda_bf16 链包含（int4mm 实做实证）。
 
-## 6. 验证状态（真卡已完成）
+## 6. 验证状态
+
+**2.16 线（本分支）：待真机验证**——代码移植 + 静态检查完成；构建/功能 27 项/
+分布式 5 项/CA-1 14 项待真机环境可用后执行（清单见 mars/docs/UPSTREAM-TRACK.md
+2.16 行与交付报告）。
+
+以下为 2.15 线真机数据（参照基线；2.16 线真机验证后刷新）。
 
 验证环境：Mars GPU 双卡 64GB 离线真卡机（口径见 `mars/ENV.md`），r27 wheel（2026-12-19）。
 
@@ -108,7 +115,7 @@ bash mars/scripts/build.sh 2.15 <jobs> direct   # 推荐：含产物门禁
 - **fp8×fp8 GEMM**（RowwiseScaledMM/ScaledGroupMM）：硬件不支持（上游 sm90 专用），`!USE_HPCC` 门控干净报错——硬件限制。
 - **GroupMM bf16 fast path**：SDK 能力缺口（hctlassContiguousGroupedGemm 不支持 bf16×bf16；cutlass 4.x PTX 被 htcc 拒绝），fallback 数值正确、性能降级——已提 SDK 需求。
 - **AsyncMM / TMA / CUtensorMap**：sm90 架构不匹配 + hccl 缺 chunk-signal/wait 原语——架构限制（决策：接受缺口，stub 保 schema）。
-- **torchcomms/nccl2 新后端、symm_mem NCCL/CUDA 后端**：hccl 缺 WaitSignal/PutSignal 与 2.27+ config 字段；2.15 驱动 API 句柄流与 hcpti 不兼容——干净降级，待 hccl 补齐。传统 ProcessGroupNCCL 后端可用。
+- **nccl2 后端（2.16 唯一 NCCL 后端）、symm_mem NCCL/CUDA 后端**：2.16 上游移除传统 ProcessGroupNCCL 后端；nccl2 后端携 USE_HPCC 门控（hcclConfig_v21400 缺 commName 等 2.27+ 字段、commConfig/split/shrink 路径门控），真机可用性待验证；symm_mem 驱动 API 句柄流与 hcpti 不兼容——干净降级，待 hccl 补齐。
 - **jiterator 关闭**：special 函数走传统 gpu_kernel 路径。
 - **special.i1/i1e CUDA Half/BFloat16**：干净报错 `not implemented`（上游潜在缺陷 ACL-12239），schema 保持。
 - **torch.compile / AOTInductor**：支持面不完整（triton 生态包未随核心 wheel 分发；可选 triton-mars / flash-attention-mars 生态）；eager 主路径不受影响。
