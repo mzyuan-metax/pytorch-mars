@@ -31,13 +31,16 @@
 
 #include <ATen/ATen.h>
 #include <ATen/cuda/CUDAEvent.h>
+#include <ATen/cuda/MemPool.h>
 #include <c10/core/GeneratorImpl.h>
+#include <c10/cuda/CUDACachingAllocator.h>
+#include <c10/cuda/CUDAGuard.h>
 #include <c10/cuda/CUDAStream.h>
 #include <cuda_runtime.h>
 #include <nccl.h>
 
 #include <torch/csrc/distributed/c10d/Backend.hpp>
-#include <torch/csrc/distributed/c10d/ProcessGroupNCCL.hpp>
+#include <torch/csrc/distributed/c10d/NCCLCommon.hpp>
 #include <torch/csrc/distributed/c10d/Store.hpp>
 #include <torch/csrc/distributed/c10d/Work.hpp>
 
@@ -65,6 +68,13 @@ TORCH_API void waitForNcclCompletion(
     std::chrono::milliseconds timeout,
     std::string_view operation);
 
+// Aborts comm and logs, rather than throws, on failure.
+TORCH_API void abortCommIgnoringErrors(
+    NcclApi& nccl_api,
+    ncclComm_t comm,
+    std::chrono::milliseconds timeout,
+    std::string_view operation);
+
 TORCH_API void waitForNcclChildComm(
     NcclApi& nccl_api,
     ncclComm_t parent_comm,
@@ -73,6 +83,9 @@ TORCH_API void waitForNcclChildComm(
     bool expect_child,
     std::chrono::milliseconds timeout,
     std::string_view operation);
+
+// A coalescing window's batch result; defined in ProcessGroupNCCLBackend.cpp.
+struct CoalescedBatchResult;
 
 // Custom exception class for better error handling
 class NCCLException : public std::exception {
@@ -122,7 +135,7 @@ class TORCH_API ProcessGroupNCCL : public ::c10d::Backend {
  public:
   static constexpr std::string_view kBackendName = "nccl2";
 
-  using Options = ::c10d::ProcessGroupNCCL::Options;
+  using Options = ::c10d::NCCLOptions;
 
   // c10d-style constructor. Communicator initialization happens when c10d
   // binds the backend to a device via setBoundDeviceId().
@@ -371,13 +384,6 @@ class TORCH_API ProcessGroupNCCL : public ::c10d::Backend {
   void registerAbortHook(int64_t hook_id, ::c10d::AbortHook hook) override;
   void unregisterAbortHook(int64_t hook_id) override;
 
-  bool supportsCompletionHooks() const override {
-    return true;
-  }
-  void registerCompletionHook(int64_t hook_id, ::c10d::CompletionHook hook)
-      override;
-  void unregisterCompletionHook(int64_t hook_id) override;
-
   // ---- accessors used by friend classes (work) ----
   NcclApi* getNcclApi() const {
     return nccl_api_.get();
@@ -393,7 +399,7 @@ class TORCH_API ProcessGroupNCCL : public ::c10d::Backend {
   }
   // Underlying host ncclComm_t as an opaque integer pointer.
   int64_t getCommPtr() const;
-  bool collectivesTimingEnabled() const {
+  bool collectivesTimingEnabled() const override {
     return event_pool_->timingEnabled();
   }
   const std::shared_ptr<NCCLEventPool>& getEventPool() const {
@@ -439,6 +445,9 @@ class TORCH_API ProcessGroupNCCL : public ::c10d::Backend {
 
   std::atomic<CommState> comm_state_{CommState::NORMAL};
   std::atomic<bool> revoked_{false};
+  // Serializes revokeNcclComm() with reconfigure()'s teardown, so abort() on
+  // another thread cannot still be inside commRevoke when the comm is aborted.
+  std::mutex revoke_mutex_;
 
   ncclDataType_t getNcclDataType(const at::Tensor& tensor);
   c10::intrusive_ptr<WorkNCCL> createWork(
@@ -501,6 +510,8 @@ class TORCH_API ProcessGroupNCCL : public ::c10d::Backend {
   // validate the same device.
   void ensureInitialized(at::Device device);
   void init(at::Device device);
+  // options_c10d_->config with commName resolved for a new communicator.
+  ncclConfig_t commConfig();
   void finalize();
   void initNcclResources();
   // Adopt a child communicator and bring this backend to the INITIALIZED state,
@@ -527,49 +538,59 @@ class TORCH_API ProcessGroupNCCL : public ::c10d::Backend {
       const std::vector<BatchSendRecv::P2POp>& ops,
       bool async_op,
       std::chrono::milliseconds timeout);
+  MaterializedCollectiveConfig materializeConfig(
+      const OptionalCollectiveConfig& config);
   c10::intrusive_ptr<WorkNCCL> broadcastImpl(
       at::Tensor& tensor,
       int root,
       bool async_op,
-      std::chrono::milliseconds timeout);
+      std::chrono::milliseconds timeout,
+      const MaterializedCollectiveConfig& config = {});
   c10::intrusive_ptr<WorkNCCL> all_reduce(
       at::Tensor& tensor,
       const ::c10d::ReduceOp& op,
       bool async_op,
-      std::chrono::milliseconds timeout);
+      std::chrono::milliseconds timeout,
+      const MaterializedCollectiveConfig& config = {});
   c10::intrusive_ptr<WorkNCCL> reduceImpl(
       const at::Tensor& tensor,
       int root,
       const ::c10d::ReduceOp& op,
       bool async_op,
-      std::chrono::milliseconds timeout);
+      std::chrono::milliseconds timeout,
+      const MaterializedCollectiveConfig& config = {});
   c10::intrusive_ptr<WorkNCCL> all_gather(
       const std::vector<at::Tensor>& tensor_list,
       const at::Tensor& tensor,
       bool async_op,
-      std::chrono::milliseconds timeout);
+      std::chrono::milliseconds timeout,
+      const MaterializedCollectiveConfig& config = {});
   c10::intrusive_ptr<WorkNCCL> allGatherSingleImpl(
       at::Tensor& output,
       const at::Tensor& input,
       bool async_op,
-      std::chrono::milliseconds timeout);
+      std::chrono::milliseconds timeout,
+      const MaterializedCollectiveConfig& config = {});
   c10::intrusive_ptr<WorkNCCL> reduce_scatter(
       at::Tensor& output,
       const std::vector<at::Tensor>& input_list,
       const ::c10d::ReduceOp& op,
       bool async_op,
-      std::chrono::milliseconds timeout);
+      std::chrono::milliseconds timeout,
+      const MaterializedCollectiveConfig& config = {});
   c10::intrusive_ptr<WorkNCCL> reduceScatterSingleImpl(
       at::Tensor& output,
       const at::Tensor& input,
       const ::c10d::ReduceOp& op,
       bool async_op,
-      std::chrono::milliseconds timeout);
+      std::chrono::milliseconds timeout,
+      const MaterializedCollectiveConfig& config = {});
   c10::intrusive_ptr<WorkNCCL> allToAllSingleImpl(
       at::Tensor& output,
       const at::Tensor& input,
       bool async_op,
-      std::chrono::milliseconds timeout);
+      std::chrono::milliseconds timeout,
+      const MaterializedCollectiveConfig& config = {});
   c10::intrusive_ptr<WorkNCCL> all_to_all_v_single(
       at::Tensor& output,
       const at::Tensor& input,
@@ -596,7 +617,9 @@ class TORCH_API ProcessGroupNCCL : public ::c10d::Backend {
       const at::Tensor& input_tensor,
       int root,
       bool async_op,
-      std::chrono::milliseconds timeout);
+      std::chrono::milliseconds timeout,
+      bool contiguous_output = false,
+      const MaterializedCollectiveConfig& config = {});
 
   // Resolve a c10d per-op timeout (kUnsetTimeout -> communicator default).
   std::chrono::milliseconds operationTimeout(
@@ -629,12 +652,6 @@ class TORCH_API ProcessGroupNCCL : public ::c10d::Backend {
   void checkTensorDevice(const at::Tensor& tensor) const;
   void checkTensorsDevice(const std::vector<at::Tensor>& tensors) const;
   void runAbortHooks();
-  // Whether anyone is listening, so a work that completes with no hook
-  // registered does not pay for a duration measurement nobody reads.
-  bool hasCompletionHooks();
-  void runCompletionHooks(
-      uint64_t completion_key,
-      std::optional<float> duration_ms);
 
   void attachMemoryHook();
   void detachMemoryHook();
@@ -681,6 +698,8 @@ class TORCH_API ProcessGroupNCCL : public ::c10d::Backend {
 
   bool is_high_priority_stream_{false};
   std::string name_;
+  // Backs the default commName; NCCL keeps the pointer for the comm's lifetime.
+  std::string comm_name_;
 
   const ::c10d::ErrorHandlingMode async_error_handling_;
   const bool blocking_wait_;
@@ -737,18 +756,18 @@ class TORCH_API ProcessGroupNCCL : public ::c10d::Backend {
   std::unordered_map<int64_t, ::c10d::AbortHook> abortHooks_;
   std::mutex abort_hooks_mutex_;
 
-  // Completion hooks (c10d::Backend API). Same guarding rationale as the abort
-  // hooks: the watchdog fires them from checkStatus() while their owner may be
-  // un/registering on another thread.
-  std::unordered_map<int64_t, ::c10d::CompletionHook> completionHooks_;
-  std::mutex completion_hooks_mutex_;
-
   // Active coalescing batch (port of BackendWrapper). Engaged between
   // startCoalescing() and endCoalescing(); send()/recv() append into it.
   std::optional<BatchSendRecv> coalescing_batch_;
   // Works enqueued while coalescing_batch_ is engaged; endCoalescing()
   // returns a work covering all of them.
   std::vector<c10::intrusive_ptr<WorkNCCL>> coalescing_works_;
+  // Shared by the batch's send()/recv() sentinels; filled in endCoalescing().
+  std::shared_ptr<CoalescedBatchResult> coalescing_result_;
+
+  // Configs issued between startTimeEstimate() and endTimeEstimate().
+  bool time_estimate_active_ = false;
+  std::vector<std::shared_ptr<const void>> time_estimate_configs_;
 
   std::unordered_map<
       unsigned long long,

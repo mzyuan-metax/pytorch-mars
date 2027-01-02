@@ -26,7 +26,7 @@ jobs:
   get-label-type:
     if: github.repository_owner == 'pytorch'
     name: get-label-type
-    uses: pytorch/pytorch/.github/workflows/_runner-determinator.yml@release/2.15
+    uses: pytorch/pytorch/.github/workflows/_runner-determinator.yml@release/2.16
     with:
       triggering_actor: ${{ github.triggering_actor }}
       issue_owner: ${{ github.event.pull_request.user.login || github.event.issue.user.login }}
@@ -63,6 +63,24 @@ jobs:
       build-environment: ${{ needs.linux-jammy-cuda13_2-py3_11-gcc11-sm90-build-symm.outputs.build-environment }}
       docker-image: ${{ needs.linux-jammy-cuda13_2-py3_11-gcc11-sm90-build-symm.outputs.docker-image }}
       test-matrix: ${{ needs.linux-jammy-cuda13_2-py3_11-gcc11-sm90-build-symm.outputs.test-matrix }}
+      python-version: "3.11"
+      compiler: gcc11
+      cuda-version: "13.2"
+    secrets: inherit
+
+  linux-jammy-cuda13_2-py3_11-gcc11-sm90-fabric-test:
+    name: linux-jammy-cuda13.2-py3.11-gcc11-sm90-fabric
+    uses: ./.github/workflows/_linux-test.yml
+    needs:
+      - linux-jammy-cuda13_2-py3_11-gcc11-sm90-build-symm
+      - get-label-type
+    with:
+      build-environment: ${{ needs.linux-jammy-cuda13_2-py3_11-gcc11-sm90-build-symm.outputs.build-environment }}
+      docker-image: ${{ needs.linux-jammy-cuda13_2-py3_11-gcc11-sm90-build-symm.outputs.docker-image }}
+      test-matrix: |
+        { include: [
+          { config: "h100-fabric", shard: 1, num_shards: 1, runner: "mt-l-x86iamx-44-450-h100-fab-2" },
+        ]}
       python-version: "3.11"
       compiler: gcc11
       cuda-version: "13.2"

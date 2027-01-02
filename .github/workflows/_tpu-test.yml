@@ -75,6 +75,8 @@ env:
 
 jobs:
   test:
+    env:
+      CPP_FAKETENSOR: ${{ matrix.fake_tensor == 'cpp' && '1' || '0' }}
     # Don't run on forked repos or empty test matrix
     if: github.repository_owner == 'pytorch' && toJSON(fromJSON(inputs.test-matrix).include) != '[]'
     strategy:
@@ -87,7 +89,7 @@ jobs:
       contents: read
     steps:
       - name: Setup SSH (Click me for login details)
-        uses: pytorch/test-infra/.github/actions/setup-ssh@release/2.15
+        uses: pytorch/test-infra/.github/actions/setup-ssh@release/2.16
         with:
           github-secret: ${{ secrets.GITHUB_TOKEN }}
           instructions: |
@@ -96,7 +98,7 @@ jobs:
 
       - name: Setup Linux
         id: setup-linux
-        uses: pytorch/pytorch/.github/actions/setup-linux@release/2.15
+        uses: pytorch/pytorch/.github/actions/setup-linux@release/2.16
         with:
           submodules: 'false'
           github-token: ${{ secrets.GITHUB_TOKEN }}
@@ -113,7 +115,7 @@ jobs:
 
       - name: Calculate docker image
         id: calculate-docker-image
-        uses: pytorch/test-infra/.github/actions/calculate-docker-image@release/2.15
+        uses: pytorch/test-infra/.github/actions/calculate-docker-image@release/2.16
         with:
           docker-image-name: ${{ inputs.docker-image }}
 
@@ -127,7 +129,7 @@ jobs:
           echo "docker pull ghcr.io/pytorch/ci-image:${tag/:/-}"
 
       - name: Pull docker image
-        uses: pytorch/test-infra/.github/actions/pull-docker-image@release/2.15
+        uses: pytorch/test-infra/.github/actions/pull-docker-image@release/2.16
         with:
           docker-image: ${{ steps.calculate-docker-image.outputs.docker-image }}
 
@@ -268,6 +270,7 @@ jobs:
             -e IN_WHEEL_TEST \
             -e SHARD_NUMBER \
             -e TEST_CONFIG \
+            -e CPP_FAKETENSOR \
             -e NUM_TEST_SHARDS \
             -e REENABLED_ISSUES \
             -e CONTINUE_THROUGH_ERROR \
@@ -368,5 +371,5 @@ jobs:
           workflow_attempt: ${{github.run_attempt}}
 
       - name: Teardown Linux
-        uses: pytorch/test-infra/.github/actions/teardown-linux@release/2.15
+        uses: pytorch/test-infra/.github/actions/teardown-linux@release/2.16
         if: always()

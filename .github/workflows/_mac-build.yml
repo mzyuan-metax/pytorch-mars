@@ -63,6 +63,7 @@ jobs:
     # Don't run on forked repos.
     if: github.repository_owner == 'pytorch'
     runs-on: ${{ inputs.runner-type }}
+    timeout-minutes: 120
     env:
       BUILD_ENVIRONMENT: ${{ inputs.build-environment }}
       SCCACHE_USE_GHA: ${{ inputs.sccache-use-gha }}  # this is placed here instead of the sccache step to appease actionlint
@@ -72,11 +73,11 @@ jobs:
       build-environment: ${{ inputs.build-environment }}
     steps:
       - name: Clean up disk space before running MacOS workflow
-        uses: pytorch/test-infra/.github/actions/check-disk-space@release/2.15
+        uses: pytorch/test-infra/.github/actions/check-disk-space@release/2.16
 
       # [see note: pytorch repo ref]
       - name: Checkout PyTorch
-        uses: pytorch/pytorch/.github/actions/checkout-pytorch@release/2.15
+        uses: pytorch/pytorch/.github/actions/checkout-pytorch@release/2.16
 
       - name: Set xcode version
         env:
@@ -87,7 +88,7 @@ jobs:
           fi
 
       - name: Setup Python
-        uses: pytorch/test-infra/.github/actions/setup-python@release/2.15
+        uses: pytorch/test-infra/.github/actions/setup-python@release/2.16
         with:
           python-version: ${{ inputs.python-version }}
           pip-requirements-file: .ci/docker/requirements-ci.txt
@@ -154,6 +155,10 @@ jobs:
       - name: Build
         if: steps.filter.outputs.is-test-matrix-empty == 'False' || inputs.test-matrix == ''
         id: build
+        # Well above normal build times; fails a hung build (e.g. stuck on
+        # `sccache --stop-server`) instead of holding the runner until
+        # GitHub's 6-hour default.
+        timeout-minutes: 90
         env:
           OUR_GITHUB_JOB_ID: ${{ steps.get-job-id.outputs.job-id }}
         run: |
@@ -193,4 +198,4 @@ jobs:
       - name: Clean up disk space
         if: always()
         continue-on-error: true
-        uses: pytorch/test-infra/.github/actions/check-disk-space@release/2.15
+        uses: pytorch/test-infra/.github/actions/check-disk-space@release/2.16

@@ -92,7 +92,7 @@ jobs:
     steps:
       - name: Setup Linux
         id: setup-linux
-        uses: pytorch/pytorch/.github/actions/setup-linux@release/2.15
+        uses: pytorch/pytorch/.github/actions/setup-linux@release/2.16
         with:
           use-arc: true
           python-version: ${{ inputs.python-version }}
@@ -115,7 +115,7 @@ jobs:
           role-duration-seconds: 18000
 
       - name: Download build artifacts
-        uses: pytorch/pytorch/.github/actions/download-build-artifacts@release/2.15
+        uses: pytorch/pytorch/.github/actions/download-build-artifacts@release/2.16
         with:
           name: ${{ inputs.build-environment }}
           s3-bucket: ${{ inputs.s3-bucket }}
@@ -177,7 +177,7 @@ jobs:
 
       - name: Upload docs preview artifact (PR)
         if: ${{ github.event_name == 'pull_request' && steps.build-docs.outcome == 'success' }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: docs-preview-osdc-${{ matrix.docs_type }}
           path: docs-preview-staging
@@ -229,8 +229,8 @@ jobs:
     # tag shangdiy for any issue with this test
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '20'
       - name: Run MemoryViz JS tests (nonretryable)

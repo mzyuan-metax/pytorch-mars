@@ -22,7 +22,7 @@ permissions:
 jobs:
   get-label-type:
     name: get-label-type
-    uses: pytorch/pytorch/.github/workflows/_runner-determinator.yml@release/2.15
+    uses: pytorch/pytorch/.github/workflows/_runner-determinator.yml@release/2.16
     if: ${{ (github.event_name != 'schedule' || github.repository == 'pytorch/pytorch') && github.repository_owner == 'pytorch' }}
     with:
       triggering_actor: ${{ github.triggering_actor }}
@@ -42,7 +42,7 @@ jobs:
       stable-cuda: ${{ steps.get.outputs.stable-cuda }}
     steps:
       - name: Checkout PyTorch
-        uses: pytorch/pytorch/.github/actions/checkout-pytorch@release/2.15
+        uses: pytorch/pytorch/.github/actions/checkout-pytorch@release/2.16
         with:
           submodules: false
           fetch-depth: 1
@@ -65,7 +65,7 @@ jobs:
       docker-image-name: ci-image:pytorch-linux-jammy-cuda${{ needs.get-cuda-version.outputs.stable-cuda }}-cudnn9-py3.12-gcc11
       ci-docker-hash: ${{ needs.get-label-type.outputs.ci-docker-hash }}
       cuda-arch-list: '8.0 8.9 9.0 10.0'
-      build-additional-packages: "torchao torchcomms"
+      build-additional-packages: "torchao"
       # torchtitan_h100_integration disabled pending runner availability
       test-matrix: |
         { include: [
